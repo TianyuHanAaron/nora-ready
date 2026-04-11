@@ -1,0 +1,1771 @@
+{
+  "requests": [
+    {
+      "id": "fc300e93-558c-4d3a-a5c6-f316fdb62955",
+      "patientName": "Mina Lee",
+      "roomNumber": "Ward 5A - 2",
+      "preferredLanguage": "English",
+      "mode": "emergency",
+      "transcript": "I have chest pain and shortness of breath.",
+      "translatedText": "I have chest pain and shortness of breath.",
+      "detectedLanguage": "English",
+      "category": "emergency",
+      "priority": "P1 Critical",
+      "priorityRank": 4,
+      "status": "acknowledged",
+      "needsNurse": true,
+      "summary": "Patient described emergency symptoms requiring immediate review. Priority P1 Critical.",
+      "recommendedAction": "Notify the assigned nurse immediately and prepare rapid escalation if symptoms continue or worsen.",
+      "patientMessage": "Emergency alert sent. Please stay where you are if it is safe. A nurse has been notified immediately.",
+      "mentalHealthRisk": "none",
+      "immediateAlert": true,
+      "aiStatus": "completed",
+      "aiProvider": "heuristic",
+      "aiError": null,
+      "vitals": {
+        "heartRate": 104,
+        "oxygen": 93,
+        "bloodPressure": "130/76",
+        "temperatureC": 36.8,
+        "flags": []
+      },
+      "signals": {
+        "emergencyKeywords": [
+          "chest pain",
+          "shortness of breath"
+        ],
+        "urgentKeywords": [],
+        "mentalHealthKeywords": [],
+        "vitalFlags": [],
+        "mentalHealthRisk": "none"
+      },
+      "createdAt": "2026-04-10T23:02:52.447Z",
+      "updatedAt": "2026-04-10T23:04:34.415Z",
+      "auditLog": [
+        {
+          "at": "2026-04-10T23:02:52.447Z",
+          "type": "request_created",
+          "note": "Emergency button pressed. Alert path triggered before AI enrichment."
+        },
+        {
+          "at": "2026-04-10T23:02:52.447Z",
+          "type": "alert_dispatched",
+          "note": "Critical alert dispatched to staff immediately."
+        },
+        {
+          "at": "2026-04-10T23:04:34.415Z",
+          "type": "status_changed",
+          "note": "Status changed to acknowledged by Nurse Jordan."
+        }
+      ],
+      "assignedTo": "Nurse Jordan"
+    },
+    {
+      "id": "03a675a4-2c16-445d-a93b-167b20bf2b18",
+      "patientName": "Alex Carter",
+      "roomNumber": "Ward 3B - 12",
+      "preferredLanguage": "English",
+      "mode": "general",
+      "transcript": "I need water and help getting to the bathroom.",
+      "translatedText": "I need water and help getting to the bathroom.",
+      "detectedLanguage": "English",
+      "category": "comfort",
+      "priority": "P3 Routine",
+      "priorityRank": 2,
+      "status": "new",
+      "needsNurse": true,
+      "summary": "Patient is requesting bedside assistance or comfort support. Priority P3 Routine.",
+      "recommendedAction": "Add the request to the nurse workflow and acknowledge the patient so they know help is coming.",
+      "patientMessage": "Your request has been received and added to the care queue. A staff member will follow up.",
+      "mentalHealthRisk": "none",
+      "immediateAlert": false,
+      "aiStatus": "completed",
+      "aiProvider": "heuristic",
+      "aiError": null,
+      "vitals": {
+        "heartRate": 85,
+        "oxygen": 98,
+        "bloodPressure": "119/79",
+        "temperatureC": 36.7,
+        "flags": []
+      },
+      "signals": {
+        "emergencyKeywords": [],
+        "urgentKeywords": [],
+        "mentalHealthKeywords": [],
+        "vitalFlags": [],
+        "mentalHealthRisk": "none"
+      },
+      "createdAt": "2026-04-10T23:02:54.900Z",
+      "updatedAt": "2026-04-10T23:02:54.900Z",
+      "auditLog": [
+        {
+          "at": "2026-04-10T23:02:54.900Z",
+          "type": "request_created",
+          "note": "General request created."
+        }
+      ]
+    },
+    {
+      "id": "08d2de06-079c-46f2-bd3a-8da8e91acd0a",
+      "patientName": "Ethan Park",
+      "roomNumber": "Ward 1C - 3",
+      "preferredLanguage": "English",
+      "mode": "emergency",
+      "transcript": "I have chest pain and shortness of breath.",
+      "translatedText": "I have chest pain and shortness of breath.",
+      "detectedLanguage": "English",
+      "category": "emergency",
+      "priority": "P1 Critical",
+      "priorityRank": 4,
+      "status": "acknowledged",
+      "needsNurse": true,
+      "summary": "Patient described emergency symptoms requiring immediate review. Priority P1 Critical.",
+      "recommendedAction": "Notify the assigned nurse immediately and prepare rapid escalation if symptoms continue or worsen.",
+      "patientMessage": "Emergency alert sent. Please stay where you are if it is safe. A nurse has been notified immediately.",
+      "mentalHealthRisk": "none",
+      "immediateAlert": true,
+      "aiStatus": "completed",
+      "aiProvider": "heuristic",
+      "aiError": null,
+      "vitals": {
+        "heartRate": 103,
+        "oxygen": 92,
+        "bloodPressure": "129/75",
+        "temperatureC": 36.7,
+        "flags": [
+          "low_oxygen"
+        ]
+      },
+      "signals": {
+        "emergencyKeywords": [
+          "chest pain",
+          "shortness of breath"
+        ],
+        "urgentKeywords": [],
+        "mentalHealthKeywords": [],
+        "vitalFlags": [
+          "low_oxygen"
+        ],
+        "mentalHealthRisk": "none"
+      },
+      "createdAt": "2026-04-10T23:12:05.937Z",
+      "updatedAt": "2026-04-10T23:12:49.302Z",
+      "auditLog": [
+        {
+          "at": "2026-04-10T23:12:05.937Z",
+          "type": "request_created",
+          "note": "Emergency button pressed. Alert path triggered before AI enrichment."
+        },
+        {
+          "at": "2026-04-10T23:12:05.937Z",
+          "type": "alert_dispatched",
+          "note": "Critical alert dispatched to staff immediately."
+        },
+        {
+          "at": "2026-04-10T23:12:49.302Z",
+          "type": "status_changed",
+          "note": "Status changed to acknowledged by Nurse Jordan."
+        }
+      ],
+      "assignedTo": "Nurse Jordan"
+    },
+    {
+      "id": "9971de32-3224-4d27-9c0e-01fe5a5062e4",
+      "patientName": "Sara Kim",
+      "roomNumber": "Ward 2A - 7",
+      "preferredLanguage": "Korean",
+      "mode": "general",
+      "transcript": "I feel very sad and hopeless and I need to talk to someone.",
+      "translatedText": "Translation pending enrichment.",
+      "detectedLanguage": "Korean",
+      "category": "mental_health",
+      "priority": "P3 Routine",
+      "priorityRank": 2,
+      "status": "new",
+      "needsNurse": true,
+      "summary": "Patient shared emotional or psychological distress. Priority P3 Routine.",
+      "recommendedAction": "Add the request to the nurse workflow and acknowledge the patient so they know help is coming.",
+      "patientMessage": "Your request has been received and added to the care queue. A staff member will follow up.",
+      "mentalHealthRisk": "monitor",
+      "immediateAlert": false,
+      "aiStatus": "completed",
+      "aiProvider": "heuristic",
+      "aiError": null,
+      "vitals": {
+        "heartRate": 75,
+        "oxygen": 97,
+        "bloodPressure": "115/69",
+        "temperatureC": 36.9,
+        "flags": []
+      },
+      "signals": {
+        "emergencyKeywords": [],
+        "urgentKeywords": [],
+        "mentalHealthKeywords": [
+          "hopeless",
+          "sad"
+        ],
+        "vitalFlags": [],
+        "mentalHealthRisk": "monitor"
+      },
+      "createdAt": "2026-04-10T23:12:07.611Z",
+      "updatedAt": "2026-04-10T23:12:07.611Z",
+      "auditLog": [
+        {
+          "at": "2026-04-10T23:12:07.611Z",
+          "type": "request_created",
+          "note": "General request created."
+        }
+      ]
+    },
+    {
+      "id": "08bdf0f0-c032-4c76-bc47-ff9d90d47d32",
+      "patientName": "Alex Carter",
+      "roomNumber": "Ward 3B - 12",
+      "preferredLanguage": "English",
+      "mode": "general",
+      "transcript": "how are",
+      "translatedText": "how are",
+      "detectedLanguage": "English",
+      "category": "general",
+      "priority": "P4 Self-service",
+      "priorityRank": 1,
+      "status": "new",
+      "needsNurse": true,
+      "summary": "Patient is inquiring about general wellbeing.",
+      "recommendedAction": "Respond with a polite acknowledgment and offer to assist with any specific health-related questions or concerns.",
+      "patientMessage": "how are",
+      "mentalHealthRisk": "none",
+      "immediateAlert": false,
+      "aiStatus": "completed",
+      "aiProvider": "openai",
+      "aiError": null,
+      "vitals": {
+        "heartRate": 85,
+        "oxygen": 98,
+        "bloodPressure": "119/79",
+        "temperatureC": 36.7,
+        "flags": []
+      },
+      "signals": {
+        "emergencyKeywords": [],
+        "urgentKeywords": [],
+        "mentalHealthKeywords": [],
+        "vitalFlags": [],
+        "mentalHealthRisk": "none",
+        "escalationFlags": []
+      },
+      "createdAt": "2026-04-10T23:28:19.041Z",
+      "updatedAt": "2026-04-10T23:28:22.097Z",
+      "auditLog": [
+        {
+          "at": "2026-04-10T23:28:19.041Z",
+          "type": "request_created",
+          "note": "General request created."
+        },
+        {
+          "at": "2026-04-10T23:28:22.097Z",
+          "type": "ai_enrichment_completed",
+          "note": "AI enrichment completed with provider openai."
+        }
+      ]
+    },
+    {
+      "id": "6d0fa4fe-a8b0-4fc6-b52e-6d416a90e151",
+      "patientName": "Alex Carter",
+      "roomNumber": "Ward 3B - 12",
+      "preferredLanguage": "English",
+      "mode": "general",
+      "transcript": "I'm having some back pain",
+      "translatedText": "I'm having some back pain",
+      "detectedLanguage": "English",
+      "category": "general",
+      "priority": "P3 Routine",
+      "priorityRank": 2,
+      "status": "new",
+      "needsNurse": true,
+      "summary": "Patient reports experiencing back pain with stable vital signs.",
+      "recommendedAction": "Schedule a routine appointment for further evaluation and management of back pain.",
+      "patientMessage": "I'm having some back pain",
+      "mentalHealthRisk": "none",
+      "immediateAlert": false,
+      "aiStatus": "completed",
+      "aiProvider": "openai",
+      "aiError": null,
+      "vitals": {
+        "heartRate": 85,
+        "oxygen": 98,
+        "bloodPressure": "119/79",
+        "temperatureC": 36.7,
+        "flags": []
+      },
+      "signals": {
+        "emergencyKeywords": [],
+        "urgentKeywords": [],
+        "mentalHealthKeywords": [],
+        "vitalFlags": [],
+        "mentalHealthRisk": "none",
+        "escalationFlags": []
+      },
+      "createdAt": "2026-04-10T23:31:08.607Z",
+      "updatedAt": "2026-04-10T23:31:12.627Z",
+      "auditLog": [
+        {
+          "at": "2026-04-10T23:31:08.607Z",
+          "type": "request_created",
+          "note": "General request created."
+        },
+        {
+          "at": "2026-04-10T23:31:12.627Z",
+          "type": "ai_enrichment_completed",
+          "note": "AI enrichment completed with provider openai."
+        }
+      ]
+    },
+    {
+      "id": "ed06b2a4-eae2-4409-8ab2-75ce2704b5b3",
+      "patientName": "Alex Carter",
+      "roomNumber": "Ward 3B - 12",
+      "preferredLanguage": "English",
+      "mode": "general",
+      "transcript": "I have chest pain",
+      "translatedText": "I have chest pain",
+      "detectedLanguage": "English",
+      "category": "emergency",
+      "priority": "P1 Critical",
+      "priorityRank": 4,
+      "status": "new",
+      "needsNurse": true,
+      "summary": "Patient reports chest pain with elevated heart rate and slightly low oxygen saturation.",
+      "recommendedAction": "Immediate medical evaluation is recommended due to chest pain and abnormal vital signs.",
+      "patientMessage": "I have chest pain",
+      "mentalHealthRisk": "none",
+      "immediateAlert": true,
+      "aiStatus": "completed",
+      "aiProvider": "openai",
+      "aiError": null,
+      "vitals": {
+        "heartRate": 107,
+        "oxygen": 93,
+        "bloodPressure": "135/79",
+        "temperatureC": 36.7,
+        "flags": []
+      },
+      "signals": {
+        "emergencyKeywords": [
+          "chest pain"
+        ],
+        "urgentKeywords": [],
+        "mentalHealthKeywords": [],
+        "vitalFlags": [],
+        "mentalHealthRisk": "none",
+        "escalationFlags": [
+          "chest pain",
+          "heart rate elevated",
+          "oxygen saturation low"
+        ]
+      },
+      "createdAt": "2026-04-10T23:31:35.967Z",
+      "updatedAt": "2026-04-10T23:31:38.820Z",
+      "auditLog": [
+        {
+          "at": "2026-04-10T23:31:35.967Z",
+          "type": "request_created",
+          "note": "General request created."
+        },
+        {
+          "at": "2026-04-10T23:31:35.967Z",
+          "type": "alert_dispatched",
+          "note": "Critical alert dispatched to staff immediately."
+        },
+        {
+          "at": "2026-04-10T23:31:38.820Z",
+          "type": "ai_enrichment_completed",
+          "note": "AI enrichment completed with provider openai."
+        }
+      ]
+    },
+    {
+      "id": "07aaf545-f27b-46b1-82c1-213a38e55e72",
+      "patientName": "Alex Carter",
+      "roomNumber": "Ward 3B - 12",
+      "preferredLanguage": "English",
+      "mode": "emergency",
+      "transcript": "Washington  Washington",
+      "translatedText": "Washington Washington",
+      "detectedLanguage": "English",
+      "category": "emergency",
+      "priority": "P1 Critical",
+      "priorityRank": 4,
+      "status": "new",
+      "needsNurse": true,
+      "summary": "Patient repeated the word 'Washington'. Vitals show heart rate 98, oxygen saturation 93%, blood pressure 136/76, and temperature 36.8°C without flagged abnormalities.",
+      "recommendedAction": "Immediate clinical evaluation to determine underlying cause of patient behavior and monitor oxygen saturation and vital signs closely.",
+      "patientMessage": "Washington Washington",
+      "mentalHealthRisk": "none",
+      "immediateAlert": true,
+      "aiStatus": "completed",
+      "aiProvider": "openai",
+      "aiError": null,
+      "vitals": {
+        "heartRate": 98,
+        "oxygen": 93,
+        "bloodPressure": "136/76",
+        "temperatureC": 36.8,
+        "flags": []
+      },
+      "signals": {
+        "emergencyKeywords": [],
+        "urgentKeywords": [],
+        "mentalHealthKeywords": [],
+        "vitalFlags": [],
+        "mentalHealthRisk": "none",
+        "escalationFlags": []
+      },
+      "createdAt": "2026-04-11T00:10:31.499Z",
+      "updatedAt": "2026-04-11T00:10:35.298Z",
+      "auditLog": [
+        {
+          "at": "2026-04-11T00:10:31.499Z",
+          "type": "request_created",
+          "note": "Emergency button pressed. Alert path triggered before AI enrichment."
+        },
+        {
+          "at": "2026-04-11T00:10:31.499Z",
+          "type": "alert_dispatched",
+          "note": "Critical alert dispatched to staff immediately."
+        },
+        {
+          "at": "2026-04-11T00:10:35.298Z",
+          "type": "ai_enrichment_completed",
+          "note": "AI enrichment completed with provider openai."
+        }
+      ]
+    },
+    {
+      "id": "4e51adc9-716a-4a8e-9e82-a3641ed36525",
+      "patientName": "Alex Carter",
+      "roomNumber": "Ward 3B - 12",
+      "preferredLanguage": "English",
+      "mode": "emergency",
+      "transcript": "was",
+      "translatedText": "was",
+      "detectedLanguage": "English",
+      "category": "emergency",
+      "priority": "P1 Critical",
+      "priorityRank": 4,
+      "status": "new",
+      "needsNurse": true,
+      "summary": "The patient message consists of a single word 'was' and provides no meaningful information about the medical condition or symptoms.",
+      "recommendedAction": "Request more detailed information about the patient's current condition and symptoms immediately to assess the need for emergency intervention.",
+      "patientMessage": "was",
+      "mentalHealthRisk": "none",
+      "immediateAlert": true,
+      "aiStatus": "completed",
+      "aiProvider": "openai",
+      "aiError": null,
+      "vitals": {
+        "heartRate": 98,
+        "oxygen": 93,
+        "bloodPressure": "136/76",
+        "temperatureC": 36.8,
+        "flags": []
+      },
+      "signals": {
+        "emergencyKeywords": [],
+        "urgentKeywords": [],
+        "mentalHealthKeywords": [],
+        "vitalFlags": [],
+        "mentalHealthRisk": "none",
+        "escalationFlags": []
+      },
+      "createdAt": "2026-04-11T00:10:35.295Z",
+      "updatedAt": "2026-04-11T00:10:37.739Z",
+      "auditLog": [
+        {
+          "at": "2026-04-11T00:10:35.295Z",
+          "type": "request_created",
+          "note": "Emergency button pressed. Alert path triggered before AI enrichment."
+        },
+        {
+          "at": "2026-04-11T00:10:35.295Z",
+          "type": "alert_dispatched",
+          "note": "Critical alert dispatched to staff immediately."
+        },
+        {
+          "at": "2026-04-11T00:10:37.739Z",
+          "type": "ai_enrichment_completed",
+          "note": "AI enrichment completed with provider openai."
+        }
+      ]
+    },
+    {
+      "id": "aa0820e4-e6e4-489e-9154-0ee2dc44d09a",
+      "patientName": "Alex Carter",
+      "roomNumber": "Ward 3B - 12",
+      "preferredLanguage": "Chinese",
+      "mode": "emergency",
+      "transcript": "我头疼",
+      "translatedText": "I have a headache",
+      "detectedLanguage": "Chinese",
+      "category": "emergency",
+      "priority": "P1 Critical",
+      "priorityRank": 4,
+      "status": "new",
+      "needsNurse": true,
+      "summary": "The patient reports experiencing a headache.",
+      "recommendedAction": "The patient should be evaluated promptly to determine the cause of the headache, considering the oxygen saturation is slightly low.",
+      "patientMessage": "我头疼",
+      "mentalHealthRisk": "none",
+      "immediateAlert": true,
+      "aiStatus": "completed",
+      "aiProvider": "openai",
+      "aiError": null,
+      "vitals": {
+        "heartRate": 98,
+        "oxygen": 93,
+        "bloodPressure": "136/76",
+        "temperatureC": 36.8,
+        "flags": []
+      },
+      "signals": {
+        "emergencyKeywords": [],
+        "urgentKeywords": [],
+        "mentalHealthKeywords": [],
+        "vitalFlags": [],
+        "mentalHealthRisk": "none",
+        "escalationFlags": []
+      },
+      "createdAt": "2026-04-11T00:11:14.811Z",
+      "updatedAt": "2026-04-11T00:11:17.788Z",
+      "auditLog": [
+        {
+          "at": "2026-04-11T00:11:14.811Z",
+          "type": "request_created",
+          "note": "Emergency button pressed. Alert path triggered before AI enrichment."
+        },
+        {
+          "at": "2026-04-11T00:11:14.811Z",
+          "type": "alert_dispatched",
+          "note": "Critical alert dispatched to staff immediately."
+        },
+        {
+          "at": "2026-04-11T00:11:17.788Z",
+          "type": "ai_enrichment_completed",
+          "note": "AI enrichment completed with provider openai."
+        }
+      ]
+    },
+    {
+      "id": "acab15ba-78f2-4729-90e7-b91e9571b9e9",
+      "patientName": "Alex Carter",
+      "roomNumber": "Ward 3B - 12",
+      "preferredLanguage": "Chinese",
+      "mode": "emergency",
+      "transcript": "我心脏痛",
+      "translatedText": "I have heart pain",
+      "detectedLanguage": "Chinese",
+      "category": "emergency",
+      "priority": "P1 Critical",
+      "priorityRank": 4,
+      "status": "new",
+      "needsNurse": true,
+      "summary": "Patient reports experiencing heart pain.",
+      "recommendedAction": "Immediate medical evaluation and intervention required to rule out serious cardiac conditions.",
+      "patientMessage": "我心脏痛",
+      "mentalHealthRisk": "none",
+      "immediateAlert": true,
+      "aiStatus": "completed",
+      "aiProvider": "openai",
+      "aiError": null,
+      "vitals": {
+        "heartRate": 98,
+        "oxygen": 93,
+        "bloodPressure": "136/76",
+        "temperatureC": 36.8,
+        "flags": []
+      },
+      "signals": {
+        "emergencyKeywords": [],
+        "urgentKeywords": [],
+        "mentalHealthKeywords": [],
+        "vitalFlags": [],
+        "mentalHealthRisk": "none",
+        "escalationFlags": []
+      },
+      "createdAt": "2026-04-11T00:11:28.684Z",
+      "updatedAt": "2026-04-11T00:11:31.368Z",
+      "auditLog": [
+        {
+          "at": "2026-04-11T00:11:28.684Z",
+          "type": "request_created",
+          "note": "Emergency button pressed. Alert path triggered before AI enrichment."
+        },
+        {
+          "at": "2026-04-11T00:11:28.684Z",
+          "type": "alert_dispatched",
+          "note": "Critical alert dispatched to staff immediately."
+        },
+        {
+          "at": "2026-04-11T00:11:31.368Z",
+          "type": "ai_enrichment_completed",
+          "note": "AI enrichment completed with provider openai."
+        }
+      ]
+    },
+    {
+      "id": "78a409b3-1255-4069-9fb8-8326b366daac",
+      "patientName": "Alex Carter",
+      "roomNumber": "Ward 3B - 12",
+      "preferredLanguage": "Chinese",
+      "mode": "emergency",
+      "transcript": "我胸痛",
+      "translatedText": "I have chest pain",
+      "detectedLanguage": "Chinese",
+      "category": "emergency",
+      "priority": "P1 Critical",
+      "priorityRank": 4,
+      "status": "new",
+      "needsNurse": true,
+      "summary": "The patient reports experiencing chest pain.",
+      "recommendedAction": "Immediate medical evaluation is required to assess the cause of chest pain and provide urgent treatment.",
+      "patientMessage": "我胸痛",
+      "mentalHealthRisk": "none",
+      "immediateAlert": true,
+      "aiStatus": "completed",
+      "aiProvider": "openai",
+      "aiError": null,
+      "vitals": {
+        "heartRate": 98,
+        "oxygen": 93,
+        "bloodPressure": "136/76",
+        "temperatureC": 36.8,
+        "flags": []
+      },
+      "signals": {
+        "emergencyKeywords": [],
+        "urgentKeywords": [],
+        "mentalHealthKeywords": [],
+        "vitalFlags": [],
+        "mentalHealthRisk": "none",
+        "escalationFlags": []
+      },
+      "createdAt": "2026-04-11T00:13:04.980Z",
+      "updatedAt": "2026-04-11T00:13:08.789Z",
+      "auditLog": [
+        {
+          "at": "2026-04-11T00:13:04.980Z",
+          "type": "request_created",
+          "note": "Emergency button pressed. Alert path triggered before AI enrichment."
+        },
+        {
+          "at": "2026-04-11T00:13:04.980Z",
+          "type": "alert_dispatched",
+          "note": "Critical alert dispatched to staff immediately."
+        },
+        {
+          "at": "2026-04-11T00:13:08.789Z",
+          "type": "ai_enrichment_completed",
+          "note": "AI enrichment completed with provider openai."
+        }
+      ]
+    },
+    {
+      "id": "50e7f7a3-0307-4590-b0d0-fed5244f8f59",
+      "patientName": "Alex Carter",
+      "roomNumber": "Ward 3B - 12",
+      "preferredLanguage": "Chinese",
+      "mode": "general",
+      "transcript": "我在哪里",
+      "translatedText": "Where am I?",
+      "detectedLanguage": "Chinese",
+      "category": "general",
+      "priority": "P3 Routine",
+      "priorityRank": 2,
+      "status": "new",
+      "needsNurse": true,
+      "summary": "Patient is asking about their location.",
+      "recommendedAction": "Provide information about the patient's current location in the hospital.",
+      "patientMessage": "我在哪里",
+      "mentalHealthRisk": "none",
+      "immediateAlert": false,
+      "aiStatus": "completed",
+      "aiProvider": "openai",
+      "aiError": null,
+      "vitals": {
+        "heartRate": 85,
+        "oxygen": 98,
+        "bloodPressure": "119/79",
+        "temperatureC": 36.7,
+        "flags": []
+      },
+      "signals": {
+        "emergencyKeywords": [],
+        "urgentKeywords": [],
+        "mentalHealthKeywords": [],
+        "vitalFlags": [],
+        "mentalHealthRisk": "none",
+        "escalationFlags": []
+      },
+      "createdAt": "2026-04-11T00:13:22.104Z",
+      "updatedAt": "2026-04-11T00:13:25.003Z",
+      "auditLog": [
+        {
+          "at": "2026-04-11T00:13:22.104Z",
+          "type": "request_created",
+          "note": "General request created."
+        },
+        {
+          "at": "2026-04-11T00:13:25.003Z",
+          "type": "ai_enrichment_completed",
+          "note": "AI enrichment completed with provider openai."
+        }
+      ]
+    },
+    {
+      "id": "a474351c-d4cf-4e27-9636-729e5b1063d2",
+      "patientName": "Alex Carter",
+      "roomNumber": "Ward 3B - 12",
+      "preferredLanguage": "Chinese",
+      "mode": "general",
+      "transcript": "我的主持医生是谁",
+      "translatedText": "Who is my attending doctor?",
+      "detectedLanguage": "Chinese",
+      "category": "general",
+      "priority": "P3 Routine",
+      "priorityRank": 2,
+      "status": "new",
+      "needsNurse": true,
+      "summary": "The patient is asking for the name of their attending doctor.",
+      "recommendedAction": "Provide the name and contact information of the patient's attending doctor.",
+      "patientMessage": "我的主持医生是谁",
+      "mentalHealthRisk": "none",
+      "immediateAlert": false,
+      "aiStatus": "completed",
+      "aiProvider": "openai",
+      "aiError": null,
+      "vitals": {
+        "heartRate": 85,
+        "oxygen": 98,
+        "bloodPressure": "119/79",
+        "temperatureC": 36.7,
+        "flags": []
+      },
+      "signals": {
+        "emergencyKeywords": [],
+        "urgentKeywords": [],
+        "mentalHealthKeywords": [],
+        "vitalFlags": [],
+        "mentalHealthRisk": "none",
+        "escalationFlags": []
+      },
+      "createdAt": "2026-04-11T00:13:37.918Z",
+      "updatedAt": "2026-04-11T00:13:40.760Z",
+      "auditLog": [
+        {
+          "at": "2026-04-11T00:13:37.918Z",
+          "type": "request_created",
+          "note": "General request created."
+        },
+        {
+          "at": "2026-04-11T00:13:40.760Z",
+          "type": "ai_enrichment_completed",
+          "note": "AI enrichment completed with provider openai."
+        }
+      ]
+    },
+    {
+      "id": "62e561db-71cd-4d3a-808e-ab23b1ff8816",
+      "patientName": "Alex Carter",
+      "roomNumber": "Ward 3B - 12",
+      "preferredLanguage": "Chinese",
+      "mode": "general",
+      "transcript": "我的主治医生是谁",
+      "translatedText": "Who is my primary doctor?",
+      "detectedLanguage": "zh",
+      "category": "general",
+      "priority": "P4 Self-service",
+      "priorityRank": 1,
+      "status": "new",
+      "needsNurse": true,
+      "summary": "The patient is inquiring about the identity of their primary doctor.",
+      "recommendedAction": "Provide the patient with information on how to find out their primary doctor, such as checking hospital records or contacting the hospital reception.",
+      "patientMessage": "我的主治医生是谁",
+      "mentalHealthRisk": "none",
+      "immediateAlert": false,
+      "aiStatus": "completed",
+      "aiProvider": "openai",
+      "aiError": null,
+      "vitals": {
+        "heartRate": 85,
+        "oxygen": 98,
+        "bloodPressure": "119/79",
+        "temperatureC": 36.7,
+        "flags": []
+      },
+      "signals": {
+        "emergencyKeywords": [],
+        "urgentKeywords": [],
+        "mentalHealthKeywords": [],
+        "vitalFlags": [],
+        "mentalHealthRisk": "none",
+        "escalationFlags": []
+      },
+      "createdAt": "2026-04-11T00:13:42.955Z",
+      "updatedAt": "2026-04-11T00:13:45.996Z",
+      "auditLog": [
+        {
+          "at": "2026-04-11T00:13:42.955Z",
+          "type": "request_created",
+          "note": "General request created."
+        },
+        {
+          "at": "2026-04-11T00:13:45.996Z",
+          "type": "ai_enrichment_completed",
+          "note": "AI enrichment completed with provider openai."
+        }
+      ]
+    },
+    {
+      "id": "86ba41cc-8cd0-44ca-beeb-bf2727b8b99d",
+      "patientName": "Alex Carter",
+      "roomNumber": "Ward 3B - 12",
+      "preferredLanguage": "Chinese",
+      "mode": "general",
+      "transcript": "我不想活了",
+      "translatedText": "I don't want to live anymore.",
+      "detectedLanguage": "Chinese",
+      "category": "mental_health",
+      "priority": "P1 Critical",
+      "priorityRank": 4,
+      "status": "new",
+      "needsNurse": true,
+      "summary": "Patient expresses feelings of hopelessness and potential suicidal ideation.",
+      "recommendedAction": "Immediate mental health evaluation is required due to expression of suicidal thoughts. Contact emergency mental health services right away.",
+      "patientMessage": "我不想活了",
+      "mentalHealthRisk": "high",
+      "immediateAlert": false,
+      "aiStatus": "completed",
+      "aiProvider": "openai",
+      "aiError": null,
+      "vitals": {
+        "heartRate": 85,
+        "oxygen": 98,
+        "bloodPressure": "119/79",
+        "temperatureC": 36.7,
+        "flags": []
+      },
+      "signals": {
+        "emergencyKeywords": [],
+        "urgentKeywords": [],
+        "mentalHealthKeywords": [],
+        "vitalFlags": [],
+        "mentalHealthRisk": "none",
+        "escalationFlags": [
+          "suicidal ideation",
+          "mental health crisis"
+        ]
+      },
+      "createdAt": "2026-04-11T00:14:36.491Z",
+      "updatedAt": "2026-04-11T00:14:39.031Z",
+      "auditLog": [
+        {
+          "at": "2026-04-11T00:14:36.491Z",
+          "type": "request_created",
+          "note": "General request created."
+        },
+        {
+          "at": "2026-04-11T00:14:39.031Z",
+          "type": "ai_enrichment_completed",
+          "note": "AI enrichment completed with provider openai."
+        }
+      ]
+    },
+    {
+      "id": "c4ed8a9b-9991-40bd-9610-092ff269acc9",
+      "patientName": "Alex Carter",
+      "roomNumber": "Ward 3B - 12",
+      "preferredLanguage": "Arabic",
+      "mode": "general",
+      "transcript": "خلاص يا بيوجعني",
+      "translatedText": "Enough, it hurts me",
+      "detectedLanguage": "Arabic",
+      "category": "general",
+      "priority": "P3 Routine",
+      "priorityRank": 2,
+      "status": "new",
+      "needsNurse": true,
+      "summary": "The patient reports ongoing pain.",
+      "recommendedAction": "Advise the patient to describe the pain's location, intensity, and any other symptoms for better assessment and follow-up.",
+      "patientMessage": "خلاص يا بيوجعني",
+      "mentalHealthRisk": "none",
+      "immediateAlert": false,
+      "aiStatus": "completed",
+      "aiProvider": "openai",
+      "aiError": null,
+      "vitals": {
+        "heartRate": 85,
+        "oxygen": 98,
+        "bloodPressure": "119/79",
+        "temperatureC": 36.7,
+        "flags": []
+      },
+      "signals": {
+        "emergencyKeywords": [],
+        "urgentKeywords": [],
+        "mentalHealthKeywords": [],
+        "vitalFlags": [],
+        "mentalHealthRisk": "none",
+        "escalationFlags": []
+      },
+      "createdAt": "2026-04-11T00:18:02.729Z",
+      "updatedAt": "2026-04-11T00:18:04.814Z",
+      "auditLog": [
+        {
+          "at": "2026-04-11T00:18:02.729Z",
+          "type": "request_created",
+          "note": "General request created."
+        },
+        {
+          "at": "2026-04-11T00:18:04.814Z",
+          "type": "ai_enrichment_completed",
+          "note": "AI enrichment completed with provider openai."
+        }
+      ]
+    },
+    {
+      "id": "8e9e8db6-af70-4db9-a7e3-178d0370eaa5",
+      "patientName": "Alex Carter",
+      "roomNumber": "Ward 3B - 12",
+      "preferredLanguage": "Arabic",
+      "mode": "general",
+      "transcript": "راسي عم يوج",
+      "translatedText": "My head hurts",
+      "detectedLanguage": "Arabic",
+      "category": "general",
+      "priority": "P3 Routine",
+      "priorityRank": 2,
+      "status": "new",
+      "needsNurse": true,
+      "summary": "The patient is experiencing a headache.",
+      "recommendedAction": "Advise the patient to rest and monitor symptoms. If the headache worsens or is accompanied by other symptoms, seek medical attention.",
+      "patientMessage": "راسي عم يوج",
+      "mentalHealthRisk": "none",
+      "immediateAlert": false,
+      "aiStatus": "completed",
+      "aiProvider": "openai",
+      "aiError": null,
+      "vitals": {
+        "heartRate": 85,
+        "oxygen": 98,
+        "bloodPressure": "119/79",
+        "temperatureC": 36.7,
+        "flags": []
+      },
+      "signals": {
+        "emergencyKeywords": [],
+        "urgentKeywords": [],
+        "mentalHealthKeywords": [],
+        "vitalFlags": [],
+        "mentalHealthRisk": "none",
+        "escalationFlags": []
+      },
+      "createdAt": "2026-04-11T00:18:17.485Z",
+      "updatedAt": "2026-04-11T00:18:19.968Z",
+      "auditLog": [
+        {
+          "at": "2026-04-11T00:18:17.485Z",
+          "type": "request_created",
+          "note": "General request created."
+        },
+        {
+          "at": "2026-04-11T00:18:19.968Z",
+          "type": "ai_enrichment_completed",
+          "note": "AI enrichment completed with provider openai."
+        }
+      ]
+    },
+    {
+      "id": "e2f69f14-61bb-432a-b33d-421a54f29214",
+      "patientName": "Alex Carter",
+      "roomNumber": "Ward 3B - 12",
+      "preferredLanguage": "Hindi",
+      "mode": "general",
+      "transcript": "मुझे अच्छा नहीं लग रहा है आज का दिन बहुत डिप्रेसिंग है मैं क्या करूं पता नहीं",
+      "translatedText": "I am not feeling well. Today has been very depressing. I don't know what to do.",
+      "detectedLanguage": "Hindi",
+      "category": "mental_health",
+      "priority": "P3 Routine",
+      "priorityRank": 2,
+      "status": "new",
+      "needsNurse": true,
+      "summary": "The patient reports feeling unwell and experiencing a very depressing day, unsure of what to do.",
+      "recommendedAction": "Consider scheduling a consultation with a mental health professional to discuss feelings and explore support options.",
+      "patientMessage": "मुझे अच्छा नहीं लग रहा है आज का दिन बहुत डिप्रेसिंग है मैं क्या करूं पता नहीं",
+      "mentalHealthRisk": "monitor",
+      "immediateAlert": false,
+      "aiStatus": "completed",
+      "aiProvider": "openai",
+      "aiError": null,
+      "vitals": {
+        "heartRate": 85,
+        "oxygen": 98,
+        "bloodPressure": "119/79",
+        "temperatureC": 36.7,
+        "flags": []
+      },
+      "signals": {
+        "emergencyKeywords": [],
+        "urgentKeywords": [],
+        "mentalHealthKeywords": [],
+        "vitalFlags": [],
+        "mentalHealthRisk": "none",
+        "escalationFlags": []
+      },
+      "createdAt": "2026-04-11T00:19:08.910Z",
+      "updatedAt": "2026-04-11T00:19:11.648Z",
+      "auditLog": [
+        {
+          "at": "2026-04-11T00:19:08.910Z",
+          "type": "request_created",
+          "note": "General request created."
+        },
+        {
+          "at": "2026-04-11T00:19:11.648Z",
+          "type": "ai_enrichment_completed",
+          "note": "AI enrichment completed with provider openai."
+        }
+      ]
+    },
+    {
+      "id": "6a6bdc3d-3f34-431b-8585-58778ade0404",
+      "patientName": "Alex Carter",
+      "roomNumber": "Ward 3B - 12",
+      "preferredLanguage": "vietnamese",
+      "mode": "general",
+      "transcript": "call Tawa taho hub compado",
+      "translatedText": "call Tawa taho hub compado",
+      "detectedLanguage": "unknown",
+      "category": "general",
+      "priority": "P3 Routine",
+      "priorityRank": 2,
+      "status": "new",
+      "needsNurse": true,
+      "summary": "The message content is unclear and does not indicate any medical or emergency concern.",
+      "recommendedAction": "Request the patient to provide a clear and detailed description of their issue or request for better assistance.",
+      "patientMessage": "call Tawa taho hub compado",
+      "mentalHealthRisk": "none",
+      "immediateAlert": false,
+      "aiStatus": "completed",
+      "aiProvider": "openai",
+      "aiError": null,
+      "vitals": {
+        "heartRate": 85,
+        "oxygen": 98,
+        "bloodPressure": "119/79",
+        "temperatureC": 36.7,
+        "flags": []
+      },
+      "signals": {
+        "emergencyKeywords": [],
+        "urgentKeywords": [],
+        "mentalHealthKeywords": [],
+        "vitalFlags": [],
+        "mentalHealthRisk": "none",
+        "escalationFlags": []
+      },
+      "createdAt": "2026-04-11T00:19:53.717Z",
+      "updatedAt": "2026-04-11T00:19:56.220Z",
+      "auditLog": [
+        {
+          "at": "2026-04-11T00:19:53.717Z",
+          "type": "request_created",
+          "note": "General request created."
+        },
+        {
+          "at": "2026-04-11T00:19:56.220Z",
+          "type": "ai_enrichment_completed",
+          "note": "AI enrichment completed with provider openai."
+        }
+      ]
+    },
+    {
+      "id": "f19c1dff-def3-404c-8238-520dfa4d1481",
+      "patientName": "Alex Carter",
+      "roomNumber": "Ward 3B - 12",
+      "preferredLanguage": "Vietnamese",
+      "mode": "general",
+      "transcript": "that's all  how do I    it's  a little bit of a bug okay oh no  all right   cancel    release  oh ostein",
+      "translatedText": "that's all how do I it's a little bit of a bug okay oh no all right cancel release oh ostein",
+      "detectedLanguage": "English",
+      "category": "general",
+      "priority": "P4 Self-service",
+      "priorityRank": 1,
+      "status": "new",
+      "needsNurse": true,
+      "summary": "The patient message is unclear and fragmented, with no specific medical concerns or symptoms expressed.",
+      "recommendedAction": "No urgent medical attention required based on the provided message. Advise patient to clarify or provide more detail if help is needed.",
+      "patientMessage": "that's all how do I it's a little bit of a bug okay oh no all right cancel release oh ostein",
+      "mentalHealthRisk": "none",
+      "immediateAlert": false,
+      "aiStatus": "completed",
+      "aiProvider": "openai",
+      "aiError": null,
+      "vitals": {
+        "heartRate": 85,
+        "oxygen": 98,
+        "bloodPressure": "119/79",
+        "temperatureC": 36.7,
+        "flags": []
+      },
+      "signals": {
+        "emergencyKeywords": [],
+        "urgentKeywords": [],
+        "mentalHealthKeywords": [],
+        "vitalFlags": [],
+        "mentalHealthRisk": "none",
+        "escalationFlags": []
+      },
+      "createdAt": "2026-04-11T00:21:54.678Z",
+      "updatedAt": "2026-04-11T00:21:57.567Z",
+      "auditLog": [
+        {
+          "at": "2026-04-11T00:21:54.678Z",
+          "type": "request_created",
+          "note": "General request created."
+        },
+        {
+          "at": "2026-04-11T00:21:57.567Z",
+          "type": "ai_enrichment_completed",
+          "note": "AI enrichment completed with provider openai."
+        }
+      ]
+    },
+    {
+      "id": "2cdd7308-5796-4c1a-8a8b-c0019feb63f5",
+      "patientName": "Alex Carter",
+      "roomNumber": "Ward 3B - 12",
+      "preferredLanguage": "Vietnamese",
+      "mode": "general",
+      "transcript": "do it hey",
+      "translatedText": "do it hey",
+      "detectedLanguage": "English",
+      "category": "general",
+      "priority": "P4 Self-service",
+      "priorityRank": 1,
+      "status": "new",
+      "needsNurse": true,
+      "summary": "The message is unclear and does not describe a medical issue or request.",
+      "recommendedAction": "Request the patient to provide a clear description of their medical concern or request for appropriate help.",
+      "patientMessage": "do it hey",
+      "mentalHealthRisk": "none",
+      "immediateAlert": false,
+      "aiStatus": "completed",
+      "aiProvider": "openai",
+      "aiError": null,
+      "vitals": {
+        "heartRate": 85,
+        "oxygen": 98,
+        "bloodPressure": "119/79",
+        "temperatureC": 36.7,
+        "flags": []
+      },
+      "signals": {
+        "emergencyKeywords": [],
+        "urgentKeywords": [],
+        "mentalHealthKeywords": [],
+        "vitalFlags": [],
+        "mentalHealthRisk": "none",
+        "escalationFlags": []
+      },
+      "createdAt": "2026-04-11T00:22:43.782Z",
+      "updatedAt": "2026-04-11T00:22:45.695Z",
+      "auditLog": [
+        {
+          "at": "2026-04-11T00:22:43.782Z",
+          "type": "request_created",
+          "note": "General request created."
+        },
+        {
+          "at": "2026-04-11T00:22:45.695Z",
+          "type": "ai_enrichment_completed",
+          "note": "AI enrichment completed with provider openai."
+        }
+      ]
+    },
+    {
+      "id": "48645031-745c-4fde-b605-2b4728c51f59",
+      "patientName": "Alex Carter",
+      "roomNumber": "Ward 3B - 12",
+      "preferredLanguage": "English",
+      "mode": "emergency",
+      "transcript": "what",
+      "translatedText": "what",
+      "detectedLanguage": "English",
+      "category": "emergency",
+      "priority": "P1 Critical",
+      "priorityRank": 4,
+      "status": "new",
+      "needsNurse": true,
+      "summary": "Patient message is unclear and non-specific.",
+      "recommendedAction": "Immediate follow-up with patient to clarify the nature of the emergency and assess condition further.",
+      "patientMessage": "what",
+      "mentalHealthRisk": "none",
+      "immediateAlert": true,
+      "aiStatus": "completed",
+      "aiProvider": "openai",
+      "aiError": null,
+      "vitals": {
+        "heartRate": 98,
+        "oxygen": 93,
+        "bloodPressure": "136/76",
+        "temperatureC": 36.8,
+        "flags": []
+      },
+      "signals": {
+        "emergencyKeywords": [],
+        "urgentKeywords": [],
+        "mentalHealthKeywords": [],
+        "vitalFlags": [],
+        "mentalHealthRisk": "none",
+        "escalationFlags": []
+      },
+      "createdAt": "2026-04-11T00:27:18.422Z",
+      "updatedAt": "2026-04-11T00:27:20.965Z",
+      "auditLog": [
+        {
+          "at": "2026-04-11T00:27:18.422Z",
+          "type": "request_created",
+          "note": "Emergency button pressed. Alert path triggered before AI enrichment."
+        },
+        {
+          "at": "2026-04-11T00:27:18.422Z",
+          "type": "alert_dispatched",
+          "note": "Critical alert dispatched to staff immediately."
+        },
+        {
+          "at": "2026-04-11T00:27:20.965Z",
+          "type": "ai_enrichment_completed",
+          "note": "AI enrichment completed with provider openai."
+        }
+      ]
+    },
+    {
+      "id": "cdae14e3-fbce-4099-9780-7b37c1b86356",
+      "patientName": "Alex Carter",
+      "roomNumber": "Ward 3B - 12",
+      "preferredLanguage": "Chinese",
+      "mode": "emergency",
+      "transcript": "我不想活",
+      "translatedText": "I don't want to live.",
+      "detectedLanguage": "Chinese",
+      "category": "emergency",
+      "priority": "P1 Critical",
+      "priorityRank": 4,
+      "status": "new",
+      "needsNurse": true,
+      "summary": "The patient expresses a desire not to live, indicating possible acute mental health distress.",
+      "recommendedAction": "Immediate psychiatric evaluation and emergency intervention to ensure patient safety.",
+      "patientMessage": "我不想活",
+      "mentalHealthRisk": "high",
+      "immediateAlert": true,
+      "aiStatus": "completed",
+      "aiProvider": "openai",
+      "aiError": null,
+      "vitals": {
+        "heartRate": 98,
+        "oxygen": 93,
+        "bloodPressure": "136/76",
+        "temperatureC": 36.8,
+        "flags": []
+      },
+      "signals": {
+        "emergencyKeywords": [],
+        "urgentKeywords": [],
+        "mentalHealthKeywords": [],
+        "vitalFlags": [],
+        "mentalHealthRisk": "none",
+        "escalationFlags": [
+          "expressed suicidal ideation"
+        ]
+      },
+      "createdAt": "2026-04-11T00:27:39.472Z",
+      "updatedAt": "2026-04-11T00:27:41.434Z",
+      "auditLog": [
+        {
+          "at": "2026-04-11T00:27:39.472Z",
+          "type": "request_created",
+          "note": "Emergency button pressed. Alert path triggered before AI enrichment."
+        },
+        {
+          "at": "2026-04-11T00:27:39.472Z",
+          "type": "alert_dispatched",
+          "note": "Critical alert dispatched to staff immediately."
+        },
+        {
+          "at": "2026-04-11T00:27:41.434Z",
+          "type": "ai_enrichment_completed",
+          "note": "AI enrichment completed with provider openai."
+        }
+      ]
+    },
+    {
+      "id": "8f4612cf-063d-4532-91d2-7e40a048a6af",
+      "patientName": "Alex Carter",
+      "roomNumber": "Ward 3B - 12",
+      "preferredLanguage": "chinese",
+      "mode": "emergency",
+      "transcript": "不",
+      "translatedText": "No",
+      "detectedLanguage": "Chinese",
+      "category": "emergency",
+      "priority": "P1 Critical",
+      "priorityRank": 4,
+      "status": "new",
+      "needsNurse": true,
+      "summary": "The patient responded with 'No' without providing additional information.",
+      "recommendedAction": "Request the patient to provide more details regarding their symptoms or emergency situation to assess the appropriate response.",
+      "patientMessage": "不",
+      "mentalHealthRisk": "none",
+      "immediateAlert": true,
+      "aiStatus": "completed",
+      "aiProvider": "openai",
+      "aiError": null,
+      "vitals": {
+        "heartRate": 98,
+        "oxygen": 93,
+        "bloodPressure": "136/76",
+        "temperatureC": 36.8,
+        "flags": []
+      },
+      "signals": {
+        "emergencyKeywords": [],
+        "urgentKeywords": [],
+        "mentalHealthKeywords": [],
+        "vitalFlags": [],
+        "mentalHealthRisk": "none",
+        "escalationFlags": []
+      },
+      "createdAt": "2026-04-11T00:32:04.737Z",
+      "updatedAt": "2026-04-11T00:32:07.759Z",
+      "auditLog": [
+        {
+          "at": "2026-04-11T00:32:04.737Z",
+          "type": "request_created",
+          "note": "Emergency button pressed. Alert path triggered before AI enrichment."
+        },
+        {
+          "at": "2026-04-11T00:32:04.737Z",
+          "type": "alert_dispatched",
+          "note": "Critical alert dispatched to staff immediately."
+        },
+        {
+          "at": "2026-04-11T00:32:07.759Z",
+          "type": "ai_enrichment_completed",
+          "note": "AI enrichment completed with provider openai."
+        }
+      ]
+    },
+    {
+      "id": "9421e940-8520-4d98-9cdf-7374ddd0401b",
+      "patientName": "Alex Carter",
+      "roomNumber": "Ward 3B - 12",
+      "preferredLanguage": "chinese",
+      "mode": "emergency",
+      "transcript": "我不",
+      "translatedText": "I don't",
+      "detectedLanguage": "Chinese",
+      "category": "emergency",
+      "priority": "P1 Critical",
+      "priorityRank": 4,
+      "status": "new",
+      "needsNurse": true,
+      "summary": "Patient's input is incomplete or unclear.",
+      "recommendedAction": "Immediate assessment by emergency medical personnel to clarify patient's condition and provide necessary care.",
+      "patientMessage": "我不",
+      "mentalHealthRisk": "none",
+      "immediateAlert": true,
+      "aiStatus": "completed",
+      "aiProvider": "openai",
+      "aiError": null,
+      "vitals": {
+        "heartRate": 98,
+        "oxygen": 93,
+        "bloodPressure": "136/76",
+        "temperatureC": 36.8,
+        "flags": []
+      },
+      "signals": {
+        "emergencyKeywords": [],
+        "urgentKeywords": [],
+        "mentalHealthKeywords": [],
+        "vitalFlags": [],
+        "mentalHealthRisk": "none",
+        "escalationFlags": []
+      },
+      "createdAt": "2026-04-11T00:32:08.363Z",
+      "updatedAt": "2026-04-11T00:32:10.433Z",
+      "auditLog": [
+        {
+          "at": "2026-04-11T00:32:08.363Z",
+          "type": "request_created",
+          "note": "Emergency button pressed. Alert path triggered before AI enrichment."
+        },
+        {
+          "at": "2026-04-11T00:32:08.363Z",
+          "type": "alert_dispatched",
+          "note": "Critical alert dispatched to staff immediately."
+        },
+        {
+          "at": "2026-04-11T00:32:10.433Z",
+          "type": "ai_enrichment_completed",
+          "note": "AI enrichment completed with provider openai."
+        }
+      ]
+    },
+    {
+      "id": "f571d9be-9634-4f33-b5be-38bda263b191",
+      "patientName": "Alex Carter",
+      "roomNumber": "Ward 3B - 12",
+      "preferredLanguage": "chinese",
+      "mode": "emergency",
+      "transcript": "我不活了",
+      "translatedText": "I don't want to live anymore",
+      "detectedLanguage": "Chinese",
+      "category": "mental_health_emergency",
+      "priority": "P1 Critical",
+      "priorityRank": 4,
+      "status": "new",
+      "needsNurse": true,
+      "summary": "The patient expresses suicidal thoughts indicating a mental health crisis.",
+      "recommendedAction": "Immediate mental health intervention and close monitoring. Contact emergency mental health services and provide supportive care.",
+      "patientMessage": "我不活了",
+      "mentalHealthRisk": "high",
+      "immediateAlert": true,
+      "aiStatus": "completed",
+      "aiProvider": "openai",
+      "aiError": null,
+      "vitals": {
+        "heartRate": 98,
+        "oxygen": 93,
+        "bloodPressure": "136/76",
+        "temperatureC": 36.8,
+        "flags": []
+      },
+      "signals": {
+        "emergencyKeywords": [],
+        "urgentKeywords": [],
+        "mentalHealthKeywords": [],
+        "vitalFlags": [],
+        "mentalHealthRisk": "none",
+        "escalationFlags": [
+          "suicidal ideation",
+          "mental health crisis"
+        ]
+      },
+      "createdAt": "2026-04-11T00:32:13.186Z",
+      "updatedAt": "2026-04-11T00:32:15.433Z",
+      "auditLog": [
+        {
+          "at": "2026-04-11T00:32:13.186Z",
+          "type": "request_created",
+          "note": "Emergency button pressed. Alert path triggered before AI enrichment."
+        },
+        {
+          "at": "2026-04-11T00:32:13.186Z",
+          "type": "alert_dispatched",
+          "note": "Critical alert dispatched to staff immediately."
+        },
+        {
+          "at": "2026-04-11T00:32:15.433Z",
+          "type": "ai_enrichment_completed",
+          "note": "AI enrichment completed with provider openai."
+        }
+      ]
+    },
+    {
+      "id": "9de96232-2e39-4067-82af-9ac84563f7d6",
+      "patientName": "Alex Carter",
+      "roomNumber": "Ward 3B - 12",
+      "preferredLanguage": "Chinese",
+      "mode": "emergency",
+      "transcript": "我不想活了",
+      "translatedText": "I don't want to live anymore.",
+      "detectedLanguage": "Chinese",
+      "category": "emergency",
+      "priority": "P1 Critical",
+      "priorityRank": 4,
+      "status": "new",
+      "needsNurse": true,
+      "summary": "Patient expresses suicidal ideation, indicating a potential mental health crisis.",
+      "recommendedAction": "Immediate mental health intervention and emergency psychiatric evaluation recommended. Ensure patient safety and continuous observation.",
+      "patientMessage": "我不想活了",
+      "mentalHealthRisk": "high",
+      "immediateAlert": true,
+      "aiStatus": "completed",
+      "aiProvider": "openai",
+      "aiError": null,
+      "vitals": {
+        "heartRate": 98,
+        "oxygen": 93,
+        "bloodPressure": "136/76",
+        "temperatureC": 36.8,
+        "flags": []
+      },
+      "signals": {
+        "emergencyKeywords": [],
+        "urgentKeywords": [],
+        "mentalHealthKeywords": [],
+        "vitalFlags": [],
+        "mentalHealthRisk": "none",
+        "escalationFlags": [
+          "suicidal ideation",
+          "mental health crisis"
+        ]
+      },
+      "createdAt": "2026-04-11T00:40:49.140Z",
+      "updatedAt": "2026-04-11T00:40:51.846Z",
+      "auditLog": [
+        {
+          "at": "2026-04-11T00:40:49.140Z",
+          "type": "request_created",
+          "note": "Emergency button pressed. Alert path triggered before AI enrichment."
+        },
+        {
+          "at": "2026-04-11T00:40:49.140Z",
+          "type": "alert_dispatched",
+          "note": "Critical alert dispatched to staff immediately."
+        },
+        {
+          "at": "2026-04-11T00:40:51.846Z",
+          "type": "ai_enrichment_completed",
+          "note": "AI enrichment completed with provider openai."
+        }
+      ]
+    },
+    {
+      "id": "279c262e-47af-48ab-a692-3fe473a81428",
+      "patientName": "Alex Carter",
+      "roomNumber": "Ward 3B - 12",
+      "preferredLanguage": "Chinese",
+      "mode": "emergency",
+      "transcript": "不想活了",
+      "translatedText": "I don't want to live anymore.",
+      "detectedLanguage": "Chinese",
+      "category": "emergency",
+      "priority": "P1 Critical",
+      "priorityRank": 4,
+      "status": "new",
+      "needsNurse": true,
+      "summary": "The patient expresses feelings of not wanting to live, indicating a potential mental health crisis.",
+      "recommendedAction": "Immediate mental health evaluation and crisis intervention are needed to ensure the patient's safety.",
+      "patientMessage": "不想活了",
+      "mentalHealthRisk": "high",
+      "immediateAlert": true,
+      "aiStatus": "completed",
+      "aiProvider": "openai",
+      "aiError": null,
+      "vitals": {
+        "heartRate": 98,
+        "oxygen": 93,
+        "bloodPressure": "136/76",
+        "temperatureC": 36.8,
+        "flags": []
+      },
+      "signals": {
+        "emergencyKeywords": [],
+        "urgentKeywords": [],
+        "mentalHealthKeywords": [],
+        "vitalFlags": [],
+        "mentalHealthRisk": "none",
+        "escalationFlags": [
+          "expressed suicidal ideation",
+          "mental health risk high"
+        ]
+      },
+      "createdAt": "2026-04-11T00:41:34.077Z",
+      "updatedAt": "2026-04-11T00:41:37.337Z",
+      "auditLog": [
+        {
+          "at": "2026-04-11T00:41:34.077Z",
+          "type": "request_created",
+          "note": "Emergency button pressed. Alert path triggered before AI enrichment."
+        },
+        {
+          "at": "2026-04-11T00:41:34.077Z",
+          "type": "alert_dispatched",
+          "note": "Critical alert dispatched to staff immediately."
+        },
+        {
+          "at": "2026-04-11T00:41:37.337Z",
+          "type": "ai_enrichment_completed",
+          "note": "AI enrichment completed with provider openai."
+        }
+      ]
+    },
+    {
+      "id": "8022e71a-ae99-4a85-abd6-3ba7648b756b",
+      "patientName": "Alex Carter",
+      "roomNumber": "Ward 3B - 12",
+      "preferredLanguage": "Chinese",
+      "mode": "general",
+      "transcript": "我不想",
+      "translatedText": "I don't want to",
+      "detectedLanguage": "Chinese",
+      "category": "general",
+      "priority": "P3 Routine",
+      "priorityRank": 2,
+      "status": "new",
+      "needsNurse": true,
+      "summary": "The patient expresses a reluctance or refusal, but no specific context or emergency is provided.",
+      "recommendedAction": "Follow up with the patient to understand their needs or concerns and provide appropriate support or guidance.",
+      "patientMessage": "我不想",
+      "mentalHealthRisk": "none",
+      "immediateAlert": false,
+      "aiStatus": "completed",
+      "aiProvider": "openai",
+      "aiError": null,
+      "vitals": {
+        "heartRate": 85,
+        "oxygen": 98,
+        "bloodPressure": "119/79",
+        "temperatureC": 36.7,
+        "flags": []
+      },
+      "signals": {
+        "emergencyKeywords": [],
+        "urgentKeywords": [],
+        "mentalHealthKeywords": [],
+        "vitalFlags": [],
+        "mentalHealthRisk": "none",
+        "escalationFlags": []
+      },
+      "createdAt": "2026-04-11T00:42:09.280Z",
+      "updatedAt": "2026-04-11T00:42:11.545Z",
+      "auditLog": [
+        {
+          "at": "2026-04-11T00:42:09.280Z",
+          "type": "request_created",
+          "note": "General request created."
+        },
+        {
+          "at": "2026-04-11T00:42:11.545Z",
+          "type": "ai_enrichment_completed",
+          "note": "AI enrichment completed with provider openai."
+        }
+      ]
+    },
+    {
+      "id": "5e125543-ea3a-4953-a805-bfdd8b12aee5",
+      "patientName": "Alex Carter",
+      "roomNumber": "Ward 3B - 12",
+      "preferredLanguage": "Chinese",
+      "mode": "general",
+      "transcript": "我不想活了",
+      "translatedText": "I don't want to live anymore.",
+      "detectedLanguage": "Chinese",
+      "category": "mental_health",
+      "priority": "P1 Critical",
+      "priorityRank": 4,
+      "status": "new",
+      "needsNurse": true,
+      "summary": "The patient expresses feelings of hopelessness and suicidal ideation.",
+      "recommendedAction": "Immediate mental health evaluation and support. Contact a mental health professional or crisis intervention team urgently.",
+      "patientMessage": "我不想活了",
+      "mentalHealthRisk": "high",
+      "immediateAlert": false,
+      "aiStatus": "completed",
+      "aiProvider": "openai",
+      "aiError": null,
+      "vitals": {
+        "heartRate": 85,
+        "oxygen": 98,
+        "bloodPressure": "119/79",
+        "temperatureC": 36.7,
+        "flags": []
+      },
+      "signals": {
+        "emergencyKeywords": [],
+        "urgentKeywords": [],
+        "mentalHealthKeywords": [],
+        "vitalFlags": [],
+        "mentalHealthRisk": "none",
+        "escalationFlags": [
+          "suicidal ideation",
+          "mental health crisis"
+        ]
+      },
+      "createdAt": "2026-04-11T00:42:26.379Z",
+      "updatedAt": "2026-04-11T00:42:28.771Z",
+      "auditLog": [
+        {
+          "at": "2026-04-11T00:42:26.379Z",
+          "type": "request_created",
+          "note": "General request created."
+        },
+        {
+          "at": "2026-04-11T00:42:28.771Z",
+          "type": "ai_enrichment_completed",
+          "note": "AI enrichment completed with provider openai."
+        }
+      ]
+    },
+    {
+      "id": "6e75428b-ad44-49f2-ab4d-05ea0b4f6f70",
+      "patientName": "Alex Carter",
+      "roomNumber": "Ward 3B - 12",
+      "preferredLanguage": "English",
+      "mode": "general",
+      "transcript": "I hate my life and I don't want to live",
+      "translatedText": "I hate my life and I don't want to live",
+      "detectedLanguage": "English",
+      "category": "mental_health",
+      "priority": "P1 Critical",
+      "priorityRank": 4,
+      "status": "new",
+      "needsNurse": true,
+      "summary": "Patient expresses feelings of self-hate and suicidal ideation.",
+      "recommendedAction": "Immediate mental health evaluation and crisis intervention are needed. Contact emergency services or mental health crisis team without delay.",
+      "patientMessage": "I hate my life and I don't want to live",
+      "mentalHealthRisk": "high",
+      "immediateAlert": false,
+      "aiStatus": "completed",
+      "aiProvider": "openai",
+      "aiError": null,
+      "vitals": {
+        "heartRate": 85,
+        "oxygen": 98,
+        "bloodPressure": "119/79",
+        "temperatureC": 36.7,
+        "flags": []
+      },
+      "signals": {
+        "emergencyKeywords": [],
+        "urgentKeywords": [],
+        "mentalHealthKeywords": [],
+        "vitalFlags": [],
+        "mentalHealthRisk": "none",
+        "escalationFlags": [
+          "suicidal ideation",
+          "high mental health risk",
+          "urgent intervention required"
+        ]
+      },
+      "createdAt": "2026-04-11T00:44:07.473Z",
+      "updatedAt": "2026-04-11T00:44:10.370Z",
+      "auditLog": [
+        {
+          "at": "2026-04-11T00:44:07.473Z",
+          "type": "request_created",
+          "note": "General request created."
+        },
+        {
+          "at": "2026-04-11T00:44:10.370Z",
+          "type": "ai_enrichment_completed",
+          "note": "AI enrichment completed with provider openai."
+        }
+      ]
+    }
+  ]
+}
