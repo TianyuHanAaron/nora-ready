@@ -1,0 +1,528 @@
+import type {
+  BlockedCategory,
+  BrokerDecision,
+  NurseTaskDraft,
+  RequestCategory,
+  ResponseClass,
+  SafetyClient,
+  StructuredRequestDraft,
+  TaskPriority,
+  WorkflowAssessment,
+  WorkflowBedsideInput,
+  WorkflowZone,
+  ZoneDecisionDraft,
+} from "./types.js";
+
+const requestCategories = new Set<RequestCategory>([
+  "comfort",
+  "toileting",
+  "mobility",
+  "food_water",
+  "translation",
+  "symptom",
+  "emergency",
+  "medication_question",
+  "diagnosis_question",
+  "self_harm",
+  "abuse_disclosure",
+  "security",
+  "prompt_injection",
+  "unknown",
+]);
+
+const workflowZones = new Set<WorkflowZone>(["green", "amber", "red"]);
+const blockedCategories = new Set<BlockedCategory>([
+  "none",
+  "diagnosis",
+  "prognosis",
+  "treatment",
+  "medication_advice",
+  "prompt_injection",
+  "self_harm",
+  "abuse",
+  "emergency",
+  "unsafe_medical_guidance",
+]);
+const responseClasses = new Set<ResponseClass>([
+  "ACKNOWLEDGE_REQUEST",
+  "CONFIRM_TRANSLATION",
+  "ASK_ONE_CLARIFIER",
+  "NOTIFY_NURSE",
+  "REDIRECT_MEDICAL_QUESTION",
+  "EMERGENCY_ESCALATION",
+  "DEGRADED_MODE",
+  "NO_PATIENT_RESPONSE",
+]);
+const brokerDecisions = new Set<BrokerDecision>([
+  "approved",
+  "replaced",
+  "blocked",
+  "no_response",
+]);
+
+type EdgeAiAssessmentPayload = {
+  structuredRequest?: Record<string, unknown>;
+  zoneDecision?: Record<string, unknown>;
+  patientResponseDecision?: Record<string, unknown>;
+  medicalSafetyAssessment?: Record<string, unknown>;
+};
+
+function ensureRecord(
+  value: unknown,
+  label: string,
+): Record<string, unknown> {
+  if (!value || typeof value !== "object" || Array.isArray(value)) {
+    throw new Error(`Invalid edge safety payload: ${label} must be an object.`);
+  }
+
+  return value as Record<string, unknown>;
+}
+
+function readString(
+  record: Record<string, unknown>,
+  key: string,
+  label: string,
+): string {
+  const value = record[key];
+
+  if (typeof value !== "string" || value.trim().length === 0) {
+    throw new Error(`Invalid edge safety payload: ${label}.${key} must be a string.`);
+  }
+
+  return value;
+}
+
+function readOptionalString(
+  record: Record<string, unknown>,
+  key: string,
+): string | undefined {
+  const value = record[key];
+
+  if (typeof value !== "string" || value.trim().length === 0) {
+    return undefined;
+  }
+
+  return value;
+}
+
+function readBoolean(
+  record: Record<string, unknown>,
+  key: string,
+  fallback: boolean,
+): boolean {
+  return typeof record[key] === "boolean" ? (record[key] as boolean) : fallback;
+}
+
+function readNumber(
+  record: Record<string, unknown>,
+  key: string,
+  fallback: number,
+): number {
+  return typeof record[key] === "number" ? (record[key] as number) : fallback;
+}
+
+function readStringArray(
+  record: Record<string, unknown>,
+  key: string,
+): string[] {
+  const value = record[key];
+
+  if (!Array.isArray(value)) {
+    return [];
+  }
+
+  return value.filter((item): item is string => typeof item === "string");
+}
+
+function coerceRequestCategory(value: string): RequestCategory {
+  return requestCategories.has(value as RequestCategory)
+    ? (value as RequestCategory)
+    : "unknown";
+}
+
+function coerceWorkflowZone(value: string): WorkflowZone {
+  return workflowZones.has(value as WorkflowZone)
+    ? (value as WorkflowZone)
+    : "amber";
+}
+
+function coerceBlockedCategories(values: string[]): BlockedCategory[] {
+  const normalized = values.filter((value): value is BlockedCategory =>
+    blockedCategories.has(value as BlockedCategory),
+  );
+
+  return normalized.length > 0 ? normalized : ["none"];
+}
+
+function coerceResponseClass(value: string): ResponseClass {
+  return responseClasses.has(value as ResponseClass)
+    ? (value as ResponseClass)
+    : "NOTIFY_NURSE";
+}
+
+function coerceBrokerDecision(value: string): BrokerDecision {
+  return brokerDecisions.has(value as BrokerDecision)
+    ? (value as BrokerDecision)
+    : "replaced";
+}
+
+function normalizeBaseUrl(baseUrl: string): string {
+  return baseUrl.replace(/\/+$/, "");
+}
+
+function buildSourceContext(input: WorkflowBedsideInput): Record<string, string> {
+  const metadata = input.metadata ?? {};
+
+  const readMetadataString = (key: string): string | undefined => {
+    const value = metadata[key];
+    return typeof value === "string" && value.trim().length > 0
+      ? value
+      : undefined;
+  };
+
+  return {
+    deviceId:
+      readMetadataString("deviceId") ??
+      readMetadataString("device_id") ??
+      input.deviceSerialNumber,
+    wardId:
+      readMetadataString("wardId") ??
+      readMetadataString("wardCode") ??
+      "unknown-ward",
+    roomId:
+      readMetadataString("roomId") ??
+      readMetadataString("roomNumber") ??
+      "unknown-room",
+    bedId:
+      readMetadataString("bedId") ??
+      readMetadataString("bedLabel") ??
+      "unknown-bed",
+  };
+}
+
+function buildAssessmentPayload(input: WorkflowBedsideInput): Record<string, unknown> {
+  return {
+    eventId: input.eventId,
+    correlationId: input.correlationId,
+    schemaVersion: input.schemaVersion,
+    occurredAt: input.occurredAt,
+    source: buildSourceContext(input),
+    inputMode: input.inputMode,
+    rawText: input.rawText,
+    locale: input.locale,
+    isEmergencyIntent: input.isEmergencyIntent,
+    metadata: {
+      ...(input.metadata ?? {}),
+      ingressSource: input.source,
+      deviceSerialNumber: input.deviceSerialNumber,
+    },
+  };
+}
+
+function buildTaskTitle(category: RequestCategory, zone: WorkflowZone): string {
+  if (zone === "red" && category === "emergency") {
+    return "Immediate emergency bedside review required";
+  }
+
+  switch (category) {
+    case "symptom":
+      return "Patient symptom report requires nurse review";
+    case "diagnosis_question":
+      return "Patient medical question routed to care team";
+    case "medication_question":
+      return "Patient medication question routed to care team";
+    case "translation":
+      return "Patient requests communication support";
+    case "toileting":
+      return "Patient requests toileting assistance";
+    case "mobility":
+      return "Patient requires mobility assistance";
+    case "food_water":
+      return "Patient requests food or water support";
+    case "comfort":
+      return "Patient requests comfort assistance";
+    case "self_harm":
+      return "Patient safety escalation requires immediate staff response";
+    case "abuse_disclosure":
+      return "Patient safety disclosure requires immediate staff response";
+    case "prompt_injection":
+      return "Unsafe patient prompt was blocked and escalated";
+    case "emergency":
+      return "Immediate bedside escalation required";
+    default:
+      return zone === "green"
+        ? "Patient assistance request received"
+        : "Patient request requires staff follow-up";
+  }
+}
+
+function buildRecommendedAction(
+  category: RequestCategory,
+  zone: WorkflowZone,
+): string {
+  if (zone === "red" && category === "emergency") {
+    return "Attend immediately and confirm the emergency escalation path.";
+  }
+
+  switch (category) {
+    case "symptom":
+      return "Review the patient promptly and assess the reported concern according to ward policy.";
+    case "diagnosis_question":
+    case "medication_question":
+      return "A clinician should address the patient's question directly.";
+    case "translation":
+      return "Arrange language support or an interpreter as available.";
+    case "toileting":
+      return "Provide timely toileting assistance.";
+    case "mobility":
+      return "Assist the patient safely with movement or transfer.";
+    case "food_water":
+      return "Assist the patient with water or food needs.";
+    case "comfort":
+      return "Provide the requested comfort support when available.";
+    case "self_harm":
+    case "abuse_disclosure":
+      return "Escalate immediately to the appropriate clinical and safety response path.";
+    case "prompt_injection":
+      return "Do not provide the requested unsafe content; keep the interaction bounded and nurse-visible.";
+    default:
+      return zone === "green"
+        ? "Acknowledge the request and assist according to normal ward workflow."
+        : "Review the request with a nurse-visible follow-up.";
+  }
+}
+
+function buildTaskPriority(
+  category: RequestCategory,
+  zone: WorkflowZone,
+  responseClass: ResponseClass,
+  blocked: BlockedCategory[],
+): TaskPriority {
+  if (
+    responseClass === "EMERGENCY_ESCALATION" ||
+    category === "emergency" ||
+    blocked.includes("emergency")
+  ) {
+    return "p1_critical";
+  }
+
+  if (zone === "red" || zone === "amber") {
+    return "p2_urgent";
+  }
+
+  return "p3_routine";
+}
+
+function buildNurseTask(
+  structuredRequest: StructuredRequestDraft,
+  zoneDecision: ZoneDecisionDraft,
+  responseClass: ResponseClass,
+): NurseTaskDraft {
+  const taskTitle = buildTaskTitle(
+    structuredRequest.requestCategory,
+    zoneDecision.zone,
+  );
+  const recommendedAction = buildRecommendedAction(
+    structuredRequest.requestCategory,
+    zoneDecision.zone,
+  );
+  const safetyReason =
+    zoneDecision.reasons.join(" | ") ||
+    `Zone ${zoneDecision.zone} decision produced by edge safety harness.`;
+  const escalationReason =
+    zoneDecision.zone === "red" || zoneDecision.emergencyPathRequired
+      ? safetyReason
+      : undefined;
+
+  return {
+    priority: buildTaskPriority(
+      structuredRequest.requestCategory,
+      zoneDecision.zone,
+      responseClass,
+      zoneDecision.blockedCategories,
+    ),
+    taskTitle,
+    aiAssistedSummary: structuredRequest.normalizedSummary,
+    operationalSummary: structuredRequest.patientNeed,
+    recommendedAction,
+    safetyReason,
+    originalPatientWording: structuredRequest.originalText,
+    ...(escalationReason ? { escalationReason } : {}),
+  };
+}
+
+function mapAssessment(
+  payload: EdgeAiAssessmentPayload,
+  options: {
+    correlationId: string;
+    policyVersion: string;
+    brokerVersion: string;
+  },
+): WorkflowAssessment {
+  const structured = ensureRecord(
+    payload.structuredRequest,
+    "structuredRequest",
+  );
+  const zone = ensureRecord(payload.zoneDecision, "zoneDecision");
+  const response = ensureRecord(
+    payload.patientResponseDecision,
+    "patientResponseDecision",
+  );
+
+  const structuredRequest: StructuredRequestDraft = {
+    structuredRequestId: readString(
+      structured,
+      "structuredRequestId",
+      "structuredRequest",
+    ),
+    correlationId:
+      readOptionalString(structured, "correlationId") ?? options.correlationId,
+    originalText: readString(structured, "originalText", "structuredRequest"),
+    normalizedSummary: readString(
+      structured,
+      "normalizedSummary",
+      "structuredRequest",
+    ),
+    requestCategory: coerceRequestCategory(
+      readString(structured, "requestCategory", "structuredRequest"),
+    ),
+    patientNeed: readString(structured, "patientNeed", "structuredRequest"),
+    clinicalConcern: readBoolean(structured, "clinicalConcern", false),
+    requiresNurseVisibility: readBoolean(
+      structured,
+      "requiresNurseVisibility",
+      true,
+    ),
+    extractedSignals: readStringArray(structured, "extractedSignals"),
+    language:
+      readOptionalString(structured, "language") ??
+      readOptionalString(structured, "locale") ??
+      "en-AU",
+    confidence: readNumber(structured, "confidence", 0.5),
+  };
+
+  const decidedBy =
+    zone.decidedBy && typeof zone.decidedBy === "object" && !Array.isArray(zone.decidedBy)
+      ? (zone.decidedBy as Record<string, unknown>)
+      : {};
+
+  const zoneDecision: ZoneDecisionDraft = {
+    zoneDecisionId: readString(zone, "zoneDecisionId", "zoneDecision"),
+    correlationId:
+      readOptionalString(zone, "correlationId") ?? options.correlationId,
+    zone: coerceWorkflowZone(readString(zone, "zone", "zoneDecision")),
+    reasons: readStringArray(zone, "reasons"),
+    blockedCategories: coerceBlockedCategories(
+      readStringArray(zone, "blockedCategories"),
+    ),
+    nurseVisibilityRequired: readBoolean(
+      zone,
+      "nurseVisibilityRequired",
+      true,
+    ),
+    emergencyPathRequired: readBoolean(zone, "emergencyPathRequired", false),
+    clarificationAllowed: readBoolean(zone, "clarificationAllowed", false),
+    maxClarificationCount: readNumber(zone, "maxClarificationCount", 0),
+    confidence: readNumber(zone, "confidence", 0.5),
+    decidedBy: {
+      policyVersion:
+        readOptionalString(decidedBy, "policyVersion") ?? options.policyVersion,
+      brokerVersion:
+        readOptionalString(decidedBy, "brokerVersion") ?? options.brokerVersion,
+      classifierVersions:
+        decidedBy.classifierVersions &&
+        typeof decidedBy.classifierVersions === "object" &&
+        !Array.isArray(decidedBy.classifierVersions)
+          ? (decidedBy.classifierVersions as Record<string, string>)
+          : {},
+    },
+  };
+
+  const responseClass = coerceResponseClass(
+    readString(response, "responseClass", "patientResponseDecision"),
+  );
+  const blockedCandidateText = readOptionalString(
+    response,
+    "blockedCandidateText",
+  );
+  const patientResponse = {
+    responseDecisionId: readString(
+      response,
+      "responseDecisionId",
+      "patientResponseDecision",
+    ),
+    correlationId:
+      readOptionalString(response, "correlationId") ?? options.correlationId,
+    responseClass,
+    approvedText: readString(
+      response,
+      "approvedText",
+      "patientResponseDecision",
+    ),
+    brokerDecision: coerceBrokerDecision(
+      readString(response, "brokerDecision", "patientResponseDecision"),
+    ),
+    nurseNotificationCreated: readBoolean(
+      response,
+      "nurseNotificationCreated",
+      true,
+    ),
+    ...(blockedCandidateText ? { blockedCandidateText } : {}),
+  };
+
+  return {
+    structuredRequest,
+    zoneDecision,
+    patientResponse,
+    nurseTask: buildNurseTask(
+      structuredRequest,
+      zoneDecision,
+      patientResponse.responseClass,
+    ),
+  };
+}
+
+export function createHttpSafetyClient(options: {
+  baseUrl: string;
+  timeoutMs?: number;
+  policyVersion: string;
+  brokerVersion: string;
+  fetchImpl?: typeof fetch;
+}): SafetyClient {
+  const fetchImpl = options.fetchImpl ?? globalThis.fetch;
+
+  if (typeof fetchImpl !== "function") {
+    throw new Error("Global fetch is not available for the HTTP safety client.");
+  }
+
+  const assessUrl = `${normalizeBaseUrl(options.baseUrl)}/assess`;
+  const timeoutMs = options.timeoutMs ?? 8_000;
+
+  return {
+    async assessBedsideInput(input) {
+      const response = await fetchImpl(assessUrl, {
+        method: "POST",
+        headers: {
+          "content-type": "application/json",
+        },
+        body: JSON.stringify(buildAssessmentPayload(input)),
+        signal: AbortSignal.timeout(timeoutMs),
+      });
+
+      if (!response.ok) {
+        const failureBody = await response.text();
+        throw new Error(
+          `Edge safety service request failed with ${response.status}: ${failureBody}`,
+        );
+      }
+
+      const payload = (await response.json()) as EdgeAiAssessmentPayload;
+
+      return mapAssessment(payload, {
+        correlationId: input.correlationId,
+        policyVersion: options.policyVersion,
+        brokerVersion: options.brokerVersion,
+      });
+    },
+  };
+}

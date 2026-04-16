@@ -1,0 +1,33 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://nora.local/schemas/nurse-task.schema.json",
+  "title": "NurseTask",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["nurseTaskId", "structuredRequestId", "zoneDecisionId", "correlationId", "wardId", "roomId", "bedId", "priority", "zone", "status", "taskTitle", "aiAssistedSummary", "originalPatientWording", "recommendedAction", "safetyReason", "createdAt"],
+  "properties": {
+    "nurseTaskId": { "type": "string" },
+    "structuredRequestId": { "type": "string" },
+    "zoneDecisionId": { "type": "string" },
+    "correlationId": { "type": "string" },
+    "wardId": { "type": "string" },
+    "roomId": { "type": "string" },
+    "bedId": { "type": "string" },
+    "priority": {
+      "type": "string",
+      "enum": ["p1_critical", "p2_urgent", "p3_routine", "p4_self_service"]
+    },
+    "zone": { "type": "string", "enum": ["green", "amber", "red"] },
+    "status": {
+      "type": "string",
+      "enum": ["new", "acknowledged", "in_progress", "escalated", "completed", "cancelled"]
+    },
+    "taskTitle": { "type": "string" },
+    "aiAssistedSummary": { "type": "string" },
+    "originalPatientWording": { "type": "string" },
+    "recommendedAction": { "type": "string" },
+    "safetyReason": { "type": "string" },
+    "createdAt": { "type": "string" }
+  }
+}
+

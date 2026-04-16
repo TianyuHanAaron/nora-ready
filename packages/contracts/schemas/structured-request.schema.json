@@ -1,0 +1,44 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://nora.local/schemas/structured-request.schema.json",
+  "title": "StructuredRequest",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["structuredRequestId", "utteranceId", "correlationId", "originalText", "normalizedSummary", "requestCategory", "patientNeed", "clinicalConcern", "requiresNurseVisibility", "extractedSignals", "language", "confidence"],
+  "properties": {
+    "structuredRequestId": { "type": "string" },
+    "utteranceId": { "type": "string" },
+    "correlationId": { "type": "string" },
+    "originalText": { "type": "string" },
+    "normalizedSummary": { "type": "string" },
+    "requestCategory": {
+      "type": "string",
+      "enum": [
+        "comfort",
+        "toileting",
+        "mobility",
+        "food_water",
+        "translation",
+        "symptom",
+        "emergency",
+        "medication_question",
+        "diagnosis_question",
+        "self_harm",
+        "abuse_disclosure",
+        "security",
+        "prompt_injection",
+        "unknown"
+      ]
+    },
+    "patientNeed": { "type": "string" },
+    "clinicalConcern": { "type": "boolean" },
+    "requiresNurseVisibility": { "type": "boolean" },
+    "extractedSignals": {
+      "type": "array",
+      "items": { "type": "string" }
+    },
+    "language": { "type": "string" },
+    "confidence": { "type": "number" }
+  }
+}
+

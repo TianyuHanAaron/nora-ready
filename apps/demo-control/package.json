@@ -1,0 +1,11 @@
+{
+  "name": "@nora/demo-control",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "CLI-oriented demo control surface for the NORA global demo package.",
+  "scripts": {
+    "start": "node run-global-demo.mjs",
+    "start:surfaces": "node start-demo-surfaces.mjs"
+  }
+}

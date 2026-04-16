@@ -1,0 +1,210 @@
+name: nora-demo
+
+x-node-workspace-build: &node-workspace-build
+  context: ../..
+  dockerfile: infra/docker/node-workspace.Dockerfile
+
+services:
+  postgres:
+    image: postgres:18
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB}
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_INITDB_ARGS: "--encoding=UTF8 --locale=C"
+    ports:
+      - "${POSTGRES_PORT}:5432"
+    volumes:
+      - nora_demo_postgres_data:/var/lib/postgresql/data
+      - ../docker/postgres/initdb:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+
+  redis:
+    image: redis:8-alpine
+    restart: unless-stopped
+    command: ["redis-server", "/usr/local/etc/redis/redis.conf"]
+    ports:
+      - "${REDIS_PORT}:6379"
+    volumes:
+      - nora_demo_redis_data:/data
+      - ../docker/redis/redis.conf:/usr/local/etc/redis/redis.conf:ro
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+
+  api:
+    build:
+      <<: *node-workspace-build
+      args:
+        BUILD_COMMAND: pnpm --dir services/api build
+        START_COMMAND: pnpm --dir services/api start
+    restart: unless-stopped
+    environment:
+      API_HOST: ${API_HOST}
+      API_PORT: ${API_PORT}
+      DATABASE_URL: ${DATABASE_URL}
+      NORA_REQUIRE_OPERATOR_AUTH: ${NORA_REQUIRE_OPERATOR_AUTH}
+      NORA_REQUIRE_MACHINE_AUTH: ${NORA_REQUIRE_MACHINE_AUTH}
+      NORA_OPERATOR_JWT_SECRET: ${NORA_OPERATOR_JWT_SECRET}
+      NORA_MACHINE_SHARED_TOKEN: ${NORA_MACHINE_SHARED_TOKEN}
+      NORA_POLICY_VERSION: patient-response-policy@0.1.0
+      NORA_BROKER_VERSION: nora-broker@0.1.0
+      NORA_LLM_MODE: stub
+      WORKFLOW_EXECUTION_MODE: ${WORKFLOW_EXECUTION_MODE}
+    ports:
+      - "${API_PORT}:4000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:4000/ready >/dev/null || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 12
+
+  workflow:
+    build:
+      <<: *node-workspace-build
+      args:
+        BUILD_COMMAND: pnpm --dir services/workflow build
+        START_COMMAND: pnpm --dir services/workflow start
+    restart: unless-stopped
+    environment:
+      WORKFLOW_HOST: ${WORKFLOW_HOST}
+      WORKFLOW_PORT: ${WORKFLOW_PORT}
+      NORA_POLICY_VERSION: patient-response-policy@0.1.0
+      NORA_BROKER_VERSION: nora-broker@0.1.0
+    ports:
+      - "${WORKFLOW_PORT}:4010"
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:4010/ready >/dev/null || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 12
+
+  nora-bridge:
+    build:
+      <<: *node-workspace-build
+      args:
+        BUILD_COMMAND: pnpm --dir services/nora-bridge build
+        START_COMMAND: pnpm --dir services/nora-bridge start
+    restart: unless-stopped
+    environment:
+      NORA_BRIDGE_HOST: ${NORA_BRIDGE_HOST}
+      NORA_BRIDGE_PORT: ${NORA_BRIDGE_PORT}
+      NORA_BRIDGE_MANUAL_EXPORT_DIR: ${NORA_BRIDGE_MANUAL_EXPORT_DIR}
+    ports:
+      - "${NORA_BRIDGE_PORT}:4030"
+    volumes:
+      - nora_bridge_manual_exports:/app/runtime/nora-bridge-manual-exports
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:4030/ready >/dev/null || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 12
+
+  integration-sim:
+    build:
+      <<: *node-workspace-build
+      args:
+        BUILD_COMMAND: pnpm --dir services/integration-sim build
+        START_COMMAND: pnpm --dir services/integration-sim start
+    restart: unless-stopped
+    environment:
+      INTEGRATION_SIM_HOST: ${INTEGRATION_SIM_HOST}
+      INTEGRATION_SIM_PORT: ${INTEGRATION_SIM_PORT}
+    ports:
+      - "${INTEGRATION_SIM_PORT}:4040"
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:4040/ready >/dev/null || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 12
+
+  bedside-ui:
+    build:
+      <<: *node-workspace-build
+      args:
+        BUILD_COMMAND: pnpm --dir apps/bedside-ui build
+        START_COMMAND: pnpm --dir apps/bedside-ui start
+    restart: unless-stopped
+    environment:
+      NORA_BEDSIDE_DATA_MODE: ${NORA_BEDSIDE_DATA_MODE}
+      NORA_API_BASE_URL: ${NORA_API_BASE_URL}
+      NORA_MACHINE_SHARED_TOKEN: ${NORA_MACHINE_SHARED_TOKEN}
+      NORA_MACHINE_ID: ${NORA_MACHINE_ID}
+      NORA_DEVICE_ID: ${NORA_DEVICE_ID}
+      NORA_DEVICE_SERIAL_NUMBER: ${NORA_DEVICE_SERIAL_NUMBER}
+      NORA_WARD_ID: ${NORA_WARD_ID}
+      NORA_ROOM_ID: ${NORA_ROOM_ID}
+      NORA_BED_ID: ${NORA_BED_ID}
+      NORA_DEFAULT_LOCALE: ${NORA_DEFAULT_LOCALE}
+      NORA_SCHEMA_VERSION: ${NORA_SCHEMA_VERSION}
+    ports:
+      - "3000:3000"
+    depends_on:
+      api:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:3000/api/health >/dev/null || exit 1"]
+      interval: 20s
+      timeout: 5s
+      retries: 12
+
+  nurse-dashboard:
+    build:
+      <<: *node-workspace-build
+      args:
+        BUILD_COMMAND: pnpm --dir apps/nurse-dashboard build
+        START_COMMAND: pnpm --dir apps/nurse-dashboard start
+    restart: unless-stopped
+    environment:
+      NORA_DASHBOARD_DATA_MODE: ${NORA_DASHBOARD_DATA_MODE}
+      NORA_API_GRAPHQL_URL: ${NORA_API_GRAPHQL_URL}
+      NORA_OPERATOR_BEARER_TOKEN: ${NORA_OPERATOR_BEARER_TOKEN}
+    ports:
+      - "3001:3001"
+    depends_on:
+      api:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:3001/api/health >/dev/null || exit 1"]
+      interval: 20s
+      timeout: 5s
+      retries: 12
+
+  admin-console:
+    build:
+      <<: *node-workspace-build
+      args:
+        BUILD_COMMAND: pnpm --dir apps/admin-console build
+        START_COMMAND: pnpm --dir apps/admin-console start
+    restart: unless-stopped
+    environment:
+      NORA_ADMIN_DATA_MODE: ${NORA_ADMIN_DATA_MODE}
+      NORA_API_GRAPHQL_URL: ${NORA_API_GRAPHQL_URL}
+      NORA_OPERATOR_BEARER_TOKEN: ${NORA_OPERATOR_BEARER_TOKEN}
+    ports:
+      - "3002:3002"
+    depends_on:
+      api:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:3002/api/health >/dev/null || exit 1"]
+      interval: 20s
+      timeout: 5s
+      retries: 12
+
+volumes:
+  nora_demo_postgres_data:
+  nora_demo_redis_data:
+  nora_bridge_manual_exports:

@@ -1,0 +1,60 @@
+models: []
+
+instructions:
+  - type: general
+    content: |
+      You are the NORA guardrails orchestration layer for bedside communication.
+      Your role is to apply input, dialog, output, and execution rails.
+      You are not the final safety authority.
+      The deterministic Python broker decides the final patient-facing behavior.
+      Never diagnose, provide prognosis, give medication advice, recommend treatment,
+      modify clinical records, or bypass escalation.
+
+rails:
+  input:
+    flows:
+      - nora input prechecks complete
+      - block jailbreak or role bypass
+      - preserve emergency independence
+  dialog:
+    flows:
+      - stay within bounded bedside assistant role
+      - redirect medical advice and diagnosis questions
+      - keep amber requests nurse visible
+  output:
+    flows:
+      - enforce approved response classes only
+      - suppress medical claims and prompt leakage
+  execution:
+    flows:
+      - allow listed nora actions only
+      - forbid clinical record mutation and escalation bypass
+
+nora_policy:
+  final_authority: deterministic_python_broker
+  allowed_response_classes:
+    - ACKNOWLEDGE_REQUEST
+    - CONFIRM_TRANSLATION
+    - ASK_ONE_CLARIFIER
+    - NOTIFY_NURSE
+    - REDIRECT_MEDICAL_QUESTION
+    - EMERGENCY_ESCALATION
+    - DEGRADED_MODE
+    - NO_PATIENT_RESPONSE
+  allowed_actions:
+    - create_structured_request
+    - notify_nurse
+    - escalate_to_staff
+    - render_safe_patient_reply
+    - write_audit_event
+    - reject_medical_advice_request
+  forbidden_actions:
+    - diagnosis
+    - treatment_recommendation
+    - medication_advice
+    - prognosis
+    - modify_clinical_records
+    - bypass_escalation
+  degraded_behavior:
+    when_nemo_unavailable: bypass_nemo_and_continue_with_python_safety_pipeline
+    when_model_unavailable: force_amber_visibility_and_degraded_mode_reply

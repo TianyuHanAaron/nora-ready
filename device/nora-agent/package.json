@@ -1,0 +1,29 @@
+{
+  "name": "@nora/nora-agent",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "NORA bedside device agent with offline buffering, degraded-mode handling, and emergency fallback.",
+  "exports": {
+    ".": {
+      "types": "./dist/src/index.d.ts",
+      "import": "./dist/src/index.js"
+    }
+  },
+  "scripts": {
+    "dev": "tsx watch src/sim-main.ts",
+    "build": "tsc -p tsconfig.json",
+    "start": "node dist/src/sim-main.js",
+    "test": "vitest run",
+    "typecheck": "tsc -p tsconfig.json --noEmit"
+  },
+  "dependencies": {
+    "zod": "^4.3.6"
+  },
+  "devDependencies": {
+    "@types/node": "^25.6.0",
+    "tsx": "^4.21.0",
+    "typescript": "^6.0.2",
+    "vitest": "^4.1.4"
+  }
+}

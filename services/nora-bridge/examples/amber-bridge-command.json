@@ -1,0 +1,17 @@
+{
+  "bridgeCommandId": "bridge_amber_webhook_001",
+  "nurseTaskId": "task_amber_001",
+  "correlationId": "corr_amber_001",
+  "idempotencyKey": "idem_amber_webhook_001",
+  "adapterType": "webhook",
+  "commandType": "create_task",
+  "payload": {
+    "target": {
+      "url": "http://127.0.0.1:4300/sim/webhook"
+    },
+    "route": "approved_webhook_channel",
+    "priority": "p2_urgent",
+    "zone": "amber"
+  },
+  "createdAt": "2026-04-16T00:00:00.000Z"
+}

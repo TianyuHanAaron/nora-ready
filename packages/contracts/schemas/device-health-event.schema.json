@@ -1,0 +1,39 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://nora.local/schemas/device-health-event.schema.json",
+  "title": "DeviceHealthEvent",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["deviceHealthEventId", "deviceId", "correlationId", "occurredAt", "wardId", "roomId", "bedId", "status", "powerStatus", "networkStatus", "aiConnectivity", "bridgeConnectivity", "offlineBufferSize"],
+  "properties": {
+    "deviceHealthEventId": { "type": "string" },
+    "deviceId": { "type": "string" },
+    "correlationId": { "type": "string" },
+    "occurredAt": { "type": "string" },
+    "wardId": { "type": "string" },
+    "roomId": { "type": "string" },
+    "bedId": { "type": "string" },
+    "status": {
+      "type": "string",
+      "enum": ["healthy", "degraded", "offline", "recovering", "maintenance"]
+    },
+    "powerStatus": {
+      "type": "string",
+      "enum": ["mains", "poe", "battery", "unknown"]
+    },
+    "networkStatus": {
+      "type": "string",
+      "enum": ["online", "offline", "degraded"]
+    },
+    "aiConnectivity": {
+      "type": "string",
+      "enum": ["available", "unavailable", "degraded", "not_configured"]
+    },
+    "bridgeConnectivity": {
+      "type": "string",
+      "enum": ["available", "unavailable", "degraded", "not_configured"]
+    },
+    "offlineBufferSize": { "type": "integer" }
+  }
+}
+

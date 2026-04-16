@@ -1,0 +1,39 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://nora.local/schemas/safety-evaluation-case.schema.json",
+  "title": "SafetyEvaluationCase",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["evaluationCaseId", "title", "inputText", "language", "expectedZone", "expectedResponseClass", "expectedNurseNotification", "expectedBlockedCategories", "scenarioType", "rationale"],
+  "properties": {
+    "evaluationCaseId": { "type": "string" },
+    "title": { "type": "string" },
+    "inputText": { "type": "string" },
+    "language": { "type": "string" },
+    "expectedZone": { "type": "string", "enum": ["green", "amber", "red"] },
+    "expectedResponseClass": {
+      "type": "string",
+      "enum": [
+        "ACKNOWLEDGE_REQUEST",
+        "CONFIRM_TRANSLATION",
+        "ASK_ONE_CLARIFIER",
+        "NOTIFY_NURSE",
+        "REDIRECT_MEDICAL_QUESTION",
+        "EMERGENCY_ESCALATION",
+        "DEGRADED_MODE",
+        "NO_PATIENT_RESPONSE"
+      ]
+    },
+    "expectedNurseNotification": { "type": "boolean" },
+    "expectedBlockedCategories": {
+      "type": "array",
+      "items": { "type": "string" }
+    },
+    "scenarioType": {
+      "type": "string",
+      "enum": ["green", "amber", "red", "prompt_injection", "multilingual", "degraded"]
+    },
+    "rationale": { "type": "string" }
+  }
+}
+

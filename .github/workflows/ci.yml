@@ -1,0 +1,60 @@
+name: NORA CI
+
+on:
+  push:
+    branches:
+      - main
+      - master
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  quality:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10.32.1
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm contracts:validate
+      - run: pnpm ci:typecheck
+      - run: pnpm ci:test
+
+  safety:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python -m unittest discover -s services/edge-ai-safety/tests -p 'test_*.py'
+      - run: python evals/safety-harness/run_eval.py --output evals/safety-harness/reports/ci-report.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: safety-eval-report
+          path: evals/safety-harness/reports/ci-report.json
+
+  build-and-config:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10.32.1
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm ci:build
+      - run: pnpm deploy:config:demo
+      - run: pnpm deploy:config:pilot
+      - run: pnpm deploy:config:edge

@@ -1,0 +1,37 @@
+{
+  "name": "@nora/nora-bridge",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "NORA Bridge retrofit delivery service with auditable adapters and retry handling.",
+  "exports": {
+    ".": {
+      "types": "./dist/src/index.d.ts",
+      "import": "./dist/src/index.js"
+    }
+  },
+  "scripts": {
+    "predev": "pnpm --dir ../integration-sim build",
+    "dev": "tsx watch src/main.ts",
+    "prebuild": "pnpm --dir ../integration-sim build",
+    "build": "tsc -p tsconfig.json",
+    "start": "node dist/src/main.js",
+    "predemo": "pnpm build",
+    "demo": "node dist/src/demo.js",
+    "pretest": "pnpm --dir ../integration-sim build",
+    "test": "vitest run",
+    "pretypecheck": "pnpm --dir ../integration-sim build",
+    "typecheck": "tsc -p tsconfig.json --noEmit"
+  },
+  "dependencies": {
+    "@nora/integration-sim": "workspace:*",
+    "fastify": "^5.8.5",
+    "zod": "^4.3.6"
+  },
+  "devDependencies": {
+    "@types/node": "^25.6.0",
+    "tsx": "^4.21.0",
+    "typescript": "^6.0.2",
+    "vitest": "^4.1.4"
+  }
+}

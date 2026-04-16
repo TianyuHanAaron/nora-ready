@@ -1,4 +1,50 @@
+# macOS
 .DS_Store
+
+# Environment and secrets
 .env
-.next
-node_modules
+.env.*
+!.env.example
+*.pem
+*.key
+
+# Node / TypeScript
+node_modules/
+.pnpm-store/
+.turbo/
+.next/
+dist/
+build/
+coverage/
+playwright-report/
+test-results/
+*.tsbuildinfo
+npm-debug.log*
+pnpm-debug.log*
+yarn-debug.log*
+
+# Python
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.venv/
+venv/
+
+# Local runtime data
+.runtime/
+.hermes/
+tmp/
+logs/
+*.log
+
+# Generated artifacts
+output/
+reports/generated/
+
+# IDE
+.idea/
+.vscode/
+
+.worktrees/

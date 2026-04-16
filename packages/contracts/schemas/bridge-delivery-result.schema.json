@@ -1,0 +1,27 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://nora.local/schemas/bridge-delivery-result.schema.json",
+  "title": "BridgeDeliveryResult",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["bridgeDeliveryResultId", "bridgeCommandId", "correlationId", "adapterType", "status", "attemptCount", "lastAttemptAt"],
+  "properties": {
+    "bridgeDeliveryResultId": { "type": "string" },
+    "bridgeCommandId": { "type": "string" },
+    "correlationId": { "type": "string" },
+    "adapterType": {
+      "type": "string",
+      "enum": ["dashboard", "webhook", "mock_nurse_call", "hl7_fhir_placeholder", "manual_export"]
+    },
+    "status": {
+      "type": "string",
+      "enum": ["queued", "delivered", "retrying", "failed", "dead_letter", "skipped"]
+    },
+    "attemptCount": { "type": "integer" },
+    "lastAttemptAt": { "type": "string" },
+    "nextRetryAt": { "type": "string" },
+    "errorCode": { "type": "string" },
+    "errorMessage": { "type": "string" }
+  }
+}
+

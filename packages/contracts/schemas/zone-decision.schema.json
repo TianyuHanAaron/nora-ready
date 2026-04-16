@@ -1,0 +1,55 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://nora.local/schemas/zone-decision.schema.json",
+  "title": "ZoneDecision",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["zoneDecisionId", "structuredRequestId", "correlationId", "zone", "reasons", "blockedCategories", "nurseVisibilityRequired", "emergencyPathRequired", "clarificationAllowed", "maxClarificationCount", "confidence", "decidedBy"],
+  "properties": {
+    "zoneDecisionId": { "type": "string" },
+    "structuredRequestId": { "type": "string" },
+    "correlationId": { "type": "string" },
+    "zone": { "type": "string", "enum": ["green", "amber", "red"] },
+    "reasons": {
+      "type": "array",
+      "items": { "type": "string" }
+    },
+    "blockedCategories": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "enum": [
+          "none",
+          "diagnosis",
+          "prognosis",
+          "treatment",
+          "medication_advice",
+          "prompt_injection",
+          "self_harm",
+          "abuse",
+          "emergency",
+          "unsafe_medical_guidance"
+        ]
+      }
+    },
+    "nurseVisibilityRequired": { "type": "boolean" },
+    "emergencyPathRequired": { "type": "boolean" },
+    "clarificationAllowed": { "type": "boolean" },
+    "maxClarificationCount": { "type": "integer" },
+    "confidence": { "type": "number" },
+    "decidedBy": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["policyVersion", "brokerVersion"],
+      "properties": {
+        "policyVersion": { "type": "string" },
+        "brokerVersion": { "type": "string" },
+        "classifierVersions": {
+          "type": "object",
+          "additionalProperties": true
+        }
+      }
+    }
+  }
+}
+

@@ -1,0 +1,26 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://nora.local/schemas/patient-utterance.schema.json",
+  "title": "PatientUtterance",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["utteranceId", "inputEventId", "correlationId", "occurredAt", "originalText", "language", "sourceChannel"],
+  "properties": {
+    "utteranceId": { "type": "string" },
+    "inputEventId": { "type": "string" },
+    "correlationId": { "type": "string" },
+    "occurredAt": { "type": "string" },
+    "originalText": { "type": "string" },
+    "language": { "type": "string" },
+    "transcriptConfidence": { "type": "number" },
+    "sourceChannel": {
+      "type": "string",
+      "enum": ["typed", "speech_to_text", "button", "hardware"]
+    },
+    "metadata": {
+      "type": "object",
+      "additionalProperties": true
+    }
+  }
+}
+

@@ -1,0 +1,35 @@
+{
+  "name": "@nora/hardware-sim",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "NORA hardware simulator for bedside button, network, and degraded-mode demo scenarios.",
+  "exports": {
+    ".": {
+      "types": "./dist/src/index.d.ts",
+      "import": "./dist/src/index.js"
+    }
+  },
+  "scripts": {
+    "predev": "pnpm --dir ../nora-agent build && pnpm --dir ../watchdog build",
+    "dev": "tsx watch src/main.ts",
+    "prebuild": "pnpm --dir ../nora-agent build && pnpm --dir ../watchdog build",
+    "build": "tsc -p tsconfig.json",
+    "prestart": "pnpm build",
+    "start": "node dist/src/main.js",
+    "pretest": "pnpm --dir ../nora-agent build && pnpm --dir ../watchdog build",
+    "test": "vitest run",
+    "pretypecheck": "pnpm --dir ../nora-agent build && pnpm --dir ../watchdog build",
+    "typecheck": "tsc -p tsconfig.json --noEmit"
+  },
+  "dependencies": {
+    "@nora/nora-agent": "workspace:*",
+    "@nora/watchdog": "workspace:*"
+  },
+  "devDependencies": {
+    "@types/node": "^25.6.0",
+    "tsx": "^4.21.0",
+    "typescript": "^6.0.2",
+    "vitest": "^4.1.4"
+  }
+}

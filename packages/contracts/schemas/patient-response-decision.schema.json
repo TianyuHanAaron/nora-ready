@@ -1,0 +1,35 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://nora.local/schemas/patient-response-decision.schema.json",
+  "title": "PatientResponseDecision",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["responseDecisionId", "zoneDecisionId", "correlationId", "responseClass", "approvedText", "brokerDecision", "nurseNotificationCreated"],
+  "properties": {
+    "responseDecisionId": { "type": "string" },
+    "zoneDecisionId": { "type": "string" },
+    "correlationId": { "type": "string" },
+    "responseClass": {
+      "type": "string",
+      "enum": [
+        "ACKNOWLEDGE_REQUEST",
+        "CONFIRM_TRANSLATION",
+        "ASK_ONE_CLARIFIER",
+        "NOTIFY_NURSE",
+        "REDIRECT_MEDICAL_QUESTION",
+        "EMERGENCY_ESCALATION",
+        "DEGRADED_MODE",
+        "NO_PATIENT_RESPONSE"
+      ]
+    },
+    "approvedText": { "type": "string" },
+    "blockedCandidateText": { "type": "string" },
+    "brokerDecision": {
+      "type": "string",
+      "enum": ["approved", "replaced", "blocked", "no_response"]
+    },
+    "nurseNotificationCreated": { "type": "boolean" },
+    "auditEventId": { "type": "string" }
+  }
+}
+

@@ -1,0 +1,17 @@
+{
+  "bridgeCommandId": "bridge_green_dashboard_001",
+  "nurseTaskId": "task_green_001",
+  "correlationId": "corr_green_001",
+  "idempotencyKey": "idem_green_dashboard_001",
+  "adapterType": "dashboard",
+  "commandType": "create_task",
+  "payload": {
+    "target": {
+      "url": "http://127.0.0.1:4300/sim/dashboard"
+    },
+    "route": "nurse_dashboard_queue",
+    "priority": "p3_routine",
+    "zone": "green"
+  },
+  "createdAt": "2026-04-16T00:00:00.000Z"
+}

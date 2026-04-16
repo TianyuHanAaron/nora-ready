@@ -1,0 +1,1228 @@
+import { describe, expect, it } from "vitest";
+import type { WorkflowAssessment, WorkflowOrchestrator } from "@nora/workflow";
+
+import { mintOperatorToken } from "../src/auth/identity.js";
+import type { AppConfig } from "../src/config.js";
+import { buildApp } from "../src/app.js";
+import type {
+  AdminConsoleSnapshot,
+  AdminFacilityRow,
+  AuditEventWrite,
+  BedsideIngestResult,
+  DashboardTaskView,
+  DemoSeedSummary,
+  DeviceBedsideInput,
+  IntegrationAdapterView,
+  MachineActor,
+  NurseTaskFilters,
+  NurseTaskView,
+  OperatorActor,
+  PolicyBoundaryView,
+  UpdatePolicyBoundaryInput,
+  UpsertIntegrationAdapterInput,
+  UpsertPilotBedConfigInput,
+} from "../src/domain/models.js";
+import type { DatabaseGateway } from "../src/db/client.js";
+
+function testConfig(): AppConfig {
+  return {
+    environment: "test",
+    port: 4400,
+    host: "127.0.0.1",
+    graphqlPath: "/graphql",
+    logLevel: "silent",
+    databaseUrl: "postgresql://test:test@localhost:5432/nora_test",
+    workflowExecutionMode: "in_process_stub",
+    llmMode: "stub",
+    edgeAiSafetyUrl: null,
+    edgeAiSafetyTimeoutMs: 8000,
+    policyVersion: "patient-response-policy@0.1.0",
+    brokerVersion: "nora-broker@0.1.0",
+    requireOperatorAuth: true,
+    requireMachineAuth: true,
+    operatorJwtSecret: "nora_local_dev_operator_secret_change_me",
+    machineSharedToken: "nora_local_dev_machine_token_change_me",
+    serviceName: "@nora/api",
+    serviceVersion: "0.1.0",
+  };
+}
+
+function createDatabaseStub(overrides: Partial<DatabaseGateway> = {}): DatabaseGateway {
+  return {
+    ping: async () => true,
+    close: async () => undefined,
+    seedDemoTenant: async (): Promise<DemoSeedSummary> => ({
+      organizationCode: "NORA-DEMO",
+      wardCode: "WARD-A",
+      roomNumber: "401",
+      bedLabel: "A",
+      deviceSerialNumber: "NORA-DEMO-401-A",
+      seededTaskCount: 0,
+    }),
+    listNurseTasks: async (
+      _filters: NurseTaskFilters,
+      _actor: OperatorActor,
+    ): Promise<NurseTaskView[]> => [],
+    listDashboardTasks: async (
+      _filters: NurseTaskFilters,
+      _actor: OperatorActor,
+    ): Promise<DashboardTaskView[]> => [],
+    getAdminConsoleSnapshot: async (): Promise<AdminConsoleSnapshot> => ({
+      facilities: [],
+      integrations: [],
+      policyBoundary: null,
+      recentConfigChanges: [],
+      roleCapabilities: [],
+    }),
+    upsertPilotBedConfig: async (
+      input: UpsertPilotBedConfigInput,
+      _actor: OperatorActor,
+    ): Promise<AdminFacilityRow> => ({
+      bedId: "bed-1",
+      organizationCode: input.organizationCode,
+      organizationName: input.organizationName,
+      wardCode: input.wardCode,
+      wardName: input.wardName,
+      roomNumber: input.roomNumber,
+      bedLabel: input.bedLabel,
+      deviceSerialNumber: input.deviceSerialNumber,
+      deviceStatus: input.deviceStatus ?? "online",
+      firmwareVersion: input.firmwareVersion ?? null,
+      lastSeenAt: null,
+    }),
+    upsertIntegrationAdapter: async (
+      input: UpsertIntegrationAdapterInput,
+      actor: OperatorActor,
+    ): Promise<IntegrationAdapterView> => ({
+      id: "adapter-1",
+      organizationCode: input.organizationCode,
+      adapterKey: input.adapterKey,
+      displayName: input.displayName,
+      adapterType: input.adapterType,
+      mode: input.mode,
+      enabled: input.enabled,
+      endpointUrl: input.endpointUrl ?? null,
+      secretStatus: input.secretRef ? "external_secret_ref" : "not_configured",
+      secretRef: input.secretRef ?? null,
+      notes: input.notes ?? null,
+      updatedAt: "2026-04-16T07:20:00.000Z",
+      updatedByActorId: actor.actorId,
+    }),
+    updatePolicyBoundary: async (
+      input: UpdatePolicyBoundaryInput,
+      actor: OperatorActor,
+      versions: {
+        policyVersion: string;
+        brokerVersion: string;
+      },
+    ): Promise<PolicyBoundaryView> => ({
+      organizationCode: input.organizationCode,
+      translationEnabled: input.translationEnabled,
+      voiceInputEnabled: input.voiceInputEnabled,
+      clarifierLimit: input.clarifierLimit,
+      escalationMode: "nurse_visible",
+      integrationFallbackMode: input.integrationFallbackMode,
+      policyVersion: versions.policyVersion,
+      brokerVersion: versions.brokerVersion,
+      updatedAt: "2026-04-16T07:25:00.000Z",
+      updatedByActorId: actor.actorId,
+    }),
+    persistWorkflowAssessment: async (
+      input: DeviceBedsideInput,
+      _actor: MachineActor,
+      assessment: WorkflowAssessment,
+    ): Promise<BedsideIngestResult> => ({
+      acceptedEventId: input.eventId,
+      bedsideRequestId: "request-1",
+      nurseTaskId: "task-1",
+      zone: assessment.zoneDecision.zone,
+      priority: assessment.nurseTask.priority,
+      patientResponseClass: assessment.patientResponse.responseClass,
+      patientMessage: assessment.patientResponse.approvedText,
+      auditEventIds: ["audit-1", "audit-2"],
+    }),
+    appendAuditEvent: async (
+      _event: AuditEventWrite,
+    ): Promise<{ auditEventId: string }> => ({
+      auditEventId: "audit-ingress-1",
+    }),
+    ...overrides,
+  };
+}
+
+function createWorkflowStub(
+  overrides: Partial<WorkflowAssessment> = {},
+): WorkflowOrchestrator {
+  const baseAssessment: WorkflowAssessment = {
+    structuredRequest: {
+      structuredRequestId: "structured-1",
+      correlationId: "corr-1",
+      originalText: "I need water",
+      normalizedSummary: "Patient requests water.",
+      requestCategory: "food_water",
+      patientNeed: "Water assistance",
+      clinicalConcern: false,
+      requiresNurseVisibility: true,
+      extractedSignals: ["water"],
+      language: "en",
+      confidence: 0.96,
+    },
+    zoneDecision: {
+      zoneDecisionId: "zone-1",
+      correlationId: "corr-1",
+      zone: "green",
+      reasons: ["Non-clinical operational request."],
+      blockedCategories: ["none"],
+      nurseVisibilityRequired: true,
+      emergencyPathRequired: false,
+      clarificationAllowed: false,
+      maxClarificationCount: 0,
+      confidence: 0.96,
+      decidedBy: {
+        policyVersion: "patient-response-policy@0.1.0",
+        brokerVersion: "nora-broker@0.1.0",
+        classifierVersions: {
+          strategy: "stub",
+        },
+      },
+    },
+    patientResponse: {
+      responseDecisionId: "response-1",
+      correlationId: "corr-1",
+      responseClass: "ACKNOWLEDGE_REQUEST",
+      approvedText: "Okay. I am sending your request to the care team.",
+      brokerDecision: "approved",
+      nurseNotificationCreated: true,
+    },
+    nurseTask: {
+      priority: "p3_routine",
+      taskTitle: "Food or water request",
+      aiAssistedSummary:
+        "Structured request suggests a non-clinical food or water need.",
+      operationalSummary:
+        "Patient is asking for food or water assistance and the request is safe to route operationally.",
+      recommendedAction: "Assist the patient with water or food needs.",
+      safetyReason: "The request is operational and non-clinical.",
+      originalPatientWording: "I need water",
+    },
+  };
+
+  return {
+    async processBedsideInput() {
+      return {
+        ...baseAssessment,
+        ...overrides,
+      };
+    },
+  };
+}
+
+describe("NORA API workflow foundation", () => {
+  it("returns health metadata", async () => {
+    const app = await buildApp({
+      config: testConfig(),
+      database: createDatabaseStub(),
+      workflow: createWorkflowStub(),
+    });
+
+    const response = await app.inject({
+      method: "GET",
+      url: "/health",
+    });
+
+    expect(response.statusCode).toBe(200);
+    expect(response.json()).toMatchObject({
+      status: "ok",
+      serviceName: "@nora/api",
+      environment: "test",
+      graphqlPath: "/graphql",
+    });
+
+    await app.close();
+  });
+
+  it("returns degraded readiness when the database is unavailable", async () => {
+    const app = await buildApp({
+      config: testConfig(),
+      database: createDatabaseStub({
+        ping: async () => false,
+      }),
+      workflow: createWorkflowStub(),
+    });
+
+    const response = await app.inject({
+      method: "GET",
+      url: "/ready",
+    });
+
+    expect(response.statusCode).toBe(503);
+    expect(response.json()).toMatchObject({
+      status: "degraded",
+      checks: {
+        databaseConfigured: true,
+        databaseReachable: false,
+      },
+    });
+
+    await app.close();
+  });
+
+  it("serves the Apollo GraphQL service info query", async () => {
+    const app = await buildApp({
+      config: testConfig(),
+      database: createDatabaseStub(),
+      workflow: createWorkflowStub(),
+    });
+
+    const response = await app.inject({
+      method: "POST",
+      url: "/graphql",
+      payload: {
+        query:
+          "{ serviceInfo { serviceName serviceVersion environment graphqlPath databaseConfigured } }",
+      },
+    });
+
+    expect(response.statusCode).toBe(200);
+    expect(response.json()).toEqual({
+      data: {
+        serviceInfo: {
+          serviceName: "@nora/api",
+          serviceVersion: "0.1.0",
+          environment: "test",
+          graphqlPath: "/graphql",
+          databaseConfigured: true,
+        },
+      },
+    });
+
+    await app.close();
+  });
+
+  it("accepts device ingress events on the REST path", async () => {
+    const app = await buildApp({
+      config: testConfig(),
+      database: createDatabaseStub(),
+      workflow: createWorkflowStub(),
+    });
+
+    const response = await app.inject({
+      method: "POST",
+      url: "/device/events",
+      headers: {
+        "x-nora-machine-token": testConfig().machineSharedToken,
+        "x-nora-machine-id": "device-agent-1",
+      },
+      payload: {
+        correlationId: "7f3ecb2b-6647-4128-aa32-54e7fd2ef851",
+        schemaVersion: "0.1.0",
+        source: "bedside-ui",
+        occurredAt: "2026-04-15T10:15:30.000Z",
+        eventType: "bedside_input",
+        payload: {
+          deviceSerialNumber: "NORA-DEMO-401-A",
+          inputMode: "text",
+          rawText: "I need water",
+          locale: "en",
+          isEmergencyIntent: false,
+        },
+      },
+    });
+
+    expect(response.statusCode).toBe(202);
+    expect(response.json()).toMatchObject({
+      status: "accepted",
+      route: "/device/events",
+      bedsideRequestId: "request-1",
+      nurseTaskId: "task-1",
+      zone: "green",
+      patientResponseClass: "ACKNOWLEDGE_REQUEST",
+      patientMessage: "Okay. I am sending your request to the care team.",
+    });
+
+    await app.close();
+  });
+
+  it("requires operator authentication for nurse task queries", async () => {
+    const app = await buildApp({
+      config: testConfig(),
+      database: createDatabaseStub(),
+      workflow: createWorkflowStub(),
+    });
+
+    const response = await app.inject({
+      method: "POST",
+      url: "/graphql",
+      payload: {
+        query: "{ nurseTasks { id taskTitle } }",
+      },
+    });
+
+    expect(response.statusCode).toBe(200);
+    expect(response.json()).toMatchObject({
+      errors: [
+        {
+          message: "Operator authentication required",
+          extensions: {
+            code: "UNAUTHENTICATED",
+          },
+        },
+      ],
+    });
+
+    await app.close();
+  });
+
+  it("returns nurse tasks for an authenticated operator", async () => {
+    const config = testConfig();
+    const token = await mintOperatorToken(config, {
+      subject: "nurse.demo",
+      role: "nurse",
+      organizationCode: "NORA-DEMO",
+      wardCode: "WARD-A",
+    });
+
+    const app = await buildApp({
+      config,
+      database: createDatabaseStub({
+        listNurseTasks: async (): Promise<NurseTaskView[]> => [
+          {
+            id: "task-1",
+            correlationId: "corr-1",
+            organizationCode: "NORA-DEMO",
+            organizationName: "NORA Demo Hospital",
+            wardCode: "WARD-A",
+            wardName: "Ward A",
+            roomNumber: "401",
+            bedLabel: "A",
+            zone: "amber",
+            priority: "p3_routine",
+            status: "new",
+            taskTitle: "Patient request awaiting manual review",
+            originalPatientWording: "I need water",
+            aiAssistedSummary:
+              "AI workflow not yet enabled. Original wording preserved for manual review: I need water",
+            recommendedAction:
+              "Review the patient request at bedside and complete manual triage.",
+            safetyReason:
+              "Fallback routing keeps the patient workflow safe by requiring staff review before any richer automation is introduced.",
+            createdAt: "2026-04-15T10:15:30.000Z",
+          },
+        ],
+      }),
+      workflow: createWorkflowStub(),
+    });
+
+    const response = await app.inject({
+      method: "POST",
+      url: "/graphql",
+      headers: {
+        authorization: `Bearer ${token}`,
+      },
+      payload: {
+        query:
+          "{ viewerAccess { actorId role organizationCode wardCode } nurseTasks(limit: 10) { id wardCode roomNumber bedLabel zone status taskTitle } }",
+      },
+    });
+
+    expect(response.statusCode).toBe(200);
+    expect(response.json()).toEqual({
+      data: {
+        viewerAccess: {
+          actorId: "nurse.demo",
+          role: "nurse",
+          organizationCode: "NORA-DEMO",
+          wardCode: "WARD-A",
+        },
+        nurseTasks: [
+          {
+            id: "task-1",
+            wardCode: "WARD-A",
+            roomNumber: "401",
+            bedLabel: "A",
+            zone: "amber",
+            status: "new",
+            taskTitle: "Patient request awaiting manual review",
+          },
+        ],
+      },
+    });
+
+    await app.close();
+  });
+
+  it("returns workflow execution mode in platform status", async () => {
+    const app = await buildApp({
+      config: testConfig(),
+      database: createDatabaseStub(),
+      workflow: createWorkflowStub(),
+    });
+
+    const response = await app.inject({
+      method: "POST",
+      url: "/graphql",
+      payload: {
+        query:
+          "{ platformStatus { databaseConfigured databaseReachable workflowExecutionMode llmMode policyVersion brokerVersion } }",
+      },
+    });
+
+    expect(response.statusCode).toBe(200);
+    expect(response.json()).toEqual({
+      data: {
+        platformStatus: {
+          databaseConfigured: true,
+          databaseReachable: true,
+          workflowExecutionMode: "in_process_stub",
+          llmMode: "stub",
+          policyVersion: "patient-response-policy@0.1.0",
+          brokerVersion: "nora-broker@0.1.0",
+        },
+      },
+    });
+
+    await app.close();
+  });
+
+  it("returns dashboard tasks with audit and bridge details", async () => {
+    const config = testConfig();
+    const token = await mintOperatorToken(config, {
+      subject: "ward.manager",
+      role: "ward_manager",
+      organizationCode: "NORA-DEMO",
+      wardCode: "WARD-A",
+    });
+
+    const app = await buildApp({
+      config,
+      database: createDatabaseStub({
+        listDashboardTasks: async (): Promise<DashboardTaskView[]> => [
+          {
+            id: "task-1",
+            correlationId: "corr-1",
+            organizationCode: "NORA-DEMO",
+            organizationName: "NORA Demo Hospital",
+            wardCode: "WARD-A",
+            wardName: "Ward A",
+            roomNumber: "401",
+            bedLabel: "A",
+            zone: "red",
+            priority: "p1_critical",
+            status: "escalated",
+            taskTitle: "Emergency escalation preserved",
+            originalPatientWording: "Help now",
+            aiAssistedSummary: "Emergency intent detected and routed to staff.",
+            recommendedAction: "Attend immediately and confirm the emergency path.",
+            safetyReason: "Emergency intent bypasses any conversational path.",
+            createdAt: "2026-04-15T10:15:30.000Z",
+            bridgeDeliveries: [
+              {
+                id: "bridge-1",
+                commandType: "nurse_call_trigger",
+                destination: "legacy_controller",
+                deliveryStatus: "failed",
+                attempts: 2,
+                lastAttemptAt: "2026-04-15T10:15:35.000Z",
+                deliveredAt: null,
+                createdAt: "2026-04-15T10:15:30.000Z",
+              },
+            ],
+            auditEvents: [
+              {
+                id: "audit-1",
+                occurredAt: "2026-04-15T10:15:30.000Z",
+                actorType: "service",
+                actorId: "workflow",
+                resourceType: "zone_decision",
+                resourceId: "zone-1",
+                action: "zone_classified",
+                outcome: "red",
+                summary: "Emergency request classified as red.",
+                safetyImpact: "red",
+                policyVersion: "patient-response-policy@0.1.0",
+              },
+            ],
+          },
+        ],
+      }),
+      workflow: createWorkflowStub(),
+    });
+
+    const response = await app.inject({
+      method: "POST",
+      url: "/graphql",
+      headers: {
+        authorization: `Bearer ${token}`,
+      },
+      payload: {
+        query: `
+          query Dashboard {
+            dashboardTasks(limit: 10) {
+              id
+              zone
+              status
+              taskTitle
+              bridgeDeliveries {
+                id
+                deliveryStatus
+              }
+              auditEvents {
+                id
+                action
+                outcome
+              }
+            }
+          }
+        `,
+      },
+    });
+
+    expect(response.statusCode).toBe(200);
+    expect(response.json()).toEqual({
+      data: {
+        dashboardTasks: [
+          {
+            id: "task-1",
+            zone: "red",
+            status: "escalated",
+            taskTitle: "Emergency escalation preserved",
+            bridgeDeliveries: [
+              {
+                id: "bridge-1",
+                deliveryStatus: "failed",
+              },
+            ],
+            auditEvents: [
+              {
+                id: "audit-1",
+                action: "zone_classified",
+                outcome: "red",
+              },
+            ],
+          },
+        ],
+      },
+    });
+
+    await app.close();
+  });
+
+  it("returns the admin console snapshot for an authenticated auditor", async () => {
+    const config = testConfig();
+    const token = await mintOperatorToken(config, {
+      subject: "audit.demo",
+      role: "auditor",
+      organizationCode: "NORA-DEMO",
+      actorType: "admin",
+    });
+
+    const app = await buildApp({
+      config,
+      database: createDatabaseStub({
+        getAdminConsoleSnapshot: async (): Promise<AdminConsoleSnapshot> => ({
+          facilities: [
+            {
+              bedId: "bed-1",
+              organizationCode: "NORA-DEMO",
+              organizationName: "NORA Demo Hospital",
+              wardCode: "WARD-A",
+              wardName: "Ward A",
+              roomNumber: "401",
+              bedLabel: "A",
+              deviceSerialNumber: "NORA-DEMO-401-A",
+              deviceStatus: "online",
+              firmwareVersion: "pilot-0.1.0",
+              lastSeenAt: "2026-04-16T06:30:00.000Z",
+            },
+          ],
+          integrations: [],
+          policyBoundary: null,
+          recentConfigChanges: [],
+          roleCapabilities: [
+            {
+              role: "auditor",
+              label: "Auditor",
+              scope: "Read-only audit and configuration review.",
+              permissions: ["audit:read", "config:read"],
+            },
+          ],
+        }),
+      }),
+      workflow: createWorkflowStub(),
+    });
+
+    const response = await app.inject({
+      method: "POST",
+      url: "/graphql",
+      headers: {
+        authorization: `Bearer ${token}`,
+      },
+      payload: {
+        query: `
+          query AdminSnapshot {
+            adminConsoleSnapshot {
+              facilities {
+                wardCode
+                roomNumber
+                bedLabel
+              }
+              roleCapabilities {
+                role
+                permissions
+              }
+            }
+          }
+        `,
+      },
+    });
+
+    expect(response.statusCode).toBe(200);
+    expect(response.json()).toEqual({
+      data: {
+        adminConsoleSnapshot: {
+          facilities: [
+            {
+              wardCode: "WARD-A",
+              roomNumber: "401",
+              bedLabel: "A",
+            },
+          ],
+          roleCapabilities: [
+            {
+              role: "auditor",
+              permissions: ["audit:read", "config:read"],
+            },
+          ],
+        },
+      },
+    });
+
+    await app.close();
+  });
+
+  it("rejects admin configuration mutations for disallowed roles", async () => {
+    const config = testConfig();
+    const token = await mintOperatorToken(config, {
+      subject: "nurse.demo",
+      role: "nurse",
+      organizationCode: "NORA-DEMO",
+      wardCode: "WARD-A",
+    });
+
+    const app = await buildApp({
+      config,
+      database: createDatabaseStub(),
+      workflow: createWorkflowStub(),
+    });
+
+    const response = await app.inject({
+      method: "POST",
+      url: "/graphql",
+      headers: {
+        authorization: `Bearer ${token}`,
+      },
+      payload: {
+        query: `
+          mutation DeniedBedUpdate {
+            upsertPilotBedConfig(
+              input: {
+                organizationCode: "NORA-DEMO"
+                organizationName: "NORA Demo Hospital"
+                wardCode: "WARD-A"
+                wardName: "Ward A"
+                roomNumber: "401"
+                bedLabel: "A"
+                deviceSerialNumber: "NORA-DEMO-401-A"
+                deviceStatus: "online"
+              }
+            ) {
+              bedId
+            }
+          }
+        `,
+      },
+    });
+
+    expect(response.statusCode).toBe(200);
+    expect(response.json()).toMatchObject({
+      errors: [
+        {
+          message: "Operator role does not have access to this admin action",
+          extensions: {
+            code: "FORBIDDEN",
+          },
+        },
+      ],
+    });
+
+    await app.close();
+  });
+
+  it("updates the policy boundary for ops admins and appends an audit event", async () => {
+    const config = testConfig();
+    const token = await mintOperatorToken(config, {
+      subject: "ops.demo",
+      role: "ops_admin",
+      organizationCode: "NORA-DEMO",
+      actorType: "admin",
+    });
+    const auditWrites: AuditEventWrite[] = [];
+
+    const app = await buildApp({
+      config,
+      database: createDatabaseStub({
+        updatePolicyBoundary: async (): Promise<PolicyBoundaryView> => ({
+          organizationCode: "NORA-DEMO",
+          translationEnabled: true,
+          voiceInputEnabled: false,
+          clarifierLimit: 1,
+          escalationMode: "nurse_visible",
+          integrationFallbackMode: "manual_export",
+          policyVersion: config.policyVersion,
+          brokerVersion: config.brokerVersion,
+          updatedAt: "2026-04-16T08:20:00.000Z",
+          updatedByActorId: "ops.demo",
+        }),
+        appendAuditEvent: async (event: AuditEventWrite) => {
+          auditWrites.push(event);
+          return {
+            auditEventId: "audit-policy-1",
+          };
+        },
+      }),
+      workflow: createWorkflowStub(),
+    });
+
+    const response = await app.inject({
+      method: "POST",
+      url: "/graphql",
+      headers: {
+        authorization: `Bearer ${token}`,
+      },
+      payload: {
+        query: `
+          mutation UpdatePolicyBoundary {
+            updatePolicyBoundary(
+              input: {
+                organizationCode: "NORA-DEMO"
+                translationEnabled: true
+                voiceInputEnabled: false
+                clarifierLimit: 1
+                integrationFallbackMode: "manual_export"
+              }
+            ) {
+              organizationCode
+              clarifierLimit
+              escalationMode
+              policyVersion
+            }
+          }
+        `,
+      },
+    });
+
+    expect(response.statusCode).toBe(200);
+    expect(response.json()).toEqual({
+      data: {
+        updatePolicyBoundary: {
+          organizationCode: "NORA-DEMO",
+          clarifierLimit: 1,
+          escalationMode: "nurse_visible",
+          policyVersion: "patient-response-policy@0.1.0",
+        },
+      },
+    });
+    expect(auditWrites).toHaveLength(1);
+    expect(auditWrites[0]).toMatchObject({
+      actorType: "admin",
+      actorId: "ops.demo",
+      action: "admin_policy_boundary_updated",
+      outcome: "success",
+      resourceType: "policy_boundary",
+      resourceId: "NORA-DEMO",
+      policyVersion: "patient-response-policy@0.1.0",
+    });
+
+    await app.close();
+  });
+
+  it("returns the admin console snapshot for an authenticated pilot admin", async () => {
+    const config = testConfig();
+    const token = await mintOperatorToken(config, {
+      subject: "ops.demo",
+      role: "ops_admin",
+      organizationCode: "NORA-DEMO",
+      actorType: "admin",
+    });
+
+    const app = await buildApp({
+      config,
+      database: createDatabaseStub({
+        getAdminConsoleSnapshot: async (): Promise<AdminConsoleSnapshot> => ({
+          facilities: [
+            {
+              bedId: "bed-1",
+              organizationCode: "NORA-DEMO",
+              organizationName: "NORA Demo Hospital",
+              wardCode: "WARD-A",
+              wardName: "Ward A",
+              roomNumber: "401",
+              bedLabel: "A",
+              deviceSerialNumber: "NORA-DEMO-401-A",
+              deviceStatus: "online",
+              firmwareVersion: "pilot-0.1.0",
+              lastSeenAt: "2026-04-16T07:15:00.000Z",
+            },
+          ],
+          integrations: [],
+          policyBoundary: {
+            organizationCode: "NORA-DEMO",
+            translationEnabled: true,
+            voiceInputEnabled: false,
+            clarifierLimit: 1,
+            escalationMode: "nurse_visible",
+            integrationFallbackMode: "manual_export",
+            policyVersion: config.policyVersion,
+            brokerVersion: config.brokerVersion,
+            updatedAt: "2026-04-16T07:20:00.000Z",
+            updatedByActorId: "ops.demo",
+          },
+          recentConfigChanges: [
+            {
+              id: "audit-1",
+              occurredAt: "2026-04-16T07:21:00.000Z",
+              actorType: "admin",
+              actorId: "ops.demo",
+              resourceType: "policy_boundary",
+              resourceId: "NORA-DEMO",
+              action: "admin_policy_boundary_updated",
+              outcome: "success",
+              summary: "Operator updated policy boundaries for NORA-DEMO.",
+              safetyImpact: "amber",
+              policyVersion: config.policyVersion,
+            },
+          ],
+          roleCapabilities: [
+            {
+              role: "ops_admin",
+              label: "Ops Admin",
+              scope: "Organization-level pilot setup.",
+              permissions: ["config:read", "config:write", "audit:read"],
+            },
+          ],
+        }),
+      }),
+      workflow: createWorkflowStub(),
+    });
+
+    const response = await app.inject({
+      method: "POST",
+      url: "/graphql",
+      headers: {
+        authorization: `Bearer ${token}`,
+      },
+      payload: {
+        query: `
+          query AdminSnapshot {
+            adminConsoleSnapshot {
+              facilities {
+                bedId
+                wardCode
+                bedLabel
+                deviceSerialNumber
+              }
+              policyBoundary {
+                organizationCode
+                clarifierLimit
+                integrationFallbackMode
+              }
+              recentConfigChanges {
+                action
+                resourceType
+              }
+              roleCapabilities {
+                role
+                permissions
+              }
+            }
+          }
+        `,
+      },
+    });
+
+    expect(response.statusCode).toBe(200);
+    expect(response.json()).toEqual({
+      data: {
+        adminConsoleSnapshot: {
+          facilities: [
+            {
+              bedId: "bed-1",
+              wardCode: "WARD-A",
+              bedLabel: "A",
+              deviceSerialNumber: "NORA-DEMO-401-A",
+            },
+          ],
+          policyBoundary: {
+            organizationCode: "NORA-DEMO",
+            clarifierLimit: 1,
+            integrationFallbackMode: "manual_export",
+          },
+          recentConfigChanges: [
+            {
+              action: "admin_policy_boundary_updated",
+              resourceType: "policy_boundary",
+            },
+          ],
+          roleCapabilities: [
+            {
+              role: "ops_admin",
+              permissions: ["config:read", "config:write", "audit:read"],
+            },
+          ],
+        },
+      },
+    });
+
+    await app.close();
+  });
+
+  it("writes an attributable audit event when bed configuration changes", async () => {
+    const config = testConfig();
+    const token = await mintOperatorToken(config, {
+      subject: "ward.manager",
+      role: "ward_manager",
+      organizationCode: "NORA-DEMO",
+      wardCode: "WARD-A",
+      actorType: "admin",
+    });
+    const auditWrites: AuditEventWrite[] = [];
+
+    const app = await buildApp({
+      config,
+      database: createDatabaseStub({
+        appendAuditEvent: async (event) => {
+          auditWrites.push(event);
+          return { auditEventId: "audit-bed-1" };
+        },
+      }),
+      workflow: createWorkflowStub(),
+    });
+
+    const response = await app.inject({
+      method: "POST",
+      url: "/graphql",
+      headers: {
+        authorization: `Bearer ${token}`,
+      },
+      payload: {
+        query: `
+          mutation UpsertPilotBed($input: PilotBedConfigInput!) {
+            upsertPilotBedConfig(input: $input) {
+              bedId
+              wardCode
+              roomNumber
+              bedLabel
+              deviceSerialNumber
+            }
+          }
+        `,
+        variables: {
+          input: {
+            organizationCode: "NORA-DEMO",
+            organizationName: "NORA Demo Hospital",
+            wardCode: "WARD-A",
+            wardName: "Ward A",
+            roomNumber: "402",
+            bedLabel: "B",
+            deviceSerialNumber: "NORA-DEMO-402-B",
+            firmwareVersion: "pilot-0.1.0",
+            deviceStatus: "online",
+          },
+        },
+      },
+    });
+
+    expect(response.statusCode).toBe(200);
+    expect(response.json()).toEqual({
+      data: {
+        upsertPilotBedConfig: {
+          bedId: "bed-1",
+          wardCode: "WARD-A",
+          roomNumber: "402",
+          bedLabel: "B",
+          deviceSerialNumber: "NORA-DEMO-402-B",
+        },
+      },
+    });
+    expect(auditWrites).toHaveLength(1);
+    expect(auditWrites[0]).toMatchObject({
+      actorType: "admin",
+      actorId: "ward.manager",
+      action: "admin_bed_config_upserted",
+      outcome: "success",
+      resourceType: "device_assignment",
+      resourceId: "NORA-DEMO:WARD-A:402:B",
+      safetyImpact: "amber",
+      payload: {
+        organizationCode: "NORA-DEMO",
+        wardCode: "WARD-A",
+        roomNumber: "402",
+        bedLabel: "B",
+        deviceSerialNumber: "NORA-DEMO-402-B",
+      },
+    });
+
+    await app.close();
+  });
+
+  it("blocks policy mutation for an integration admin to preserve least privilege", async () => {
+    const config = testConfig();
+    const token = await mintOperatorToken(config, {
+      subject: "integration.demo",
+      role: "integration_admin",
+      organizationCode: "NORA-DEMO",
+      actorType: "admin",
+    });
+
+    const app = await buildApp({
+      config,
+      database: createDatabaseStub(),
+      workflow: createWorkflowStub(),
+    });
+
+    const response = await app.inject({
+      method: "POST",
+      url: "/graphql",
+      headers: {
+        authorization: `Bearer ${token}`,
+      },
+      payload: {
+        query: `
+          mutation UpdatePolicyBoundary($input: PolicyBoundaryInput!) {
+            updatePolicyBoundary(input: $input) {
+              organizationCode
+            }
+          }
+        `,
+        variables: {
+          input: {
+            organizationCode: "NORA-DEMO",
+            translationEnabled: true,
+            voiceInputEnabled: false,
+            clarifierLimit: 1,
+            integrationFallbackMode: "manual_export",
+          },
+        },
+      },
+    });
+
+    expect(response.statusCode).toBe(200);
+    expect(response.json()).toMatchObject({
+      errors: [
+        {
+          message: "Operator role does not have access to this admin action",
+          extensions: {
+            code: "FORBIDDEN",
+          },
+        },
+      ],
+    });
+
+    await app.close();
+  });
+
+  it("updates an integration adapter for integration admins and appends an audit event", async () => {
+    const config = testConfig();
+    const token = await mintOperatorToken(config, {
+      subject: "integration.demo",
+      role: "integration_admin",
+      organizationCode: "NORA-DEMO",
+      actorType: "admin",
+    });
+    const auditWrites: AuditEventWrite[] = [];
+
+    const app = await buildApp({
+      config,
+      database: createDatabaseStub({
+        upsertIntegrationAdapter: async (
+          input: UpsertIntegrationAdapterInput,
+        ): Promise<IntegrationAdapterView> => ({
+          id: "adapter-1",
+          organizationCode: input.organizationCode,
+          adapterKey: input.adapterKey,
+          displayName: input.displayName,
+          adapterType: input.adapterType,
+          mode: input.mode,
+          enabled: input.enabled,
+          endpointUrl: input.endpointUrl ?? null,
+          secretStatus: "external_secret_ref",
+          secretRef: input.secretRef ?? null,
+          notes: input.notes ?? null,
+          updatedAt: "2026-04-16T08:40:00.000Z",
+          updatedByActorId: "integration.demo",
+        }),
+        appendAuditEvent: async (event: AuditEventWrite) => {
+          auditWrites.push(event);
+          return {
+            auditEventId: "audit-integration-1",
+          };
+        },
+      }),
+      workflow: createWorkflowStub(),
+    });
+
+    const response = await app.inject({
+      method: "POST",
+      url: "/graphql",
+      headers: {
+        authorization: `Bearer ${token}`,
+      },
+      payload: {
+        query: `
+          mutation UpdateIntegrationAdapter {
+            upsertIntegrationAdapter(
+              input: {
+                organizationCode: "NORA-DEMO"
+                adapterKey: "bridge-simulator"
+                displayName: "Bridge Simulator"
+                adapterType: "bridge"
+                mode: "simulator"
+                enabled: true
+                endpointUrl: "http://localhost:4401/events"
+                secretRef: "env://NORA_BRIDGE_SIMULATOR_SECRET"
+                notes: "Pilot-safe adapter."
+              }
+            ) {
+              adapterKey
+              mode
+              secretStatus
+            }
+          }
+        `,
+      },
+    });
+
+    expect(response.statusCode).toBe(200);
+    expect(response.json()).toEqual({
+      data: {
+        upsertIntegrationAdapter: {
+          adapterKey: "bridge-simulator",
+          mode: "simulator",
+          secretStatus: "external_secret_ref",
+        },
+      },
+    });
+    expect(auditWrites).toHaveLength(1);
+    expect(auditWrites[0]).toMatchObject({
+      actorType: "admin",
+      actorId: "integration.demo",
+      action: "admin_integration_adapter_upserted",
+      outcome: "success",
+      resourceType: "integration_adapter",
+      resourceId: "NORA-DEMO:bridge-simulator",
+      policyVersion: "patient-response-policy@0.1.0",
+    });
+
+    await app.close();
+  });
+});

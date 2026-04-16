@@ -1,0 +1,17 @@
+{
+  "bridgeCommandId": "bridge_red_mock_call_001",
+  "nurseTaskId": "task_red_001",
+  "correlationId": "corr_red_001",
+  "idempotencyKey": "idem_red_mock_call_001",
+  "adapterType": "mock_nurse_call",
+  "commandType": "escalate_task",
+  "payload": {
+    "target": {
+      "url": "http://127.0.0.1:4300/sim/mock-nurse-call"
+    },
+    "route": "mock_nurse_call_bus",
+    "priority": "p1_critical",
+    "zone": "red"
+  },
+  "createdAt": "2026-04-16T00:00:00.000Z"
+}

@@ -1,0 +1,38 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://nora.local/schemas/bedside-input-event.schema.json",
+  "title": "BedsideInputEvent",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["eventId", "schemaVersion", "occurredAt", "correlationId", "source", "inputMode", "locale", "isEmergencyIntent"],
+  "properties": {
+    "eventId": { "type": "string" },
+    "schemaVersion": { "type": "string" },
+    "occurredAt": { "type": "string" },
+    "correlationId": { "type": "string" },
+    "source": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["deviceId", "wardId", "roomId", "bedId"],
+      "properties": {
+        "deviceId": { "type": "string" },
+        "wardId": { "type": "string" },
+        "roomId": { "type": "string" },
+        "bedId": { "type": "string" }
+      }
+    },
+    "inputMode": {
+      "type": "string",
+      "enum": ["touch", "text", "voice", "emergency_button", "hardware_button"]
+    },
+    "rawText": { "type": "string" },
+    "locale": { "type": "string" },
+    "isEmergencyIntent": { "type": "boolean" },
+    "offlineSequence": { "type": "string" },
+    "metadata": {
+      "type": "object",
+      "additionalProperties": true
+    }
+  }
+}
+

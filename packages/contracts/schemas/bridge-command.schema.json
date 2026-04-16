@@ -1,0 +1,28 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://nora.local/schemas/bridge-command.schema.json",
+  "title": "BridgeCommand",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["bridgeCommandId", "nurseTaskId", "correlationId", "idempotencyKey", "adapterType", "commandType", "payload", "createdAt"],
+  "properties": {
+    "bridgeCommandId": { "type": "string" },
+    "nurseTaskId": { "type": "string" },
+    "correlationId": { "type": "string" },
+    "idempotencyKey": { "type": "string" },
+    "adapterType": {
+      "type": "string",
+      "enum": ["dashboard", "webhook", "mock_nurse_call", "hl7_fhir_placeholder", "manual_export"]
+    },
+    "commandType": {
+      "type": "string",
+      "enum": ["create_task", "update_task", "escalate_task", "complete_task", "device_health"]
+    },
+    "payload": {
+      "type": "object",
+      "additionalProperties": true
+    },
+    "createdAt": { "type": "string" }
+  }
+}
+

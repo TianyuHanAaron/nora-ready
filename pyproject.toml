@@ -1,0 +1,18 @@
+[project]
+name = "nora"
+version = "0.1.0"
+description = "NORA Python workspace for edge AI safety and safety evaluation tooling."
+requires-python = ">=3.12,<3.13"
+dependencies = []
+
+[tool.pytest.ini_options]
+testpaths = ["services", "evals"]
+python_files = ["test_*.py", "*_test.py"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP"]
+

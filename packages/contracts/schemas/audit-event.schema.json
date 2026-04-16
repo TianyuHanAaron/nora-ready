@@ -1,0 +1,67 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://nora.local/schemas/audit-event.schema.json",
+  "title": "AuditEvent",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["auditEventId", "correlationId", "occurredAt", "actor", "action", "subject", "outcome", "summary", "safetyImpact"],
+  "properties": {
+    "auditEventId": { "type": "string" },
+    "correlationId": { "type": "string" },
+    "occurredAt": { "type": "string" },
+    "actor": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "id"],
+      "properties": {
+        "type": {
+          "type": "string",
+          "enum": ["patient", "device", "service", "staff", "admin", "system"]
+        },
+        "id": { "type": "string" }
+      }
+    },
+    "action": {
+      "type": "string",
+      "enum": [
+        "input_captured",
+        "safety_classified",
+        "zone_decided",
+        "patient_response_decided",
+        "nurse_task_created",
+        "bridge_delivery_attempted",
+        "bridge_delivery_result",
+        "staff_action",
+        "device_health_changed",
+        "policy_blocked",
+        "error",
+        "degraded_mode",
+        "offline_replay"
+      ]
+    },
+    "subject": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "id"],
+      "properties": {
+        "type": { "type": "string" },
+        "id": { "type": "string" }
+      }
+    },
+    "outcome": {
+      "type": "string",
+      "enum": ["success", "failure", "blocked", "replaced", "retrying", "degraded"]
+    },
+    "summary": { "type": "string" },
+    "safetyImpact": {
+      "type": "string",
+      "enum": ["none", "green", "amber", "red", "security"]
+    },
+    "policyVersion": { "type": "string" },
+    "metadata": {
+      "type": "object",
+      "additionalProperties": true
+    }
+  }
+}
+
