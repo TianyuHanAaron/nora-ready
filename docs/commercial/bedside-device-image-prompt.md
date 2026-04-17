@@ -158,5 +158,5 @@ python3 /Users/hantianyu/.codex/skills/.system/imagegen/scripts/image_gen.py gen
   --materials "matte medical-grade plastic, clean fabric bedding, realistic hospital surfaces" \
   --constraints "no large touchscreen focus, no sci-fi design, no cartoon look, no flashy branding, keep the device minimalist and credible" \
   --negative "text-heavy render, watermark, extra buttons, glowing fantasy effects, robotic appearance, exaggerated medical machinery" \
-  --out assets/concept_images/nora-bedside-device-concept.png
+  --out assets/device-concept-images/nora-bedside-device-concept.png
 ```

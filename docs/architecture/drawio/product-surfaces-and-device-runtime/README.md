@@ -2,7 +2,7 @@
 
 This folder contains:
 
-- `product-surfaces-device-runtime.drawio`
+- `product-surfaces-and-device-runtime.drawio`
 
 ## What This Map Shows
 

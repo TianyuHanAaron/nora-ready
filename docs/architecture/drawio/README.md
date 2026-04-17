@@ -11,10 +11,10 @@ Suggested reading order:
 
 1. `project-overview/`
 2. `external-actors-environment/`
-3. `product-surfaces-device-runtime/`
+3. `product-surfaces-and-device-runtime/`
 4. `runtime-services/`
 5. `shared-packages/`
 6. `data-and-infra/`
-7. `governance-evidence-commercial/`
+7. `governance-evidence-and-commercial/`
 
 Use the overview map first, then open the drill-down folder for the area you want to understand in more detail.

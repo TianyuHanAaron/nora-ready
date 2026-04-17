@@ -2,7 +2,7 @@
 
 This folder contains:
 
-- `governance-evidence-commercial.drawio`
+- `governance-evidence-and-commercial.drawio`
 
 ## What This Map Shows
 

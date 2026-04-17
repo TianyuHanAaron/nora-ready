@@ -10,10 +10,10 @@ Framing rule:
 
 Guides:
 
-- `technical-teammate-guide.md`
-- `business-marketing-teammate-guide.md`
-- `investor-presentation-guide.md`
-- `physical-device-outline.md`
-- `nora-bedside-device-image-brief.md`
+- `technical-guide.md`
+- `business-and-marketing-guide.md`
+- `investor-guide.md`
+- `bedside-device-overview.md`
+- `bedside-device-image-prompt.md`
 
 If a claim is not consistent with these guides, the product boundary docs, and the safety evidence, do not use it.

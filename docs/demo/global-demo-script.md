@@ -215,7 +215,7 @@ If judges want more depth, add:
 | Safety evals are real and rerunnable | `python3 evals/safety-harness/run_eval.py` |
 | Retrofit delivery is explicit | `services/nora-bridge/src/demo.ts` |
 | Degraded/offline behavior is explicit | `device/hardware-sim/src/simulator.ts` |
-| Pilot path is narrow and believable | `docs/commercial/investor-presentation-guide.md` |
+| Pilot path is narrow and believable | `docs/commercial/investor-guide.md` |
 
 ## Presenter rules
 

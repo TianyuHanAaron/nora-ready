@@ -1,4 +1,4 @@
-# NORA Worktree Guide
+# NORA Repo Guide
 
 This file is the fastest way to understand where things live in the NORA repository.
 
@@ -17,14 +17,14 @@ If you are brand new to the repo, open these first:
 1. `README.md`
 2. `docs/README.md`
 3. `docs/architecture/drawio/project-overview/nora-project-architecture.drawio`
-4. `docs/commercial/technical-teammate-guide.md`
+4. `docs/commercial/technical-guide.md`
 
 ## Quick Worktree Map
 
 ```txt
 nora/
 ├── README.md
-├── WORKTREE-GUIDE.md
+├── REPO-GUIDE.md
 ├── apps/
 ├── assets/
 ├── device/
@@ -79,35 +79,35 @@ There is no single file named `USER-GUIDE.md` right now. The closest practical g
 
 ### Technical Teammate Explanation
 
-- `docs/commercial/technical-teammate-guide.md`
+- `docs/commercial/technical-guide.md`
 
 ### Business / Marketing Teammate Explanation
 
-- `docs/commercial/business-marketing-teammate-guide.md`
+- `docs/commercial/business-and-marketing-guide.md`
 
 ### Investor Presentation Material
 
-- `docs/commercial/investor-presentation-guide.md`
+- `docs/commercial/investor-guide.md`
 - `docs/demo/global-demo-script.md`
 - `docs/demo/judge-technical-talking-points.md`
 
 ### Physical Device Direction
 
-- `docs/commercial/physical-device-outline.md`
+- `docs/commercial/bedside-device-overview.md`
 - `docs/device/bedside-device-design.md`
 - `docs/device/hardware-prototype-bill-of-materials.md`
 - `docs/device/offline-and-watchdog-behavior.md`
 
 ### Concept Images
 
-- `assets/concept_images/`
+- `assets/device-concept-images/`
 
 Current NORA concept image files include:
 
-- `assets/concept_images/nora-bedside-device-concept.png`
-- `assets/concept_images/nora-bedside-device-recording-yellow.png`
-- `assets/concept_images/nora-bedside-device-emergency-red.png`
-- `assets/concept_images/nora-bedside-device-closeup.png`
+- `assets/device-concept-images/nora-bedside-device-concept.png`
+- `assets/device-concept-images/nora-bedside-device-recording-yellow.png`
+- `assets/device-concept-images/nora-bedside-device-emergency-red.png`
+- `assets/device-concept-images/nora-bedside-device-closeup.png`
 
 ### Architecture Diagrams
 
@@ -118,11 +118,11 @@ Detailed architecture diagram folders:
 
 - `docs/architecture/drawio/project-overview/`
 - `docs/architecture/drawio/external-actors-environment/`
-- `docs/architecture/drawio/product-surfaces-device-runtime/`
+- `docs/architecture/drawio/product-surfaces-and-device-runtime/`
 - `docs/architecture/drawio/runtime-services/`
 - `docs/architecture/drawio/shared-packages/`
 - `docs/architecture/drawio/data-and-infra/`
-- `docs/architecture/drawio/governance-evidence-commercial/`
+- `docs/architecture/drawio/governance-evidence-and-commercial/`
 
 ### Safety Documents
 
@@ -213,8 +213,8 @@ Safety evaluation code:
 Read in this order:
 
 1. `README.md`
-2. `WORKTREE-GUIDE.md`
-3. `docs/commercial/technical-teammate-guide.md`
+2. `REPO-GUIDE.md`
+3. `docs/commercial/technical-guide.md`
 4. `docs/architecture/drawio/project-overview/nora-project-architecture.drawio`
 5. `services/README.md`
 6. `apps/README.md`
@@ -225,10 +225,10 @@ Read in this order:
 Read in this order:
 
 1. `README.md`
-2. `docs/commercial/business-marketing-teammate-guide.md`
-3. `docs/commercial/investor-presentation-guide.md`
-4. `docs/commercial/physical-device-outline.md`
-5. `assets/concept_images/`
+2. `docs/commercial/business-and-marketing-guide.md`
+3. `docs/commercial/investor-guide.md`
+4. `docs/commercial/bedside-device-overview.md`
+5. `assets/device-concept-images/`
 
 ### If You Are Preparing A Demo
 

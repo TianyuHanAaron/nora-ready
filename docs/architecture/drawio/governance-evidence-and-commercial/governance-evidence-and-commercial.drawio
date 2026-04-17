@@ -1,5 +1,5 @@
 <mxfile host="app.diagrams.net" modified="2026-04-17T18:17:00Z" agent="Codex" version="24.7.17">
-  <diagram id="governance-evidence-commercial" name="Governance, Evidence &amp; Commercial">
+  <diagram id="governance-evidence-and-commercial" name="Governance, Evidence &amp; Commercial">
     <mxGraphModel dx="1800" dy="1200" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="2400" pageHeight="1500" math="0" shadow="0">
       <root>
         <mxCell id="0" />
@@ -18,7 +18,7 @@
         <mxCell id="demo" value="&lt;b&gt;Demo Material&lt;/b&gt;&lt;br&gt;Runbooks, global demo script, failure-mode plan, operator checklist" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffe6cc;strokeColor=#d79b00;fontSize=18;" vertex="1" parent="1">
           <mxGeometry x="820" y="240" width="420" height="180" as="geometry" />
         </mxCell>
-        <mxCell id="commercial" value="&lt;b&gt;Commercial Material&lt;/b&gt;&lt;br&gt;Technical teammate guide, business/marketing guide, investor presentation guide, physical-device outline, concept-image brief" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffe6cc;strokeColor=#d79b00;fontSize=18;" vertex="1" parent="1">
+        <mxCell id="commercial" value="&lt;b&gt;Commercial Material&lt;/b&gt;&lt;br&gt;Technical guide, business and marketing guide, investor guide, bedside-device overview, bedside-image prompt" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffe6cc;strokeColor=#d79b00;fontSize=18;" vertex="1" parent="1">
           <mxGeometry x="820" y="520" width="420" height="200" as="geometry" />
         </mxCell>
         <mxCell id="runtime" value="&lt;b&gt;Runtime + Product Execution&lt;/b&gt;&lt;br&gt;Software prototype and physical-device direction consume this governance/evidence layer as constraints and proof, not as runtime logic" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=20;" vertex="1" parent="1">

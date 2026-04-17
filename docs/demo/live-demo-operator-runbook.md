@@ -126,7 +126,7 @@ Show order during the demo
 4. Hardware/degraded proof fourth.
    - Show buffering, emergency local fallback, replay, and health/watchdog events.
 5. Pilot close last.
-   - Return to the narrow ward pilot in `docs/commercial/investor-presentation-guide.md`.
+   - Return to the narrow ward pilot in `docs/commercial/investor-guide.md`.
 
 Exact operator actions for the main scripted beats
 1. Comfort beat

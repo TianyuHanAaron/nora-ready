@@ -38,7 +38,7 @@ NORA now follows one bounded architecture across the repo:
 
 ## Repository Map
 
-- Quick repo navigation guide: `WORKTREE-GUIDE.md`
+- Quick repo navigation guide: `REPO-GUIDE.md`
 - `apps/`: bedside UI, nurse dashboard, admin console, and demo control surfaces
 - `services/`: API, workflow, edge AI safety, NORA Bridge, and integration simulator services
 - `device/`: bedside runtime, kiosk, watchdog, and hardware simulation
