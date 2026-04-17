@@ -1,0 +1,23 @@
+{
+  "name": "@nora/message-catalog",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Approved bedside response classes, template keys, and locale-aware patient messaging for NORA.",
+  "exports": {
+    ".": {
+      "types": "./dist/src/index.d.ts",
+      "import": "./dist/src/index.js"
+    }
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run"
+  },
+  "devDependencies": {
+    "@types/node": "^25.6.0",
+    "typescript": "^6.0.2",
+    "vitest": "^4.1.4"
+  }
+}

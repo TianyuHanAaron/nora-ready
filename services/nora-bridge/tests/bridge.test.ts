@@ -116,11 +116,20 @@ function buildDispatchRequest(overrides?: Partial<BridgeDispatchRequest>): Bridg
   return {
     command: {
       bridgeCommandId: "bridge_green_001",
+      bedsideRequestId: "bedside_green_001",
       nurseTaskId: "task_green_001",
       correlationId: "corr_green_001",
       idempotencyKey: "idem_green_001",
       adapterType: "webhook",
-      commandType: "create_task",
+      commandType: "queue_nurse_task",
+      requestState: "received",
+      zone: "green",
+      approvedAnnouncement: {
+        responseClass: "REQUEST_RECEIVED",
+        templateKey: "request.received.default",
+        displayText: "Request received.",
+        speechText: "Request received.",
+      },
       payload: {
         target: {
           url: `${simulatorBaseUrl}/sim/webhook`,
@@ -139,9 +148,11 @@ function buildDispatchRequest(overrides?: Partial<BridgeDispatchRequest>): Bridg
       priority: "p3_routine",
       zone: "green",
       status: "new",
+      requestState: "received",
       taskTitle: "Blanket request",
       aiAssistedSummary: "Patient requests another blanket.",
       originalPatientWording: "Can I have another blanket?",
+      operationalSummary: "Patient needs routine comfort support.",
       recommendedAction: "Review and provide comfort support when available.",
       safetyReason: "Green comfort request with no clinical red flags.",
       createdAt: "2026-04-16T00:00:00.000Z",
@@ -272,11 +283,19 @@ describe("nora bridge service", () => {
         buildDispatchRequest({
           command: {
             bridgeCommandId: "bridge_red_001",
+            bedsideRequestId: "bedside_red_001",
             nurseTaskId: "task_red_001",
             correlationId: "corr_red_001",
             idempotencyKey: "idem_red_001",
             adapterType: "mock_nurse_call",
-            commandType: "escalate_task",
+            commandType: "trigger_emergency_escalation",
+            requestState: "escalated",
+            zone: "red",
+            approvedAnnouncement: {
+              responseClass: "EMERGENCY_ESCALATED",
+              templateKey: "emergency.escalated.default",
+              displayText: "Emergency help is being requested now.",
+            },
             payload: {
               target: {
                 url: `${simulatorBaseUrl}/sim/mock-nurse-call`,
@@ -290,10 +309,12 @@ describe("nora bridge service", () => {
             correlationId: "corr_red_001",
             zone: "red",
             priority: "p1_critical",
+            requestState: "escalated",
             taskTitle: "Emergency escalation",
             originalPatientWording: "Help, I cannot breathe",
             aiAssistedSummary:
               "Patient reports inability to breathe and needs immediate emergency escalation.",
+            operationalSummary: "Emergency assistance must be escalated immediately.",
             recommendedAction: "Trigger approved emergency workflow immediately.",
             safetyReason: "Red emergency request requiring deterministic fallback.",
           },

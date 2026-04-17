@@ -17,6 +17,8 @@ In the current slice, this document applies to:
 - facility configuration
 - device assignment
 - policy boundary updates
+- message catalog governance
+- response class governance
 - integration adapter metadata updates
 - recent configuration audit review
 
@@ -100,6 +102,8 @@ Current admin mutation audit actions:
 - `admin_bed_config_upserted`
 - `admin_integration_adapter_upserted`
 - `admin_policy_boundary_updated`
+- `admin_message_catalog_boundary_updated`
+- `admin_response_class_boundary_updated`
 
 These events are displayed in the admin console as recent configuration changes for review.
 
@@ -113,6 +117,7 @@ Current rules for Step 21:
 4. Changes with safety or routing impact must carry at least amber safety impact in the audit trail.
 5. Secret values must not be copied into audit payloads.
 6. Audit review access must remain read-only.
+7. Policy changes affecting bedside output must be attributable both at the policy-boundary layer and at the governed message layer.
 
 ## Secrets And Sensitive Data
 
@@ -122,6 +127,9 @@ The admin console may show:
 - external secret references
 - device serial numbers
 - ward, room, and bed assignment data
+- message catalog versions
+- approved response class boundaries
+- approved template keys and bedside phrases for enabled locales
 
 The admin console must not show:
 
@@ -170,6 +178,7 @@ The following gaps remain before pilot-grade compliance confidence is strong:
 - no privileged action approval workflow exists yet
 - no separation-of-duties enforcement beyond role checks exists yet
 - no dedicated user directory or role provisioning UI exists yet
+- no second-person approval step exists yet for message catalog or response class changes
 
 ## Minimum Acceptance For This Step
 

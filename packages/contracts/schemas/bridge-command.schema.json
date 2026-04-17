@@ -4,9 +4,10 @@
   "title": "BridgeCommand",
   "type": "object",
   "additionalProperties": false,
-  "required": ["bridgeCommandId", "nurseTaskId", "correlationId", "idempotencyKey", "adapterType", "commandType", "payload", "createdAt"],
+  "required": ["bridgeCommandId", "bedsideRequestId", "nurseTaskId", "correlationId", "idempotencyKey", "adapterType", "commandType", "requestState", "zone", "payload", "createdAt"],
   "properties": {
     "bridgeCommandId": { "type": "string" },
+    "bedsideRequestId": { "type": "string" },
     "nurseTaskId": { "type": "string" },
     "correlationId": { "type": "string" },
     "idempotencyKey": { "type": "string" },
@@ -16,7 +17,38 @@
     },
     "commandType": {
       "type": "string",
-      "enum": ["create_task", "update_task", "escalate_task", "complete_task", "device_health"]
+      "enum": [
+        "queue_nurse_task",
+        "update_nurse_task_status",
+        "trigger_emergency_escalation",
+        "complete_nurse_task",
+        "record_device_degraded_mode"
+      ]
+    },
+    "requestState": {
+      "type": "string",
+      "enum": [
+        "received",
+        "nurse_notified",
+        "confirmed",
+        "in_progress",
+        "staff_on_the_way",
+        "completed",
+        "escalated",
+        "degraded"
+      ]
+    },
+    "zone": { "type": "string", "enum": ["green", "amber", "red"] },
+    "approvedAnnouncement": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["responseClass", "templateKey", "displayText"],
+      "properties": {
+        "responseClass": { "type": "string" },
+        "templateKey": { "type": "string" },
+        "displayText": { "type": "string" },
+        "speechText": { "type": "string" }
+      }
     },
     "payload": {
       "type": "object",
@@ -25,4 +57,3 @@
     "createdAt": { "type": "string" }
   }
 }
-

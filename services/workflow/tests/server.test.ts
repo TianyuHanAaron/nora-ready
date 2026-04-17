@@ -65,6 +65,13 @@ describe("workflow server operations", () => {
     const metrics = await app.inject({ method: "GET", url: "/metrics" });
 
     expect(response.statusCode).toBe(200);
+    expect(response.json()).toMatchObject({
+      requestLifecycle: {
+        currentState: "received",
+        responseClass: "REQUEST_RECEIVED",
+        bridgeIntent: "notify_nurse_queue",
+      },
+    });
     expect(metrics.statusCode).toBe(200);
     expect(metrics.body).toContain("nora_workflow_up 1");
     expect(metrics.body).toContain("nora_workflow_bedside_requests_total 1");

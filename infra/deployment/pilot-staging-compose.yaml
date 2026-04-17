@@ -5,6 +5,25 @@ x-node-workspace-build: &node-workspace-build
   dockerfile: infra/docker/node-workspace.Dockerfile
 
 services:
+  edge-ai-safety:
+    image: python:3.12-slim
+    restart: unless-stopped
+    working_dir: /app
+    command: ["python3", "-m", "nora_edge_ai_safety.http_server"]
+    environment:
+      PYTHONPATH: /app/services/edge-ai-safety/src
+      EDGE_AI_SAFETY_HOST: ${EDGE_AI_SAFETY_HOST}
+      EDGE_AI_SAFETY_PORT: ${EDGE_AI_SAFETY_PORT}
+    ports:
+      - "${EDGE_AI_SAFETY_PORT}:4020"
+    volumes:
+      - ../..:/app:ro
+    healthcheck:
+      test: ["CMD-SHELL", "python3 -c \"import urllib.request; urllib.request.urlopen('http://127.0.0.1:4020/health').read()\" >/dev/null || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 12
+
   postgres:
     image: postgres:18
     restart: unless-stopped
@@ -58,9 +77,13 @@ services:
       NORA_BROKER_VERSION: nora-broker@0.1.0
       NORA_LLM_MODE: stub
       WORKFLOW_EXECUTION_MODE: ${WORKFLOW_EXECUTION_MODE}
+      NORA_EDGE_AI_SAFETY_URL: ${NORA_EDGE_AI_SAFETY_URL}
+      NORA_EDGE_AI_SAFETY_TIMEOUT_MS: ${NORA_EDGE_AI_SAFETY_TIMEOUT_MS}
     ports:
       - "${API_PORT}:4000"
     depends_on:
+      edge-ai-safety:
+        condition: service_healthy
       postgres:
         condition: service_healthy
       redis:
@@ -81,10 +104,16 @@ services:
     environment:
       WORKFLOW_HOST: ${WORKFLOW_HOST}
       WORKFLOW_PORT: ${WORKFLOW_PORT}
+      WORKFLOW_EXECUTION_MODE: ${WORKFLOW_EXECUTION_MODE}
+      NORA_EDGE_AI_SAFETY_URL: ${NORA_EDGE_AI_SAFETY_URL}
+      NORA_EDGE_AI_SAFETY_TIMEOUT_MS: ${NORA_EDGE_AI_SAFETY_TIMEOUT_MS}
       NORA_POLICY_VERSION: patient-response-policy@0.1.0
       NORA_BROKER_VERSION: nora-broker@0.1.0
     ports:
       - "${WORKFLOW_PORT}:4010"
+    depends_on:
+      edge-ai-safety:
+        condition: service_healthy
     healthcheck:
       test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:4010/ready >/dev/null || exit 1"]
       interval: 15s

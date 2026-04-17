@@ -13,6 +13,8 @@ describe("admin console data loading", () => {
     expect(model.mode).toBe("demo");
     expect(model.sourceDetail).toContain("configuration is incomplete");
     expect(model.snapshot.facilities.length).toBeGreaterThan(0);
+    expect(model.snapshot.messageCatalog.responseClasses.length).toBeGreaterThan(0);
+    expect(model.snapshot.policyBoundary?.enabledLocales).toContain("en-AU");
   });
 
   it("loads the live admin snapshot when GraphQL config is present", async () => {
@@ -45,7 +47,50 @@ describe("admin console data loading", () => {
               adminConsoleSnapshot: {
                 facilities: [],
                 integrations: [],
-                policyBoundary: null,
+                policyBoundary: {
+                  organizationCode: "NORA-DEMO",
+                  translationEnabled: true,
+                  voiceInputEnabled: false,
+                  clarifierLimit: 1,
+                  enabledLocales: ["en-AU"],
+                  enabledResponseClasses: [
+                    "REQUEST_RECEIVED",
+                    "NURSE_NOTIFIED",
+                    "EMERGENCY_ESCALATED",
+                  ],
+                  messageCatalogVersion: "nora-message-catalog@0.1.0",
+                  responseClassCatalogVersion:
+                    "nora-response-class-catalog@0.1.0",
+                  escalationMode: "nurse_visible",
+                  integrationFallbackMode: "manual_export",
+                  policyVersion: "patient-response-policy@0.1.0",
+                  brokerVersion: "nora-broker@0.1.0",
+                  updatedAt: "2026-04-16T06:10:00.000Z",
+                  updatedByActorId: "ops.demo",
+                },
+                messageCatalog: {
+                  messageCatalogVersion: "nora-message-catalog@0.1.0",
+                  responseClassCatalogVersion:
+                    "nora-response-class-catalog@0.1.0",
+                  supportedLocales: ["en-AU"],
+                  responseClasses: [
+                    {
+                      responseClass: "REQUEST_RECEIVED",
+                      defaultTemplateKey: "request.received.default",
+                      description: "Initial acknowledgement.",
+                      required: true,
+                    },
+                  ],
+                  templates: [
+                    {
+                      locale: "en-AU",
+                      responseClass: "REQUEST_RECEIVED",
+                      templateKey: "request.received.default",
+                      displayText: "Request received.",
+                      speechText: "Request received.",
+                    },
+                  ],
+                },
                 recentConfigChanges: [],
                 roleCapabilities: [],
               },
@@ -63,5 +108,11 @@ describe("admin console data loading", () => {
     expect(model.mode).toBe("live");
     expect(model.viewerAccess?.role).toBe("ops_admin");
     expect(model.platformStatus.databaseReachable).toBe(true);
+    expect(model.snapshot.policyBoundary?.messageCatalogVersion).toBe(
+      "nora-message-catalog@0.1.0",
+    );
+    expect(model.snapshot.messageCatalog.templates[0]?.templateKey).toBe(
+      "request.received.default",
+    );
   });
 });

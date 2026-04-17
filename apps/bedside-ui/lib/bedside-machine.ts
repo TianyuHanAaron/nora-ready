@@ -1,3 +1,9 @@
+import {
+  resolveMessageTemplate,
+  responseClasses,
+  type TemplateKey,
+} from "@nora/message-catalog";
+
 import type {
   ApprovedResponseClass,
   BedsideAssignment,
@@ -8,24 +14,53 @@ import type {
   ZoneKey,
 } from "./bedside-types";
 
-export const approvedResponseClasses: ApprovedResponseClass[] = [
-  "ACKNOWLEDGE_REQUEST",
-  "CONFIRM_TRANSLATION",
-  "ASK_ONE_CLARIFIER",
-  "NOTIFY_NURSE",
-  "REDIRECT_MEDICAL_QUESTION",
-  "EMERGENCY_ESCALATION",
-  "DEGRADED_MODE",
-  "NO_PATIENT_RESPONSE",
+export const approvedResponseClasses: ApprovedResponseClass[] = responseClasses;
+
+export const bedsideInteractionStates: InteractionState[] = [
+  "idle",
+  "listening",
+  "submitting",
+  "request_received",
+  "nurse_notified",
+  "confirmed",
+  "staff_on_the_way",
+  "in_progress",
+  "request_completed",
+  "emergency_escalated",
+  "offline_buffered",
+  "degraded_mode",
 ];
+
+export const bedsidePhysicalControls = [
+  {
+    control: "Short press",
+    behavior: "Begin request capture or arm the bedside microphone path.",
+    ledTone: "soft white or blue",
+    audioCue: "single ready chime",
+  },
+  {
+    control: "Second short press",
+    behavior: "End capture and submit the request to the workflow path.",
+    ledTone: "amber pulse while sending",
+    audioCue: "send chime",
+  },
+  {
+    control: "Long press emergency",
+    behavior: "Latch the local emergency path immediately without waiting on AI or transport.",
+    ledTone: "red flash",
+    audioCue: "continuous emergency alarm until cleared by staff",
+  },
+] as const;
 
 export type ApiAcceptedResponse = {
   bedsideRequestId?: string;
   nurseTaskId?: string;
   zone: ZoneKey;
   priority: string;
-  patientResponseClass: ApprovedResponseClass;
-  patientMessage: string;
+  responseClass: ApprovedResponseClass;
+  templateKey: TemplateKey;
+  displayText: string;
+  speechText?: string | null;
 };
 
 export type LiveApiRequestEnvelope = {
@@ -64,17 +99,26 @@ export function resolveInteractionState(
   }
 
   switch (responseClass) {
-    case "ACKNOWLEDGE_REQUEST":
-      return "acknowledged";
-    case "CONFIRM_TRANSLATION":
-    case "ASK_ONE_CLARIFIER":
-    case "NOTIFY_NURSE":
-    case "REDIRECT_MEDICAL_QUESTION":
+    case "REQUEST_RECEIVED":
+      return "request_received";
+    case "NURSE_NOTIFIED":
+    case "INTERPRETER_REQUESTED":
+    case "REDIRECT_TO_STAFF":
+    case "UNSUPPORTED_REQUEST":
       return "nurse_notified";
-    case "EMERGENCY_ESCALATION":
+    case "REQUEST_CONFIRMED":
+      return "confirmed";
+    case "STAFF_ON_THE_WAY":
+      return "staff_on_the_way";
+    case "REQUEST_IN_PROGRESS":
+      return "in_progress";
+    case "REQUEST_COMPLETED":
+      return "request_completed";
+    case "EMERGENCY_ESCALATED":
       return "emergency_escalated";
+    case "REQUEST_NOT_UNDERSTOOD":
+      return "listening";
     case "DEGRADED_MODE":
-    case "NO_PATIENT_RESPONSE":
       return "degraded_mode";
     default:
       return "degraded_mode";
@@ -86,15 +130,22 @@ export function normalizeLiveAcceptedResponse(
 ): BedsideSubmissionResult {
   return {
     source: "live_api",
-    interactionState: resolveInteractionState(input.patientResponseClass, "online"),
-    deviceMode: input.patientResponseClass === "EMERGENCY_ESCALATION" ? "emergency_local_fallback" : "online",
-    patientResponseClass: input.patientResponseClass,
-    patientMessage: input.patientMessage,
+    interactionState: resolveInteractionState(input.responseClass, "online"),
+    deviceMode:
+      input.responseClass === "EMERGENCY_ESCALATED"
+        ? "emergency_local_fallback"
+        : "online",
+    responseClass: input.responseClass,
+    templateKey: input.templateKey,
+    displayText: input.displayText,
+    ...(typeof input.speechText === "string"
+      ? { speechText: input.speechText }
+      : {}),
     zone: input.zone,
     priority: input.priority,
     note:
-      input.patientResponseClass === "EMERGENCY_ESCALATION"
-        ? "Emergency escalation stays visible immediately and does not depend on chat."
+      input.responseClass === "EMERGENCY_ESCALATED"
+        ? "Emergency escalation stays visible immediately and does not depend on open-ended dialogue."
         : "Patient-facing text is broker-approved and safety-gated before it is rendered.",
     correlationId: input.correlationId,
     ...(input.bedsideRequestId
@@ -115,14 +166,22 @@ export function buildFallbackSubmission(options: {
   isEmergencyIntent: boolean;
   failureMode: DeviceMode;
   reason: string;
+  locale?: string;
 }): BedsideSubmissionResult {
+  const locale = options.locale ?? "en-AU";
   if (options.isEmergencyIntent) {
+    const message = resolveMessageTemplate({
+      responseClass: "EMERGENCY_ESCALATED",
+      locale,
+    });
     return {
       source: "local_fallback",
       interactionState: "emergency_escalated",
       deviceMode: "emergency_local_fallback",
-      patientResponseClass: "EMERGENCY_ESCALATION",
-      patientMessage: "Emergency help is being escalated now.",
+      responseClass: "EMERGENCY_ESCALATED",
+      templateKey: message.templateKey,
+      displayText: message.displayText,
+      ...(message.speechText ? { speechText: message.speechText } : {}),
       zone: "red",
       priority: "p1_critical",
       note: options.reason,
@@ -135,19 +194,59 @@ export function buildFallbackSubmission(options: {
     options.failureMode === "bridge_degraded"
       ? options.failureMode
       : "offline_buffering";
+  const degradedMessage = resolveMessageTemplate({
+    responseClass: "DEGRADED_MODE",
+    templateKey:
+      degradedMode === "offline_buffering"
+        ? "system.degraded.buffering"
+        : "system.degraded.default",
+    locale,
+  });
 
   return {
     source: "local_fallback",
     interactionState:
       degradedMode === "offline_buffering" ? "offline_buffered" : "degraded_mode",
     deviceMode: degradedMode,
-    patientResponseClass: "DEGRADED_MODE",
-    patientMessage:
-      degradedMode === "offline_buffering"
-        ? "Connection is limited. Your request is being buffered safely and emergency actions still work."
-        : "NORA is in degraded mode. Your request will stay visible to staff and emergency actions still work.",
+    responseClass: "DEGRADED_MODE",
+    templateKey: degradedMessage.templateKey,
+    displayText: degradedMessage.displayText,
+    ...(degradedMessage.speechText
+      ? {
+          speechText: degradedMessage.speechText,
+        }
+      : {}),
     zone: "amber",
     priority: "p2_urgent",
+    note: options.reason,
+    correlationId: options.correlationId,
+  };
+}
+
+export function buildUnrecognizedSubmission(options: {
+  correlationId: string;
+  locale?: string;
+  reason: string;
+}): BedsideSubmissionResult {
+  const message = resolveMessageTemplate({
+    responseClass: "REQUEST_NOT_UNDERSTOOD",
+    locale: options.locale ?? "en-AU",
+  });
+
+  return {
+    source: "local_fallback",
+    interactionState: "listening",
+    deviceMode: "online",
+    responseClass: "REQUEST_NOT_UNDERSTOOD",
+    templateKey: message.templateKey,
+    displayText: message.displayText,
+    ...(message.speechText
+      ? {
+          speechText: message.speechText,
+        }
+      : {}),
+    zone: "amber",
+    priority: "p3_routine",
     note: options.reason,
     correlationId: options.correlationId,
   };

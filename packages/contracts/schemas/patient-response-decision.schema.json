@@ -4,32 +4,51 @@
   "title": "PatientResponseDecision",
   "type": "object",
   "additionalProperties": false,
-  "required": ["responseDecisionId", "zoneDecisionId", "correlationId", "responseClass", "approvedText", "brokerDecision", "nurseNotificationCreated"],
+  "required": ["responseDecisionId", "zoneDecisionId", "correlationId", "requestState", "responseClass", "templateKey", "displayText", "brokerDecision", "nurseNotificationCreated"],
   "properties": {
     "responseDecisionId": { "type": "string" },
     "zoneDecisionId": { "type": "string" },
     "correlationId": { "type": "string" },
+    "requestState": {
+      "type": "string",
+      "enum": [
+        "received",
+        "nurse_notified",
+        "confirmed",
+        "in_progress",
+        "staff_on_the_way",
+        "completed",
+        "escalated",
+        "degraded"
+      ]
+    },
     "responseClass": {
       "type": "string",
       "enum": [
-        "ACKNOWLEDGE_REQUEST",
-        "CONFIRM_TRANSLATION",
-        "ASK_ONE_CLARIFIER",
-        "NOTIFY_NURSE",
-        "REDIRECT_MEDICAL_QUESTION",
-        "EMERGENCY_ESCALATION",
+        "REQUEST_RECEIVED",
+        "NURSE_NOTIFIED",
+        "REQUEST_CONFIRMED",
+        "STAFF_ON_THE_WAY",
+        "REQUEST_IN_PROGRESS",
+        "REQUEST_COMPLETED",
+        "INTERPRETER_REQUESTED",
+        "EMERGENCY_ESCALATED",
         "DEGRADED_MODE",
-        "NO_PATIENT_RESPONSE"
+        "REDIRECT_TO_STAFF",
+        "REQUEST_NOT_UNDERSTOOD",
+        "UNSUPPORTED_REQUEST"
       ]
     },
-    "approvedText": { "type": "string" },
+    "templateKey": { "type": "string" },
+    "displayText": { "type": "string" },
+    "speechText": { "type": "string" },
     "blockedCandidateText": { "type": "string" },
     "brokerDecision": {
       "type": "string",
       "enum": ["approved", "replaced", "blocked", "no_response"]
     },
     "nurseNotificationCreated": { "type": "boolean" },
-    "auditEventId": { "type": "string" }
+    "auditEventId": { "type": "string" },
+    "auditAction": { "type": "string" }
   }
 }
-

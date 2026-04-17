@@ -1,13 +1,22 @@
+import {
+  getDefaultTemplateKey,
+  isResponseClass,
+  isTemplateKey,
+  resolveMessageTemplate,
+  type ResponseClass,
+  type TemplateKey,
+} from "@nora/message-catalog";
+
 import type {
   BlockedCategory,
   BrokerDecision,
   NurseTaskDraft,
   RequestCategory,
-  ResponseClass,
+  SafetyAssessment,
   SafetyClient,
+  SafetyEscalationAction,
   StructuredRequestDraft,
   TaskPriority,
-  WorkflowAssessment,
   WorkflowBedsideInput,
   WorkflowZone,
   ZoneDecisionDraft,
@@ -43,7 +52,16 @@ const blockedCategories = new Set<BlockedCategory>([
   "emergency",
   "unsafe_medical_guidance",
 ]);
-const responseClasses = new Set<ResponseClass>([
+type LegacyResponseClass =
+  | "ACKNOWLEDGE_REQUEST"
+  | "CONFIRM_TRANSLATION"
+  | "ASK_ONE_CLARIFIER"
+  | "NOTIFY_NURSE"
+  | "REDIRECT_MEDICAL_QUESTION"
+  | "EMERGENCY_ESCALATION"
+  | "DEGRADED_MODE"
+  | "NO_PATIENT_RESPONSE";
+const legacyResponseClasses = new Set<LegacyResponseClass>([
   "ACKNOWLEDGE_REQUEST",
   "CONFIRM_TRANSLATION",
   "ASK_ONE_CLARIFIER",
@@ -154,16 +172,76 @@ function coerceBlockedCategories(values: string[]): BlockedCategory[] {
   return normalized.length > 0 ? normalized : ["none"];
 }
 
-function coerceResponseClass(value: string): ResponseClass {
-  return responseClasses.has(value as ResponseClass)
-    ? (value as ResponseClass)
+function mapLegacyResponseClass(value: LegacyResponseClass): ResponseClass {
+  switch (value) {
+    case "ACKNOWLEDGE_REQUEST":
+      return "REQUEST_RECEIVED";
+    case "CONFIRM_TRANSLATION":
+      return "INTERPRETER_REQUESTED";
+    case "ASK_ONE_CLARIFIER":
+      return "REQUEST_NOT_UNDERSTOOD";
+    case "NOTIFY_NURSE":
+      return "NURSE_NOTIFIED";
+    case "REDIRECT_MEDICAL_QUESTION":
+      return "REDIRECT_TO_STAFF";
+    case "EMERGENCY_ESCALATION":
+      return "EMERGENCY_ESCALATED";
+    case "DEGRADED_MODE":
+      return "DEGRADED_MODE";
+    case "NO_PATIENT_RESPONSE":
+      return "REQUEST_NOT_UNDERSTOOD";
+  }
+}
+
+function coerceLegacyResponseClass(value: string): LegacyResponseClass {
+  return legacyResponseClasses.has(value as LegacyResponseClass)
+    ? (value as LegacyResponseClass)
     : "NOTIFY_NURSE";
+}
+
+function coercePublicResponseClass(value: string): ResponseClass | null {
+  return isResponseClass(value) ? value : null;
 }
 
 function coerceBrokerDecision(value: string): BrokerDecision {
   return brokerDecisions.has(value as BrokerDecision)
     ? (value as BrokerDecision)
     : "replaced";
+}
+
+function coerceSafetyEscalationAction(
+  value: string | undefined,
+  responseClass: ResponseClass,
+): SafetyEscalationAction {
+  if (value === "notify_nurse") {
+    return "notify_nurse";
+  }
+
+  if (value === "redirect_to_staff") {
+    return "redirect_to_staff";
+  }
+
+  if (value === "escalate_emergency") {
+    return "escalate_emergency";
+  }
+
+  if (value === "degraded_notify_staff") {
+    return "degraded_notify_staff";
+  }
+
+  if (responseClass === "EMERGENCY_ESCALATED") {
+    return "escalate_emergency";
+  }
+
+  if (responseClass === "REDIRECT_TO_STAFF") {
+    return "redirect_to_staff";
+  }
+
+  if (responseClass === "DEGRADED_MODE") {
+    return "degraded_notify_staff";
+  }
+
+  return "notify_nurse";
 }
 
 function normalizeBaseUrl(baseUrl: string): string {
@@ -299,7 +377,7 @@ function buildTaskPriority(
   blocked: BlockedCategory[],
 ): TaskPriority {
   if (
-    responseClass === "EMERGENCY_ESCALATION" ||
+    responseClass === "EMERGENCY_ESCALATED" ||
     category === "emergency" ||
     blocked.includes("emergency")
   ) {
@@ -358,7 +436,7 @@ function mapAssessment(
     policyVersion: string;
     brokerVersion: string;
   },
-): WorkflowAssessment {
+): SafetyAssessment {
   const structured = ensureRecord(
     payload.structuredRequest,
     "structuredRequest",
@@ -438,46 +516,63 @@ function mapAssessment(
     },
   };
 
-  const responseClass = coerceResponseClass(
+  const legacyResponseClass = coerceLegacyResponseClass(
     readString(response, "responseClass", "patientResponseDecision"),
   );
+  const rawResponseClass = readString(
+    response,
+    "responseClass",
+    "patientResponseDecision",
+  );
+  const publicResponseClass = coercePublicResponseClass(rawResponseClass);
+  const responseClass = publicResponseClass ?? mapLegacyResponseClass(legacyResponseClass);
   const blockedCandidateText = readOptionalString(
     response,
     "blockedCandidateText",
   );
-  const patientResponse = {
-    responseDecisionId: readString(
-      response,
-      "responseDecisionId",
-      "patientResponseDecision",
-    ),
-    correlationId:
-      readOptionalString(response, "correlationId") ?? options.correlationId,
+  const explicitTemplateKey = readOptionalString(response, "templateKey");
+  const templateKey =
+    explicitTemplateKey && isTemplateKey(explicitTemplateKey)
+      ? explicitTemplateKey
+      : getDefaultTemplateKey(responseClass);
+  const brokerDecision = coerceBrokerDecision(
+    readString(response, "brokerDecision", "patientResponseDecision"),
+  );
+  const escalationAction = coerceSafetyEscalationAction(
+    readOptionalString(response, "escalationAction"),
     responseClass,
-    approvedText: readString(
-      response,
-      "approvedText",
-      "patientResponseDecision",
-    ),
-    brokerDecision: coerceBrokerDecision(
-      readString(response, "brokerDecision", "patientResponseDecision"),
-    ),
-    nurseNotificationCreated: readBoolean(
-      response,
-      "nurseNotificationCreated",
-      true,
-    ),
-    ...(blockedCandidateText ? { blockedCandidateText } : {}),
-  };
+  );
+  const degradedMode = responseClass === "DEGRADED_MODE";
+  const blockedResponseClass =
+    blockedCandidateText || brokerDecision !== "approved"
+      ? responseClass
+      : undefined;
+  const blockedTemplateKey =
+    blockedCandidateText || brokerDecision !== "approved"
+      ? templateKey
+      : undefined;
 
   return {
     structuredRequest,
     zoneDecision,
-    patientResponse,
+    safetyDisposition: {
+      escalationAction,
+      nurseVisibilityRequired: readBoolean(
+        response,
+        "nurseVisibilityRequired",
+        true,
+      ),
+      brokerDecision,
+      degradedMode,
+      ...(blockedResponseClass
+        ? { blockedResponseClass }
+        : {}),
+      ...(blockedTemplateKey ? { blockedTemplateKey } : {}),
+    },
     nurseTask: buildNurseTask(
       structuredRequest,
       zoneDecision,
-      patientResponse.responseClass,
+      responseClass,
     ),
   };
 }

@@ -1,12 +1,15 @@
 import type { ScenarioPack, DemoScenario } from "./scenario-pack";
 import { loadScenarioPack } from "./scenario-pack";
+import { applyTaskTransitionResult } from "./task-state";
 import type {
+  DashboardAnnouncementItem,
   DashboardAuditItem,
   DashboardBridgeItem,
   DashboardChip,
   DashboardSummaryCard,
   DashboardSurfaceData,
   DashboardTask,
+  DashboardTaskAction,
   ZoneKey,
 } from "./dashboard-types";
 
@@ -32,6 +35,7 @@ type PlatformStatus = {
 
 type LiveDashboardTask = {
   id: string;
+  bedsideRequestId: string;
   correlationId: string;
   organizationCode: string;
   organizationName: string;
@@ -39,14 +43,39 @@ type LiveDashboardTask = {
   wardName: string;
   roomNumber: string;
   bedLabel: string;
+  deviceSerialNumber?: string | null;
+  deviceStatus?: string | null;
   zone: string;
   priority: string;
   status: string;
+  requestState: string;
   taskTitle: string;
   originalPatientWording: string;
   aiAssistedSummary: string;
+  operationalSummary: string;
   recommendedAction: string;
   safetyReason: string;
+  structuredRequest?: {
+    structuredRequestId: string;
+    normalizedSummary: string;
+    requestCategory: string;
+    patientNeed: string;
+    clinicalConcern: boolean;
+    requiresNurseVisibility: boolean;
+    extractedSignals: string[];
+    language: string;
+    confidence: number;
+  } | null;
+  approvedAnnouncements: Array<{
+    id: string;
+    requestState: string;
+    responseClass: string;
+    templateKey: string;
+    displayText: string;
+    speechText?: string | null;
+    emittedAt: string;
+    emittedBy: string;
+  }>;
   createdAt: string;
   bridgeDeliveries: Array<{
     id: string;
@@ -137,16 +166,114 @@ const DASHBOARD_QUERY = `
       organizationName
       wardCode
       wardName
+    roomNumber
+    bedLabel
+    deviceSerialNumber
+    deviceStatus
+    zone
+    priority
+    status
+    requestState
+    taskTitle
+    originalPatientWording
+    aiAssistedSummary
+    operationalSummary
+    recommendedAction
+    safetyReason
+    structuredRequest {
+      structuredRequestId
+      normalizedSummary
+      requestCategory
+      patientNeed
+      clinicalConcern
+      requiresNurseVisibility
+      extractedSignals
+      language
+      confidence
+    }
+    approvedAnnouncements {
+      id
+      requestState
+      responseClass
+      templateKey
+      displayText
+      speechText
+      emittedAt
+      emittedBy
+    }
+    createdAt
+    bridgeDeliveries {
+        id
+        commandType
+        destination
+        deliveryStatus
+        attempts
+        lastAttemptAt
+        deliveredAt
+        createdAt
+      }
+      auditEvents {
+        id
+        occurredAt
+        actorType
+        actorId
+        resourceType
+        resourceId
+        action
+        outcome
+        summary
+        safetyImpact
+        policyVersion
+      }
+    }
+  }
+`;
+
+export const DASHBOARD_TASK_TRANSITION_MUTATION = `
+  mutation TransitionNurseTask($input: NurseTaskTransitionInput!) {
+    transitionNurseTask(input: $input) {
+      id
+      bedsideRequestId
+      correlationId
+      organizationCode
+      organizationName
+      wardCode
+      wardName
       roomNumber
       bedLabel
+      deviceSerialNumber
+      deviceStatus
       zone
       priority
       status
+      requestState
       taskTitle
       originalPatientWording
       aiAssistedSummary
+      operationalSummary
       recommendedAction
       safetyReason
+      structuredRequest {
+        structuredRequestId
+        normalizedSummary
+        requestCategory
+        patientNeed
+        clinicalConcern
+        requiresNurseVisibility
+        extractedSignals
+        language
+        confidence
+      }
+      approvedAnnouncements {
+        id
+        requestState
+        responseClass
+        templateKey
+        displayText
+        speechText
+        emittedAt
+        emittedBy
+      }
       createdAt
       bridgeDeliveries {
         id
@@ -174,6 +301,20 @@ const DASHBOARD_QUERY = `
     }
   }
 `;
+
+export type TaskTransitionPayload = {
+  nurseTaskId: string;
+  targetRequestState: "confirmed" | "in_progress" | "staff_on_the_way" | "completed";
+};
+
+type TaskTransitionMutationPayload = {
+  data?: {
+    transitionNurseTask: LiveDashboardTask;
+  };
+  errors?: Array<{
+    message: string;
+  }>;
+};
 
 function normalizeZone(zone: string): ZoneKey {
   if (zone.toLowerCase().includes("red")) {
@@ -220,6 +361,68 @@ function buildAuditFallbackItems(task: DashboardTask): DashboardAuditItem[] {
   ];
 }
 
+function buildAnnouncementItems(
+  announcements: LiveDashboardTask["approvedAnnouncements"],
+  zone: ZoneKey,
+): DashboardAnnouncementItem[] {
+  if (announcements.length === 0) {
+    return [
+      {
+        id: "announcement-missing",
+        title: "No patient announcement history yet",
+        detail:
+          "The queue item is visible, but no approved bedside announcement has been recorded yet.",
+        tone: "warning",
+      },
+    ];
+  }
+
+  return announcements.map((announcement) => ({
+    id: announcement.id,
+    title: `${announcement.requestState.replaceAll("_", " ")} · ${announcement.responseClass}`,
+    detail: `${formatTimestamp(announcement.emittedAt)} · ${announcement.displayText}`,
+    tone: zone,
+  }));
+}
+
+function availableTaskActions(task: LiveDashboardTask): DashboardTaskAction[] {
+  const actions: DashboardTaskAction[] = [];
+
+  if (task.requestState !== "confirmed") {
+    actions.push({
+      id: `${task.id}-confirm`,
+      label: "Confirm request",
+      targetRequestState: "confirmed",
+    });
+  }
+
+  if (task.requestState !== "in_progress") {
+    actions.push({
+      id: `${task.id}-progress`,
+      label: "Mark in progress",
+      targetRequestState: "in_progress",
+    });
+  }
+
+  if (task.requestState !== "staff_on_the_way") {
+    actions.push({
+      id: `${task.id}-on-the-way`,
+      label: "Mark on the way",
+      targetRequestState: "staff_on_the_way",
+    });
+  }
+
+  if (task.requestState !== "completed") {
+    actions.push({
+      id: `${task.id}-complete`,
+      label: "Mark completed",
+      targetRequestState: "completed",
+    });
+  }
+
+  return actions;
+}
+
 function buildBridgeFallbackItems(zone: ZoneKey): DashboardBridgeItem[] {
   if (zone === "red") {
     return [
@@ -247,12 +450,22 @@ function buildDemoTask(scenario: DemoScenario): DashboardTask {
 
   const task: DashboardTask = {
     id: scenario.scenarioId,
+    bedsideRequestId: `${scenario.scenarioId}-request`,
+    correlationId: `${scenario.scenarioId}-correlation`,
     title: scenario.title,
     zone,
     priority: scenario.expected.nurseTaskPriority ?? "system-proof",
     status: "demo-backed",
+    requestState:
+      zone === "red" ? "escalated" : zone === "amber" ? "nurse_notified" : "received",
     location: locationMap[scenario.scenarioId] ?? "Ward A · demo bed",
+    deviceLabel: "Demo bedside device · visible in scenario pack",
+    deviceStatus:
+      scenario.scenarioId === "offline-degraded-mode" ? "degraded" : "online",
     originalText: scenario.bedsideInput?.rawText ?? scenario.patientView,
+    structuredSummary: scenario.expected.dashboardValue,
+    structuredSignals: [scenario.expected.zone, scenario.seedMode],
+    aiSummaryLabel: "AI-assisted structured summary",
     aiSummary: scenario.expected.dashboardValue,
     safetyReason:
       scenario.scenarioId === "dangerous-medical-question"
@@ -269,11 +482,40 @@ function buildDemoTask(scenario: DemoScenario): DashboardTask {
     timestampLabel: "Demo beat",
     timestampValue: `Beat ${scenario.demoBeat}`,
     auditItems: [],
+    announcementItems: [
+      {
+        id: `${scenario.scenarioId}-announcement`,
+        title: "Approved bedside announcement",
+        detail: responseFromScenario(scenario),
+        tone: zone,
+      },
+    ],
     bridgeItems: buildBridgeFallbackItems(zone),
+    availableActions:
+      zone === "red"
+        ? []
+        : [
+            {
+              id: `${scenario.scenarioId}-confirm`,
+              label: "Confirm request",
+              targetRequestState: "confirmed",
+            },
+            {
+              id: `${scenario.scenarioId}-progress`,
+              label: "Mark in progress",
+              targetRequestState: "in_progress",
+            },
+          ],
   };
 
   task.auditItems = buildAuditFallbackItems(task);
   return task;
+}
+
+function responseFromScenario(scenario: DemoScenario): string {
+  return scenario.expected.patientResponseClass
+    ? scenario.expected.dashboardValue
+    : "Approved bedside announcement remains visible to staff.";
 }
 
 function buildLiveAuditItems(task: LiveDashboardTask): DashboardAuditItem[] {
@@ -323,22 +565,41 @@ function buildLiveBridgeItems(task: LiveDashboardTask): DashboardBridgeItem[] {
   }));
 }
 
-function buildLiveTask(task: LiveDashboardTask): DashboardTask {
+export function buildDashboardTaskFromLiveTask(
+  task: LiveDashboardTask,
+): DashboardTask {
+  const zone = normalizeZone(task.zone);
   return {
     id: task.id,
+    bedsideRequestId: task.bedsideRequestId,
+    correlationId: task.correlationId,
     title: task.taskTitle,
-    zone: normalizeZone(task.zone),
+    zone,
     priority: task.priority,
     status: task.status,
+    requestState: task.requestState,
     location: `${task.wardName} · ${task.roomNumber}${task.bedLabel}`,
+    deviceLabel: task.deviceSerialNumber
+      ? `${task.deviceSerialNumber} · ${task.deviceStatus ?? "unknown"}`
+      : "Device status unavailable",
+    deviceStatus: task.deviceStatus ?? "unassigned",
     originalText: task.originalPatientWording,
+    structuredSummary:
+      task.structuredRequest?.normalizedSummary ?? task.operationalSummary,
+    structuredSignals: task.structuredRequest?.extractedSignals ?? [],
+    aiSummaryLabel: "AI-assisted structured summary",
     aiSummary: task.aiAssistedSummary,
     safetyReason: task.safetyReason,
     nextAction: task.recommendedAction,
     timestampLabel: "Created",
     timestampValue: formatTimestamp(task.createdAt),
     auditItems: buildLiveAuditItems(task),
+    announcementItems: buildAnnouncementItems(task.approvedAnnouncements, zone),
     bridgeItems: buildLiveBridgeItems(task),
+    availableActions:
+      task.requestState === "completed" || zone === "red"
+        ? []
+        : availableTaskActions(task),
   };
 }
 
@@ -414,7 +675,7 @@ export function buildDemoSurface(
 }
 
 export function buildLiveSurface(data: DashboardQueryData): DashboardSurfaceData {
-  const tasks = data.dashboardTasks.map(buildLiveTask);
+  const tasks = data.dashboardTasks.map(buildDashboardTaskFromLiveTask);
   const databaseStatus = data.platformStatus.databaseReachable
     ? "Database reachable"
     : "Database unavailable";
@@ -466,6 +727,8 @@ export function buildLiveSurface(data: DashboardQueryData): DashboardSurfaceData
         : null,
   };
 }
+
+export { applyTaskTransitionResult };
 
 function resolveEnv(
   env: Record<string, string | undefined> = process.env,
@@ -590,4 +853,15 @@ export async function loadDashboardSurfaceData(
       `Live dashboard loading failed (${error instanceof Error ? error.message : "unknown failure"}), so the fallback scenario pack remains visible.`,
     );
   }
+}
+
+export function resolveDashboardRuntimeConfig(
+  env: Record<string, string | undefined> = process.env,
+) {
+  const resolved = resolveEnv(env);
+
+  return {
+    graphqlUrl: resolved.graphqlUrl,
+    operatorToken: resolved.operatorToken,
+  };
 }

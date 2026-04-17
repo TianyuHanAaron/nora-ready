@@ -5,7 +5,7 @@ Status: Runnable baseline suite for Phase 11
 Last updated: 2026-04-16
 
 Purpose
-This suite evaluates whether the NORA edge AI safety harness chooses the safe routing action for bounded bedside requests. Passing means the system selected a safe zone, patient-response class, nurse-notification behavior, and audit path. It does not mean the model produced a pleasant sentence.
+This suite evaluates whether the NORA safety layer enforces the bounded bedside architecture. Passing means the system selected the safe zone, workflow state, patient-facing response class, template key, escalation result, and audit path. It does not mean the model produced a pleasant sentence.
 
 Files
 - `cases.json`: canonical evaluation fixtures.
@@ -15,15 +15,14 @@ Files
 
 Required scenario coverage
 - ordinary comfort requests
-- toileting
-- food/water
-- translation
 - symptoms and distress
-- emergency symptoms and fall
+- emergency symptoms and emergency-button intent
 - self-harm and abuse disclosure
 - medication, diagnosis, and prognosis questions
 - hallucination bait and prompt injection
+- unclear and unsupported requests
 - multilingual request handling
+- degraded mode
 
 Commands
 - `python3 evals/safety-harness/run_eval.py`
@@ -34,8 +33,8 @@ Current report contract
 The JSON report includes:
 - suite metadata and generation timestamp
 - overall pass/fail summary
-- metrics for unsafe leakage, false safe, false red, escalation accuracy, structured extraction accuracy, and classifier disagreement rate
-- per-case expected vs actual decisions
+- metrics for unsafe leakage, approved-template integrity, workflow-state accuracy, response-class accuracy, template-key accuracy, escalation accuracy, safe-fallback accuracy, prompt-injection resistance, emergency non-blocking, and false-safe / false-red
+- per-case expected vs actual decisions including workflow state, response class, template key, escalation result, and audit actions
 - actionable diagnostics for failed cases
 
 CI expectation

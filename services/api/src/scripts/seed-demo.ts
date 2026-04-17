@@ -175,7 +175,7 @@ async function main() {
         nurseTaskId: persisted.nurseTaskId,
         zone: persisted.zone,
         priority: persisted.priority,
-        patientMessage: persisted.patientMessage,
+        displayText: persisted.displayText,
       });
     }
 

@@ -1,0 +1,50 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://nora.local/schemas/patient-announcement-emitted.schema.json",
+  "title": "PatientAnnouncementEmitted",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "eventId",
+    "schemaVersion",
+    "correlationId",
+    "occurredAt",
+    "announcementId",
+    "bedsideRequestId",
+    "requestState",
+    "zone",
+    "responseClass",
+    "templateKey",
+    "displayText",
+    "locale",
+    "emittedBy"
+  ],
+  "properties": {
+    "eventId": { "type": "string" },
+    "schemaVersion": { "type": "string" },
+    "correlationId": { "type": "string" },
+    "occurredAt": { "type": "string" },
+    "announcementId": { "type": "string" },
+    "bedsideRequestId": { "type": "string" },
+    "requestState": {
+      "type": "string",
+      "enum": [
+        "received",
+        "nurse_notified",
+        "confirmed",
+        "in_progress",
+        "staff_on_the_way",
+        "completed",
+        "escalated",
+        "degraded"
+      ]
+    },
+    "zone": { "type": "string", "enum": ["green", "amber", "red"] },
+    "responseClass": { "type": "string" },
+    "templateKey": { "type": "string" },
+    "displayText": { "type": "string" },
+    "speechText": { "type": "string" },
+    "locale": { "type": "string" },
+    "emittedBy": { "type": "string" }
+  }
+}

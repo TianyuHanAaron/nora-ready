@@ -112,4 +112,4 @@ console.log("- Judge appendix: docs/demo/judge-technical-talking-points.md");
 console.log("- Failure mode drill-down: docs/demo/failure-mode-demo-plan.md");
 console.log("- Operator runbook: docs/demo/live-demo-operator-runbook.md");
 console.log("- Environment checklist: docs/demo/demo-environment-checklist.md");
-console.log("- Pilot close: docs/commercial/pilot-plan.md");
+console.log("- Investor close and pilot path: docs/commercial/investor-presentation-guide.md");

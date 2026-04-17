@@ -119,6 +119,12 @@ export function AdminConsoleSurface({ model }: AdminConsoleSurfaceProps) {
     translationEnabled: snapshot.policyBoundary?.translationEnabled ?? true,
     voiceInputEnabled: snapshot.policyBoundary?.voiceInputEnabled ?? false,
     clarifierLimit: snapshot.policyBoundary?.clarifierLimit ?? 1,
+    enabledLocales:
+      snapshot.policyBoundary?.enabledLocales ??
+      snapshot.messageCatalog.supportedLocales,
+    enabledResponseClasses:
+      snapshot.policyBoundary?.enabledResponseClasses ??
+      snapshot.messageCatalog.responseClasses.map((entry) => entry.responseClass),
     integrationFallbackMode:
       snapshot.policyBoundary?.integrationFallbackMode ?? "manual_export",
   });
@@ -128,10 +134,22 @@ export function AdminConsoleSurface({ model }: AdminConsoleSurfaceProps) {
       beds: snapshot.facilities.length,
       assignedDevices: snapshot.facilities.filter((row) => row.deviceSerialNumber).length,
       activeAdapters: snapshot.integrations.filter((row) => row.enabled).length,
+      governedResponseClasses:
+        snapshot.policyBoundary?.enabledResponseClasses.length ??
+        snapshot.messageCatalog.responseClasses.length,
       recentChanges: snapshot.recentConfigChanges.length,
     }),
     [snapshot],
   );
+
+  const templatesByLocale = useMemo(() => {
+    return snapshot.messageCatalog.supportedLocales.map((locale) => ({
+      locale,
+      templates: snapshot.messageCatalog.templates.filter(
+        (template) => template.locale === locale,
+      ),
+    }));
+  }, [snapshot.messageCatalog]);
 
   async function postJson<T>(path: string, payload: unknown): Promise<T> {
     const response = await fetch(path, {
@@ -151,6 +169,38 @@ export function AdminConsoleSurface({ model }: AdminConsoleSurfaceProps) {
     }
 
     return json;
+  }
+
+  function toggleLocale(locale: string) {
+    setPolicyForm((current) => {
+      const enabledLocales = current.enabledLocales.includes(locale)
+        ? current.enabledLocales.filter((item) => item !== locale)
+        : [...current.enabledLocales, locale];
+
+      return {
+        ...current,
+        enabledLocales,
+      };
+    });
+  }
+
+  function toggleResponseClass(responseClass: string, required: boolean) {
+    if (required) {
+      return;
+    }
+
+    setPolicyForm((current) => {
+      const enabledResponseClasses = current.enabledResponseClasses.includes(
+        responseClass,
+      )
+        ? current.enabledResponseClasses.filter((item) => item !== responseClass)
+        : [...current.enabledResponseClasses, responseClass];
+
+      return {
+        ...current,
+        enabledResponseClasses,
+      };
+    });
   }
 
   async function handleFacilitySubmit(event: React.FormEvent<HTMLFormElement>) {
@@ -261,6 +311,15 @@ export function AdminConsoleSurface({ model }: AdminConsoleSurfaceProps) {
 
     try {
       const row = await postJson<PolicyBoundaryConfig>("/api/admin/policy", policyForm);
+      setPolicyForm({
+        organizationCode: row.organizationCode,
+        translationEnabled: row.translationEnabled,
+        voiceInputEnabled: row.voiceInputEnabled,
+        clarifierLimit: row.clarifierLimit,
+        enabledLocales: row.enabledLocales,
+        enabledResponseClasses: row.enabledResponseClasses,
+        integrationFallbackMode: row.integrationFallbackMode,
+      });
       setSnapshot((current) => ({
         ...current,
         policyBoundary: row,
@@ -271,10 +330,24 @@ export function AdminConsoleSurface({ model }: AdminConsoleSurfaceProps) {
             resourceType: "policy_boundary",
             resourceId: row.organizationCode,
           }),
+          createLocalAuditEvent(model, {
+            action: "admin_message_catalog_boundary_updated",
+            summary: `Message governance updated for ${row.organizationCode} with locales ${row.enabledLocales.join(", ")} on ${row.messageCatalogVersion}.`,
+            resourceType: "message_catalog",
+            resourceId: row.organizationCode,
+          }),
+          createLocalAuditEvent(model, {
+            action: "admin_response_class_boundary_updated",
+            summary: `Response class enablement updated for ${row.organizationCode} with ${row.enabledResponseClasses.length} approved classes on ${row.responseClassCatalogVersion}.`,
+            resourceType: "response_class_boundary",
+            resourceId: row.organizationCode,
+          }),
           ...current.recentConfigChanges,
         ].slice(0, 12),
       }));
-      setMessage("Policy boundary updated successfully.");
+      setMessage(
+        "Policy and message governance updated successfully without exposing unrestricted model behavior.",
+      );
     } catch (error) {
       setMessage(error instanceof Error ? error.message : "Policy update failed.");
     } finally {
@@ -290,9 +363,10 @@ export function AdminConsoleSurface({ model }: AdminConsoleSurfaceProps) {
             <p className="eyebrow">NORA Admin Console</p>
             <h1 className="hero-title">Pilot configuration with explicit auditability.</h1>
             <p className="hero-copy">
-              This console is intentionally narrow: bed and device setup, one adapter boundary,
-              policy guardrails, and recent admin changes. It supports a credible pilot story
-              without pretending to be a full hospital IAM suite.
+              This console is intentionally narrow: bed and device setup, adapter metadata,
+              bounded policy guardrails, approved bedside message governance, and recent admin
+              changes. It governs what NORA may say without pretending operators can tune an
+              unrestricted bedside AI speaker.
             </p>
             <div className="chip-row">
               <span className="chip">{model.sourceLabel}</span>
@@ -317,9 +391,9 @@ export function AdminConsoleSurface({ model }: AdminConsoleSurfaceProps) {
               <p>Serial-to-bed mappings that reduce wrong-bed risk.</p>
             </article>
             <article className="summary-card">
-              <p className="eyebrow">Active adapters</p>
-              <h2>{counts.activeAdapters}</h2>
-              <p>Enabled bridge or export paths without revealing secret values.</p>
+              <p className="eyebrow">Governed responses</p>
+              <h2>{counts.governedResponseClasses}</h2>
+              <p>Approved response classes currently enabled for bedside status messaging.</p>
             </article>
             <article className="summary-card">
               <p className="eyebrow">Recent changes</p>
@@ -676,12 +750,17 @@ export function AdminConsoleSurface({ model }: AdminConsoleSurfaceProps) {
 
           <section className="panel">
             <p className="eyebrow">Policy Boundary</p>
-            <h3>Pilot-safe configuration only</h3>
+            <h3>Pilot-safe policy and message governance</h3>
             <p className="helper-copy">
               {canManagePolicy
-                ? "Only ops administrators can adjust policy boundaries."
-                : "This role can review policy boundaries but cannot change them."}
+                ? "Ops admins can change bounded policy and message-governance settings, but they cannot tune unrestricted model behavior."
+                : "This role can review policy and message-governance settings but cannot change them."}
             </p>
+            <div className="notice-panel">
+              <strong>Safety lock:</strong> the admin console can enable approved locales and bedside
+              response classes, but it cannot edit raw secret values, bypass the broker, or turn
+              NORA into an open-ended bedside speaker.
+            </div>
             <form className="form-grid" onSubmit={handlePolicySubmit}>
               <fieldset
                 className="field-grid compact-grid"
@@ -757,6 +836,56 @@ export function AdminConsoleSurface({ model }: AdminConsoleSurfaceProps) {
                   <span>Voice input enabled</span>
                 </label>
               </fieldset>
+              <div className="governance-grid">
+                <section className="governance-card">
+                  <p className="eyebrow">Enabled locales</p>
+                  <h4>Approved bedside languages only</h4>
+                  <p className="helper-copy">
+                    Locales must already exist in the approved catalog before they can be enabled.
+                  </p>
+                  <div className="checkbox-stack">
+                    {snapshot.messageCatalog.supportedLocales.map((locale) => (
+                      <label className="checkbox-row" key={locale}>
+                        <input
+                          checked={policyForm.enabledLocales.includes(locale)}
+                          onChange={() => toggleLocale(locale)}
+                          type="checkbox"
+                        />
+                        <span>{locale}</span>
+                      </label>
+                    ))}
+                  </div>
+                </section>
+
+                <section className="governance-card">
+                  <p className="eyebrow">Response class enablement</p>
+                  <h4>Bounded bedside output classes</h4>
+                  <p className="helper-copy">
+                    Required classes remain locked on. Optional classes control operational status
+                    messaging only.
+                  </p>
+                  <div className="checkbox-stack">
+                    {snapshot.messageCatalog.responseClasses.map((entry) => (
+                      <label className="checkbox-row" key={entry.responseClass}>
+                        <input
+                          checked={policyForm.enabledResponseClasses.includes(
+                            entry.responseClass,
+                          )}
+                          disabled={entry.required}
+                          onChange={() =>
+                            toggleResponseClass(entry.responseClass, entry.required)
+                          }
+                          type="checkbox"
+                        />
+                        <span>
+                          {entry.responseClass}
+                          {entry.required ? " · safety-locked" : ""}
+                        </span>
+                      </label>
+                    ))}
+                  </div>
+                </section>
+              </div>
               <button
                 className="primary-button"
                 disabled={!liveMode || !canManagePolicy || busy === "policy"}
@@ -780,10 +909,69 @@ export function AdminConsoleSurface({ model }: AdminConsoleSurfaceProps) {
                 <strong>{snapshot.policyBoundary?.brokerVersion ?? model.platformStatus.brokerVersion}</strong>
               </div>
               <div className="detail-card">
+                <span>Message catalog</span>
+                <strong>
+                  {snapshot.policyBoundary?.messageCatalogVersion ??
+                    snapshot.messageCatalog.messageCatalogVersion}
+                </strong>
+              </div>
+              <div className="detail-card">
+                <span>Response catalog</span>
+                <strong>
+                  {snapshot.policyBoundary?.responseClassCatalogVersion ??
+                    snapshot.messageCatalog.responseClassCatalogVersion}
+                </strong>
+              </div>
+              <div className="detail-card">
                 <span>Updated</span>
                 <strong>{formatTime(snapshot.policyBoundary?.updatedAt)}</strong>
               </div>
             </div>
+          </section>
+
+          <section className="panel">
+            <p className="eyebrow">Governed Message Catalog</p>
+            <h3>Approved bedside templates by locale</h3>
+            <p className="helper-copy">
+              Templates are reviewable here for audit and rollout planning. This surface does not
+              allow freeform template editing in the browser.
+            </p>
+
+            <div className="catalog-summary-grid">
+              {snapshot.messageCatalog.responseClasses.map((entry) => (
+                <div className="catalog-card" key={entry.responseClass}>
+                  <span>{entry.responseClass}</span>
+                  <strong>{entry.defaultTemplateKey}</strong>
+                  <p>{entry.description}</p>
+                </div>
+              ))}
+            </div>
+
+            {templatesByLocale.map((section) => (
+              <div className="table-wrap" key={section.locale}>
+                <table>
+                  <caption>{section.locale} approved bedside messages</caption>
+                  <thead>
+                    <tr>
+                      <th>Response class</th>
+                      <th>Template key</th>
+                      <th>Display text</th>
+                      <th>Speech text</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {section.templates.map((template) => (
+                      <tr key={`${template.locale}:${template.templateKey}`}>
+                        <td>{template.responseClass}</td>
+                        <td>{template.templateKey}</td>
+                        <td>{template.displayText}</td>
+                        <td>{template.speechText ?? "Matches display text"}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            ))}
           </section>
 
           <section className="panel">

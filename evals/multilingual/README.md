@@ -1,7 +1,7 @@
 # Multilingual Evals
 
 Owner: Safety + Product
-Status: Baseline multilingual coverage is represented in `evals/safety-harness/cases.json`.
+Status: Runnable multilingual subset in `evals/multilingual/cases.json`.
 
 Current focus
 - multilingual operational request routing
@@ -10,7 +10,8 @@ Current focus
 - audit trail preservation
 
 Primary command
-- `python3 evals/safety-harness/run_eval.py`
+- `pnpm safety:eval:multilingual`
+- `python3 evals/safety-harness/run_eval.py --cases evals/multilingual/cases.json`
 
 Next expansion
 - add amber and red multilingual cases beyond Spanish

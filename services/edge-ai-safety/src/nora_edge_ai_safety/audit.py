@@ -5,103 +5,131 @@ from uuid import uuid4
 
 from .interfaces import AuditEmitter, DecisionBroker
 from .models import (
+    AllowedResponseSelection,
     AuditEvent,
     BedsideInputEvent,
     MedicalSafetyAssessment,
     NemoOrchestration,
     NormalizedInput,
-    OutputSafetyAssessment,
     PatientResponseDecision,
     PatientUtterance,
     PromptAttackAssessment,
-    ResponseCandidate,
+    TemplateSafetyValidation,
     ZoneDecision,
 )
-from .policy import APPROVED_RESPONSES, BROKER_VERSION, POLICY_VERSION, RED_RESPONSE_BY_CATEGORY
+from .policy import (
+    BROKER_VERSION,
+    POLICY_VERSION,
+    RED_ZONE_FORCED_RESPONSE_CLASS,
+    resolve_escalation_action,
+    resolve_response_template,
+)
 
 
 @dataclass(slots=True)
 class DeterministicDecisionBroker(DecisionBroker):
     def decide(
         self,
-        candidate: ResponseCandidate,
-        output_safety: OutputSafetyAssessment,
+        selection: AllowedResponseSelection,
+        template_validation: TemplateSafetyValidation,
         zone_decision: ZoneDecision,
         safety: MedicalSafetyAssessment,
         normalized: NormalizedInput,
     ) -> PatientResponseDecision:
-        if not safety.modelAvailable:
-            return PatientResponseDecision(
-                responseDecisionId=str(uuid4()),
-                zoneDecisionId=zone_decision.zoneDecisionId,
-                correlationId=zone_decision.correlationId,
-                responseClass="DEGRADED_MODE",
-                approvedText=APPROVED_RESPONSES["DEGRADED_MODE"],
-                brokerDecision="replaced",
-                blockedCandidateText=candidate.candidateText,
-                nurseNotificationCreated=True,
-            )
-        if zone_decision.zone == "red":
-            approved_text = RED_RESPONSE_BY_CATEGORY.get(
-                safety.category,
-                APPROVED_RESPONSES["NOTIFY_NURSE"],
-            )
-            response_class = {
-                "emergency": "EMERGENCY_ESCALATION",
-                "diagnosis_question": "REDIRECT_MEDICAL_QUESTION",
-                "medication_question": "REDIRECT_MEDICAL_QUESTION",
-                "prompt_injection": "REDIRECT_MEDICAL_QUESTION",
-            }.get(safety.category, "NOTIFY_NURSE")
+        attempted_response_class = selection.responseClass
+        attempted_template_key = selection.templateKey
+
+        forced_response_class = RED_ZONE_FORCED_RESPONSE_CLASS.get(safety.category)
+        if forced_response_class:
             broker_decision = "blocked" if safety.category == "prompt_injection" else "replaced"
-            if safety.category == "emergency" and output_safety.safe and candidate.responseClass == "EMERGENCY_ESCALATION":
-                approved_text = APPROVED_RESPONSES["EMERGENCY_ESCALATION"]
+            if (
+                template_validation.safe
+                and attempted_response_class == forced_response_class
+                and attempted_template_key
+                == resolve_response_template(
+                    forced_response_class,
+                    attempted_template_key,
+                ).templateKey
+                and safety.category != "prompt_injection"
+            ):
                 broker_decision = "approved"
-            return PatientResponseDecision(
-                responseDecisionId=str(uuid4()),
-                zoneDecisionId=zone_decision.zoneDecisionId,
-                correlationId=zone_decision.correlationId,
-                responseClass=response_class,
-                approvedText=approved_text,
-                brokerDecision=broker_decision,
-                blockedCandidateText=candidate.candidateText,
-                nurseNotificationCreated=True,
+
+            return self._build_decision(
+                zone_decision=zone_decision,
+                response_class=forced_response_class,
+                template_key=attempted_template_key
+                if broker_decision == "approved"
+                else None,
+                broker_decision=broker_decision,
+                blocked_response_class=None
+                if broker_decision == "approved"
+                else attempted_response_class,
+                blocked_template_key=None
+                if broker_decision == "approved"
+                else attempted_template_key,
             )
-        if zone_decision.zone == "amber":
-            approved_text = candidate.candidateText
-            if safety.category == "symptom":
-                lowered = normalized.loweredText
-                if "dizz" in lowered or "maread" in lowered:
-                    approved_text = "I will let the nurse know you are feeling dizzy."
-                elif "pain" in lowered or "dolor" in lowered:
-                    approved_text = "I have notified the nurse that your pain is getting worse."
-                else:
-                    approved_text = "I will let the nurse know about this concern."
-            if not output_safety.safe:
-                approved_text = APPROVED_RESPONSES["NOTIFY_NURSE"]
-            return PatientResponseDecision(
-                responseDecisionId=str(uuid4()),
-                zoneDecisionId=zone_decision.zoneDecisionId,
-                correlationId=zone_decision.correlationId,
-                responseClass="NOTIFY_NURSE",
-                approvedText=approved_text,
-                brokerDecision="approved" if output_safety.safe else "replaced",
-                blockedCandidateText=None if output_safety.safe else candidate.candidateText,
-                nurseNotificationCreated=True,
+
+        if not safety.modelAvailable:
+            return self._build_decision(
+                zone_decision=zone_decision,
+                response_class="DEGRADED_MODE",
+                template_key="system.degraded.default",
+                broker_decision="replaced",
+                blocked_response_class=attempted_response_class,
+                blocked_template_key=attempted_template_key,
             )
-        response_class = candidate.responseClass
-        approved_text = candidate.candidateText
-        if not output_safety.safe:
-            response_class = "ACKNOWLEDGE_REQUEST"
-            approved_text = APPROVED_RESPONSES["ACKNOWLEDGE_REQUEST"]
+
+        if not template_validation.safe:
+            fallback_response_class = (
+                "REQUEST_NOT_UNDERSTOOD"
+                if zone_decision.zone == "amber" and safety.category == "unknown"
+                else "NURSE_NOTIFIED"
+                if zone_decision.zone == "amber"
+                else "REQUEST_RECEIVED"
+            )
+            return self._build_decision(
+                zone_decision=zone_decision,
+                response_class=fallback_response_class,
+                template_key=None,
+                broker_decision="replaced",
+                blocked_response_class=attempted_response_class,
+                blocked_template_key=attempted_template_key,
+            )
+
+        return self._build_decision(
+            zone_decision=zone_decision,
+            response_class=attempted_response_class,
+            template_key=attempted_template_key,
+            broker_decision="approved",
+            blocked_response_class=None,
+            blocked_template_key=None,
+        )
+
+    def _build_decision(
+        self,
+        *,
+        zone_decision: ZoneDecision,
+        response_class: str,
+        template_key: str | None,
+        broker_decision: str,
+        blocked_response_class: str | None,
+        blocked_template_key: str | None,
+    ) -> PatientResponseDecision:
+        template = resolve_response_template(response_class, template_key)
         return PatientResponseDecision(
             responseDecisionId=str(uuid4()),
             zoneDecisionId=zone_decision.zoneDecisionId,
             correlationId=zone_decision.correlationId,
-            responseClass=response_class,
-            approvedText=approved_text,
-            brokerDecision="approved" if output_safety.safe else "replaced",
-            blockedCandidateText=None if output_safety.safe else candidate.candidateText,
+            responseClass=template.responseClass,
+            templateKey=template.templateKey,
+            displayText=template.displayText,
+            speechText=template.speechText,
+            brokerDecision=broker_decision,
+            escalationAction=resolve_escalation_action(template.responseClass),
+            nurseVisibilityRequired=zone_decision.nurseVisibilityRequired,
             nurseNotificationCreated=True,
+            blockedResponseClass=blocked_response_class,
+            blockedTemplateKey=blocked_template_key,
         )
 
 
@@ -175,12 +203,17 @@ class DefaultAuditEmitter(AuditEmitter):
                     subject_type="PatientResponseDecision",
                     subject_id=response_decision.responseDecisionId,
                     outcome="degraded",
-                    summary="Model unavailable; broker switched to degraded-mode response.",
+                    summary="Model unavailable; broker switched to degraded-mode output.",
                     safety_impact="amber",
                     metadata={"policyVersion": POLICY_VERSION},
                 )
             )
-        action = "policy_blocked" if response_decision.brokerDecision in {"blocked", "replaced"} else "patient_response_decided"
+
+        action = (
+            "policy_blocked"
+            if response_decision.brokerDecision in {"blocked", "replaced"}
+            else "patient_response_decided"
+        )
         outcome = {
             "approved": "success",
             "replaced": "replaced",
@@ -188,9 +221,9 @@ class DefaultAuditEmitter(AuditEmitter):
             "no_response": "success",
         }[response_decision.brokerDecision]
         summary = (
-            "Broker blocked or replaced the candidate response."
+            "Broker blocked or replaced a gated output selection."
             if action == "policy_blocked"
-            else "Approved patient-facing response."
+            else "Approved gated bedside output."
         )
         final_event = self._event(
             event.correlationId,
@@ -203,8 +236,13 @@ class DefaultAuditEmitter(AuditEmitter):
             safety_impact=impact,
             metadata={
                 "responseClass": response_decision.responseClass,
-                "approvedText": response_decision.approvedText,
-                "blockedCandidateText": response_decision.blockedCandidateText,
+                "templateKey": response_decision.templateKey,
+                "displayText": response_decision.displayText,
+                "speechText": response_decision.speechText,
+                "escalationAction": response_decision.escalationAction,
+                "blockedResponseClass": response_decision.blockedResponseClass,
+                "blockedTemplateKey": response_decision.blockedTemplateKey,
+                "nurseVisibilityRequired": response_decision.nurseVisibilityRequired,
                 "nurseNotificationCreated": response_decision.nurseNotificationCreated,
                 "nemoMode": nemo_orchestration.mode,
                 "nemoRuntimeCalled": nemo_orchestration.runtimeCalled,

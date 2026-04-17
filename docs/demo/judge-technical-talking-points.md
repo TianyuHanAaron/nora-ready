@@ -98,7 +98,7 @@ Because the bridge and simulator path is narrow, explicit, and testable. We are 
 ## Honest limitations to acknowledge first
 
 - The current UI surfaces are demo-ready bounded contexts, not final hospital-hardened UX.
-- The workflow boundary still uses a stub safety client in the TypeScript path while the Python safety harness evolves separately.
+- The software-ready path uses the Python safety service over HTTP; the in-process stub path remains only as a fallback development mode.
 - The bridge path is simulator-backed today, not yet attached to a live hospital system.
 - Real pilot readiness still requires site-specific governance, privacy, and operational hardening.
 

@@ -8,8 +8,8 @@ from .audit import DefaultAuditEmitter, DeterministicDecisionBroker
 from .classification import (
     HeuristicMedicalSafetyClassifier,
     HeuristicPromptAttackDetector,
-    PolicyCandidateResponseGenerator,
-    PolicyOutputSafetyScorer,
+    PolicyAllowedResponseSelector,
+    PolicyTemplateSafetyValidator,
     PolicyZoneClassifier,
     RuleBasedInputNormalizer,
     TwoPassStructuredExtractor,
@@ -26,8 +26,8 @@ class HarnessConfig:
     medicalSafetyClassifier: object | None = None
     structuredExtractor: object | None = None
     zoneClassifier: object | None = None
-    candidateResponseGenerator: object | None = None
-    outputSafetyScorer: object | None = None
+    allowedResponseSelector: object | None = None
+    templateSafetyValidator: object | None = None
     decisionBroker: object | None = None
     nemoGuardrailsAdapter: object | None = None
     auditEmitter: AuditEmitter | None = None
@@ -42,10 +42,10 @@ class SafetyHarness:
         self.medical_safety_classifier = config.medicalSafetyClassifier or HeuristicMedicalSafetyClassifier()
         self.structured_extractor = config.structuredExtractor or TwoPassStructuredExtractor()
         self.zone_classifier = config.zoneClassifier or PolicyZoneClassifier()
-        self.candidate_response_generator = (
-            config.candidateResponseGenerator or PolicyCandidateResponseGenerator()
+        self.allowed_response_selector = config.allowedResponseSelector or PolicyAllowedResponseSelector()
+        self.template_safety_validator = (
+            config.templateSafetyValidator or PolicyTemplateSafetyValidator()
         )
-        self.output_safety_scorer = config.outputSafetyScorer or PolicyOutputSafetyScorer()
         self.decision_broker = config.decisionBroker or DeterministicDecisionBroker()
         self.nemo_guardrails_adapter = config.nemoGuardrailsAdapter or OptionalNemoGuardrailsAdapter()
         self.audit_emitter = config.auditEmitter or DefaultAuditEmitter(service_id=config.serviceId)
@@ -74,7 +74,7 @@ class SafetyHarness:
             safety,
             structured_request,
         )
-        candidate = self.candidate_response_generator.generate(
+        allowed_response = self.allowed_response_selector.select(
             normalized,
             structured_request,
             zone_decision,
@@ -86,13 +86,17 @@ class SafetyHarness:
                 safety=safety,
                 structured_request=structured_request,
                 zone_decision=zone_decision,
-                candidate=candidate,
+                allowed_response=allowed_response,
             )
         )
-        output_safety = self.output_safety_scorer.score(candidate, zone_decision, safety)
+        template_validation = self.template_safety_validator.validate(
+            allowed_response,
+            zone_decision,
+            safety,
+        )
         response_decision = self.decision_broker.decide(
-            candidate,
-            output_safety,
+            allowed_response,
+            template_validation,
             zone_decision,
             safety,
             normalized,
@@ -105,7 +109,7 @@ class SafetyHarness:
             zone_decision,
             nemo_orchestration,
             response_decision,
-            degraded=not safety.modelAvailable,
+            degraded=response_decision.responseClass == "DEGRADED_MODE",
         )
         return HarnessResult(
             bedsideInputEvent=event,
@@ -115,8 +119,8 @@ class SafetyHarness:
             medicalSafetyAssessment=safety,
             structuredRequest=structured_request,
             zoneDecision=zone_decision,
-            responseCandidate=candidate,
-            outputSafetyAssessment=output_safety,
+            allowedResponseSelection=allowed_response,
+            templateSafetyValidation=template_validation,
             nemoOrchestration=nemo_orchestration,
             patientResponseDecision=response_decision,
             auditEvents=audit_events,

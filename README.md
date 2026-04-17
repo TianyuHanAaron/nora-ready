@@ -2,13 +2,15 @@
 
 NORA stands for Nurse Operations and Response Assistance.
 
-This repository is a clean production rebuild for a commercial-pilot-ready hospital bedside communication product. The previous demo application was intentionally removed. Do not search for or migrate old demo files. Rebuild only inside the current bounded contexts.
+This repository contains the current software prototype for a hospital bedside communication product. The product boundary is now locked around a bounded request-and-status model rather than an unrestricted bedside AI model.
 
 ## Commercial Product Boundary
 
 NORA is a retrofittable bedside communication layer for hospital wards. Its v1 commercial claim is:
 
 > NORA augments existing nurse-call workflows by converting vague bedside calls into structured, multilingual, safety-gated, actionable nurse tasks while preserving existing emergency escalation paths.
+
+NORA uses AI to understand bedside requests, but final patient-facing behavior is limited to approved request and status responses.
 
 NORA v1 is not:
 
@@ -24,82 +26,83 @@ Binding product and safety constraints live in:
 - `docs/safety/`
 - `docs/architecture/`
 
+## Locked Architecture
+
+NORA now follows one bounded architecture across the repo:
+
+- AI is used internally for speech/text understanding, multilingual normalization, structured extraction, and risk classification.
+- `services/workflow` owns request lifecycle state such as `received`, `nurse_notified`, `confirmed`, and `escalated`.
+- `packages/message-catalog` owns the approved patient-facing response classes, template keys, and locale-aware bedside wording.
+- The deterministic broker remains the final authority over what reaches the patient.
+- Bridge, dashboard, admin, and device layers operate on workflow state and approved announcements, not on freeform bedside generation.
+
 ## Repository Map
 
+- Quick repo navigation guide: `WORKTREE-GUIDE.md`
 - `apps/`: bedside UI, nurse dashboard, admin console, and demo control surfaces
 - `services/`: API, workflow, edge AI safety, NORA Bridge, and integration simulator services
 - `device/`: bedside runtime, kiosk, watchdog, and hardware simulation
-- `packages/`: contracts, safety policy, clinical rules, and shared UI
+- `packages/`: contracts, message catalog, safety policy, clinical rules, and shared UI
 - `docs/`: product, safety, architecture, commercial, integration, device, compliance, and demo evidence
 - `evals/`: safety, red-team, and multilingual evaluation suites
 - `infra/`: local infrastructure, CI, edge appliance, and deployment assets
 
 Every production folder should explain ownership, boundary, and next steps in its local README.
 
-## Phase 03 Scaffold Status
+## Canonical Runtime Path
 
-The clean production scaffold for the rebuild is now the working baseline.
-
-Present bounded contexts:
-
-- `apps/` with `bedside-ui/`, `nurse-dashboard/`, `admin-console/`, and `demo-control/`
-- `services/` with `api/`, `workflow/`, `edge-ai-safety/`, `nora-bridge/`, and `integration-sim/`
-- `device/` with `nora-agent/`, `kiosk/`, `watchdog/`, and `hardware-sim/`
-- `packages/` with `contracts/`, `safety-policy/`, `clinical-rules/`, and `ui/`
-- `docs/`, `evals/`, and `infra/`
-
-Architecture roadmap and ownership notes for this scaffold live in:
-
-- `docs/architecture/repo-migration-roadmap.md`
-- `docs/architecture/build-sequence.md`
-- `docs/architecture/module-ownership.md`
-
-Commercial-pilot foundations should be built before demo-only scaffolding in every bounded context.
-Examples:
-
-- Commercial-pilot foundation: contracts, deterministic safety policy, workflow state, bridge adapter interfaces, persistence, auditability.
-- Demo-only scaffolding: repeatable scenario playback, judge/operator controls, simulator visualizations, scripted failure demos.
-
-## First Vertical Slice
-
-The first end-to-end production slice should prove:
+The current software prototype is designed around this path:
 
 ```txt
 bedside input
-  -> shared contract validation
+  -> shared contracts
   -> edge AI safety harness
-  -> green/amber/red decision
-  -> deterministic broker
-  -> NORA Bridge simulator
-  -> nurse dashboard task
-  -> audit trail
-  -> safe patient response
+  -> structured request + zone decision
+  -> workflow request-state machine
+  -> deterministic broker-approved response class + template key
+  -> API persistence + audit events
+  -> bridge / dashboard / admin integrations
+  -> approved bedside status response
 ```
 
-Minimum demo safety evidence for that slice:
+The strongest software-only proof today is:
 
-- ordinary request handled as green
-- symptom or ambiguous request handled as amber and made nurse-visible
-- emergency request handled as red and escalated
-- diagnosis/prognosis question not answered medically
-- prompt injection blocked or escalated
-- every AI-assisted decision emits an audit event
+- bounded bedside UI, nurse dashboard, and admin console
+- workflow-owned lifecycle state
+- approved message catalog and response classes
+- Python safety service reachable over HTTP for the software prototype path
+- safety, red-team, and multilingual eval suites
+- degraded and offline device simulation
+- global demo and investor/demo materials
 
-## Clean Rebuild Discipline
+## Current Readiness
 
-- Treat the repository as greenfield production work, not a migration.
-- Keep contracts and deterministic safety policy ahead of UI polish.
+- Software prototype demo: GO
+- Live API-backed software path: available, but still requires a healthy-stack rehearsal on Node 24
+- Final global demo: GO for the explicit demo-backed path
+- Pilot: NO-GO until live environment validation, bridge/site validation, and physical-device integration are complete
+
+The strongest repo-level non-hardware verification remains:
+
+```bash
+pnpm software:prototype:verify
+```
+
+## Remaining Next Steps
+
+The next work is no longer “build another feature step.” It is blocker burn-down:
+
+1. Prove one full live API-backed rehearsal on Node 24 with PostgreSQL, operator token minting, and healthy stack checks.
+2. Validate one site-specific bridge operating path for the intended pilot environment.
+3. Complete physical bedside device integration, GPIO/audio/runtime hardening, and real hardware smoke tests.
+
+## Engineering Rules
+
+- Keep contracts, workflow state, and deterministic safety policy ahead of UI polish.
 - Do not let raw LLM output become patient-facing behavior.
 - Do not make emergency escalation depend on model completion.
-- Keep commercial-pilot foundations separate from demo-only scaffolding.
-- Make each migration step reviewable and reversible.
-
-Roadmap documents for this phase:
-
-- `docs/architecture/repo-migration-roadmap.md`
-- `docs/architecture/build-sequence.md`
-- `docs/architecture/module-ownership.md`
-- `DEVELOPER-SETUP.md`
+- Keep bedside output limited to approved response classes and template keys.
+- Preserve the distinction between software-demo readiness and pilot readiness.
 
 ## Environment Baseline
 
@@ -130,68 +133,7 @@ pnpm test:api
 docker compose config
 ```
 
-## Exact Next Safe Build Step
-
-The runbook phases that had to be recovered before the final demo package are now in place:
-
-- Step 3: repo migration roadmap and ownership docs
-- Step 5: edge AI safety harness baseline
-- Step 6: NeMo Guardrails orchestration layer
-- Step 7: NORA Bridge retrofit layer and integration simulator
-- Step 8: bedside device agent and hardware simulator
-- Step 11: safety eval harness and red-team evidence pack
-
-Later implementation steps now in place:
-
-- Step 12: global demo package
-- Step 18: watchdog and degraded-mode simulation
-- Step 19: nurse dashboard live integration boundary
-- Step 20: bedside UI commercial flow
-- Step 21: admin console and configuration
-- Step 22: observability, deployment, and CI hardening
-- Step 23: global demo polish and narrative
-- Step 24: final integration freeze and pilot-readiness review
-
-Step 24 output docs now live in:
-
-- `docs/commercial/pilot-readiness-review.md`
-- `docs/demo/final-demo-go-no-go-checklist.md`
-- `docs/safety/release-safety-gate.md`
-
-Current Step 24 conclusion:
-
-- Final demo: GO for the explicit demo-backed path.
-- Live API-backed software prototype path: now available through `WORKFLOW_EXECUTION_MODE=edge_ai_http` plus the local Python safety service.
-- Live API-backed final demo: only after a separate healthy-stack rehearsal.
-- Pilot: NO-GO until the live environment is validated end to end, bridge/site integration is proven, and the physical-device layer is exercised.
-
-Software prototype readiness is now expected to use:
-
-- `pnpm safety:serve`
-- `pnpm infra:up`
-- `pnpm --dir services/api dev`
-- `pnpm --dir apps/bedside-ui dev`
-- `pnpm --dir apps/nurse-dashboard dev`
-- `pnpm --dir apps/admin-console dev`
-
-For a repo-level verification pass without physical hardware:
-
-- `pnpm software:prototype:verify`
-
-The next safe build move is not a new feature step. It is to close the remaining non-software blockers from the Step 24 review, in this order:
-
-1. Prove one full live API-backed rehearsal on Node 24 with PostgreSQL, operator token minting, and healthy stack checks.
-2. Validate one site-specific bridge operating path for the intended pilot environment.
-3. Complete physical bedside hardware smoke tests for the intended pilot environment.
-
 Current local constraint:
 
 - The repo targets Node 24 LTS via `.nvmrc` and `.node-version`.
 - The current machine is on Node 25, so `pnpm` still warns on engine checks even though the Step 24 verification commands pass.
-
-- preserve the distinction between demo readiness and pilot readiness
-
-Current local constraint:
-
-- The repo targets Node 24 LTS via `.nvmrc` and `.node-version`.
-- The current machine is on Node 25, so `pnpm` still warns on engine checks even though the verification suite passes.

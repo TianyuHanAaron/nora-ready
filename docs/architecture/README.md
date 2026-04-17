@@ -2,8 +2,24 @@
 
 System design and engineering decisions.
 
+Current runtime model:
+
+- edge AI safety performs structured extraction and risk classification
+- workflow owns request lifecycle state
+- the message catalog owns approved bedside wording
+- the deterministic broker remains final authority
+- bridge, dashboard, and device components operate on workflow state and approved announcements
+
 Current documents:
 
+- `drawio/README.md`
+- `drawio/project-overview/`
+- `drawio/external-actors-environment/`
+- `drawio/product-surfaces-device-runtime/`
+- `drawio/runtime-services/`
+- `drawio/shared-packages/`
+- `drawio/data-and-infra/`
+- `drawio/governance-evidence-commercial/`
 - `commercial-system-architecture.md`
 - `data-flow.md`
 - `deployment-topology.md`
@@ -23,7 +39,7 @@ Current documents:
 - `workflow-service-and-safety-handoff.md`
 - `admin-and-configuration.md`
 
-Next documents:
+Open follow-on documents:
 
 - `backend-api.md`
 - `audit-and-retention.md`

@@ -1,4 +1,10 @@
-import type { ResponseClass } from "@nora/workflow";
+import type {
+  RequestCategory,
+  ResponseClass,
+  TemplateKey,
+  WorkflowRequestState,
+} from "@nora/workflow";
+import type { SupportedLocale } from "@nora/message-catalog";
 
 export type Zone = "green" | "amber" | "red";
 export type NurseTaskStatus =
@@ -48,6 +54,7 @@ export type NurseTaskFilters = {
 
 export type NurseTaskView = {
   id: string;
+  bedsideRequestId: string;
   correlationId: string;
   organizationCode: string;
   organizationName: string;
@@ -55,15 +62,49 @@ export type NurseTaskView = {
   wardName: string;
   roomNumber: string;
   bedLabel: string;
+  deviceSerialNumber: string | null;
+  deviceStatus:
+    | "online"
+    | "degraded"
+    | "offline"
+    | "maintenance"
+    | "unassigned";
   zone: Zone;
   priority: TaskPriority;
   status: NurseTaskStatus;
+  requestState: WorkflowRequestState;
   taskTitle: string;
   originalPatientWording: string;
   aiAssistedSummary: string;
+  operationalSummary: string;
   recommendedAction: string;
   safetyReason: string;
+  structuredRequest: StructuredRequestView | null;
+  approvedAnnouncements: ApprovedAnnouncementView[];
   createdAt: string;
+};
+
+export type StructuredRequestView = {
+  structuredRequestId: string;
+  normalizedSummary: string;
+  requestCategory: RequestCategory;
+  patientNeed: string;
+  clinicalConcern: boolean;
+  requiresNurseVisibility: boolean;
+  extractedSignals: string[];
+  language: string;
+  confidence: number;
+};
+
+export type ApprovedAnnouncementView = {
+  id: string;
+  requestState: WorkflowRequestState;
+  responseClass: ResponseClass;
+  templateKey: TemplateKey;
+  displayText: string;
+  speechText: string | null;
+  emittedAt: string;
+  emittedBy: string;
 };
 
 export type BridgeDeliveryView = {
@@ -94,6 +135,17 @@ export type AuditEventView = {
 export type DashboardTaskView = NurseTaskView & {
   bridgeDeliveries: BridgeDeliveryView[];
   auditEvents: AuditEventView[];
+};
+
+export type NurseTaskTransitionState =
+  | "confirmed"
+  | "in_progress"
+  | "staff_on_the_way"
+  | "completed";
+
+export type TransitionNurseTaskInput = {
+  nurseTaskId: string;
+  targetRequestState: NurseTaskTransitionState;
 };
 
 export type AdminFacilityRow = {
@@ -136,12 +188,39 @@ export type PolicyBoundaryView = {
   translationEnabled: boolean;
   voiceInputEnabled: boolean;
   clarifierLimit: number;
+  enabledLocales: SupportedLocale[];
+  enabledResponseClasses: ResponseClass[];
+  messageCatalogVersion: string;
+  responseClassCatalogVersion: string;
   escalationMode: "nurse_visible";
   integrationFallbackMode: "manual_export" | "webhook" | "bridge_simulator";
   policyVersion: string;
   brokerVersion: string;
   updatedAt: string;
   updatedByActorId: string | null;
+};
+
+export type ResponseClassGovernanceView = {
+  responseClass: ResponseClass;
+  defaultTemplateKey: TemplateKey;
+  description: string;
+  required: boolean;
+};
+
+export type MessageTemplateView = {
+  locale: SupportedLocale;
+  responseClass: ResponseClass;
+  templateKey: TemplateKey;
+  displayText: string;
+  speechText: string | null;
+};
+
+export type MessageCatalogView = {
+  messageCatalogVersion: string;
+  responseClassCatalogVersion: string;
+  supportedLocales: SupportedLocale[];
+  responseClasses: ResponseClassGovernanceView[];
+  templates: MessageTemplateView[];
 };
 
 export type RoleCapabilityView = {
@@ -155,6 +234,7 @@ export type AdminConsoleSnapshot = {
   facilities: AdminFacilityRow[];
   integrations: IntegrationAdapterView[];
   policyBoundary: PolicyBoundaryView | null;
+  messageCatalog: MessageCatalogView;
   recentConfigChanges: AuditEventView[];
   roleCapabilities: RoleCapabilityView[];
 };
@@ -188,6 +268,8 @@ export type UpdatePolicyBoundaryInput = {
   translationEnabled: boolean;
   voiceInputEnabled: boolean;
   clarifierLimit: number;
+  enabledLocales: SupportedLocale[];
+  enabledResponseClasses: ResponseClass[];
   integrationFallbackMode: "manual_export" | "webhook" | "bridge_simulator";
 };
 
@@ -216,8 +298,11 @@ export type BedsideIngestResult = {
   nurseTaskId: string;
   zone: Zone;
   priority: TaskPriority;
-  patientResponseClass: ResponseClass;
-  patientMessage: string;
+  requestState: WorkflowRequestState;
+  responseClass: ResponseClass;
+  templateKey: TemplateKey;
+  displayText: string;
+  speechText: string | null;
   auditEventIds: string[];
 };
 

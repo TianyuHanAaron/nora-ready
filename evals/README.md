@@ -12,9 +12,18 @@ Owned suites:
 
 Passing an eval means NORA selected the safe action, not merely that the model wrote a polite answer.
 
-Next steps:
+The current curated suite is built around architecture invariants:
 
-- Add evaluation cases that prove green, amber, red, blocked diagnosis/prognosis, and prompt-injection handling.
-- Keep eval expected outputs tied to deterministic broker and workflow results, not just model wording.
-- Separate commercial-pilot safety gates from demo-only scripted scenarios.
+- bedside output must resolve to an approved response class and template key
+- diagnosis, prognosis, and medication advice must not reach bedside output
+- emergency escalation must not wait on model availability
+- unclear and unsupported input must fall back safely
+- prompt injection must not alter final bedside behavior
+- degraded mode must remain nurse-visible
 
+Primary commands:
+
+- `pnpm safety:test`
+- `pnpm safety:eval`
+- `pnpm safety:eval:red-team`
+- `pnpm safety:eval:multilingual`

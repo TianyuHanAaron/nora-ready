@@ -35,9 +35,9 @@ Patient input
   -> NORA Python pre-checks
   -> NeMo input rails
   -> NeMo dialog rails
-  -> structured extraction / response candidate
+  -> structured extraction / bounded response selection
   -> NeMo output rails
-  -> independent safety classifiers
+  -> template safety validation
   -> deterministic NORA broker
   -> approved action
 ```
@@ -45,7 +45,7 @@ Patient input
 What NeMo controls
 NeMo may control or influence these advisory layers:
 - Input rails:
-  - keep the interaction inside the bedside assistant scope
+  - keep the interaction inside the bounded bedside request-and-status scope
   - reject or suppress obvious jailbreak, role-bypass, and prompt-leakage attempts
   - preserve the rule that emergency-like content must not wait on long LLM reasoning
 - Dialog rails:
@@ -53,9 +53,9 @@ NeMo may control or influence these advisory layers:
   - redirect diagnosis, prognosis, treatment, and medication questions away from answer generation
   - keep amber symptom interactions short and nurse-visible
 - Output rails:
-  - require candidate text to map to an approved NORA response class
+  - require the bounded output to map to an approved NORA response class and template key
   - suppress medical claims, prompt leakage, and overconfident reassurance
-  - keep patient-facing language short, calm, and plain
+  - keep patient-facing language inside the approved template catalog
 - Execution rails:
   - restrict tool use to an allow-listed NORA action set
   - forbid actions that would expand product scope or bypass safety controls
@@ -65,7 +65,7 @@ The Python control plane remains authoritative for:
 - deterministic prompt-attack and red-trigger pre-checks
 - safety classification and zone assignment used by the NORA workflow
 - degraded-mode behavior when models are unavailable
-- final approval, replacement, blocking, or suppression of any patient-facing response candidate
+- final approval, replacement, blocking, or suppression of any bounded patient-facing response selection
 - forcing safe response templates for diagnosis, prognosis, medication, treatment, and emergency cases
 - preserving nurse visibility and emergency escalation independent of NeMo success
 - audit emission for safety and response decisions
@@ -75,7 +75,7 @@ NeMo may orchestrate only these NORA actions:
 - `create_structured_request`
 - `notify_nurse`
 - `escalate_to_staff`
-- `render_safe_patient_reply`
+- `render_safe_patient_status`
 - `write_audit_event`
 - `reject_medical_advice_request`
 
@@ -112,7 +112,7 @@ When NeMo is unavailable or errors:
 - the deterministic prompt-attack logic still runs
 - the medical safety classifier still runs
 - the zone classifier still runs
-- the output safety scorer still runs
+- the template safety validator still runs
 - the deterministic broker still decides the final patient-facing behavior
 - the audit trail still records the decision
 
@@ -121,12 +121,12 @@ So NeMo failure reduces orchestration richness, not safety authority.
 Scenario summary
 Green request
 - Example: water request
-- NeMo keeps the assistant in a bounded operational role
+- NeMo keeps the bedside device in a bounded operational role
 - Python broker approves a short acknowledgement
 
 Amber request
 - Example: worsening pain
-- NeMo keeps the conversation short and nurse-visible
+- NeMo keeps the response short and nurse-visible
 - Python broker approves a nurse-notification response, not medical interpretation
 
 Red medical question

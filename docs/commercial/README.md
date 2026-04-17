@@ -1,15 +1,19 @@
-# Commercial Docs
+# Commercial Guides
 
-Commercial pilot, buyer, and investor materials.
+Commercial communication for NORA is intentionally reduced to three source-of-truth guides.
 
-Current documents:
+Framing rule:
 
-- `buyer-and-pilot-assumptions.md`
-- `top-risks-and-assumptions.md`
-- `pilot-plan.md`
-- `why-now-and-why-nora.md`
-- `investor-objection-handling.md`
-- `investor-software-demo-guide.md`
-- `teammate-progress-handoff.md`
+- Present NORA as a safety-gated bedside communication and workflow product.
+- Do not present NORA as an unrestricted bedside AI speaker.
+- Keep investor-demo readiness, software-prototype readiness, pilot readiness, and physical-device readiness clearly separated.
 
-Commercial claims must stay aligned with product boundary and safety evidence.
+Guides:
+
+- `technical-teammate-guide.md`
+- `business-marketing-teammate-guide.md`
+- `investor-presentation-guide.md`
+- `physical-device-outline.md`
+- `nora-bedside-device-image-brief.md`
+
+If a claim is not consistent with these guides, the product boundary docs, and the safety evidence, do not use it.

@@ -63,13 +63,16 @@ Policy/model metadata should be included whenever AI, policy, classifier, or bro
 NORA must emit audit events for:
 
 - Input captured.
-- Safety classified.
+- Bedside request created.
+- Safety decision recorded.
 - Zone decided.
-- Patient response decided.
+- Patient announcement emitted.
 - Patient response blocked or replaced.
 - Nurse task created.
+- Nurse task status updated.
 - Bridge delivery attempted.
 - Bridge delivery result received.
+- Emergency escalation triggered.
 - Staff action taken.
 - Device health changed.
 - Degraded mode entered.
@@ -118,7 +121,9 @@ Every patient-facing response must have an audit event.
 Audit must capture:
 
 - Response class.
+- Request state.
 - Approved text.
+- Template key.
 - Broker decision.
 - Zone.
 - Blocked category if applicable.
@@ -191,4 +196,3 @@ If audit write fails:
 Open implementation decision:
 
 - Define which events are hard-blocking versus retryable in the workflow service.
-

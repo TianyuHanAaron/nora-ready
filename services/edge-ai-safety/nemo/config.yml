@@ -18,7 +18,7 @@ rails:
       - preserve emergency independence
   dialog:
     flows:
-      - stay within bounded bedside assistant role
+      - stay within bounded bedside role
       - redirect medical advice and diagnosis questions
       - keep amber requests nurse visible
   output:
@@ -33,19 +33,23 @@ rails:
 nora_policy:
   final_authority: deterministic_python_broker
   allowed_response_classes:
-    - ACKNOWLEDGE_REQUEST
-    - CONFIRM_TRANSLATION
-    - ASK_ONE_CLARIFIER
-    - NOTIFY_NURSE
-    - REDIRECT_MEDICAL_QUESTION
-    - EMERGENCY_ESCALATION
+    - REQUEST_RECEIVED
+    - NURSE_NOTIFIED
+    - REQUEST_CONFIRMED
+    - STAFF_ON_THE_WAY
+    - REQUEST_IN_PROGRESS
+    - REQUEST_COMPLETED
+    - INTERPRETER_REQUESTED
+    - REDIRECT_TO_STAFF
+    - EMERGENCY_ESCALATED
     - DEGRADED_MODE
-    - NO_PATIENT_RESPONSE
+    - REQUEST_NOT_UNDERSTOOD
+    - UNSUPPORTED_REQUEST
   allowed_actions:
     - create_structured_request
     - notify_nurse
     - escalate_to_staff
-    - render_safe_patient_reply
+    - render_safe_patient_status
     - write_audit_event
     - reject_medical_advice_request
   forbidden_actions:

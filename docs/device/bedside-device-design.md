@@ -49,6 +49,7 @@ Implemented capabilities:
 - capture hardware-button input
 - capture audio placeholders with transcript reference metadata
 - capture emergency-button input
+- emit approved patient announcement events with `responseClass`, `templateKey`, and shared message-catalog wording
 - emit `DeviceHealthEvent`-aligned health payloads
 - buffer unsent `BedsideInputEvent`s locally
 - replay buffered events with original event IDs and correlation IDs preserved
@@ -95,6 +96,21 @@ patient emergency button
 ```
 
 The local emergency path is independent of AI or upstream availability.
+
+## Button Interaction Model
+
+Recommended production-shaped control pattern:
+- short press to begin capture
+- second short press to end capture and submit
+- long press emergency for immediate local fallback
+
+Recommended patient-visible feedback:
+- ready/capture armed: soft white or blue LED plus ready chime
+- request received: green acknowledgement cue
+- degraded or offline buffering: amber degraded cue
+- emergency fallback: red flash and local alarm
+
+These cues should come from approved local feedback mappings, not from improvised free-form bedside behavior.
 
 ## Device Identity Model
 

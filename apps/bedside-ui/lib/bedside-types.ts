@@ -1,21 +1,19 @@
+import type { ResponseClass, TemplateKey } from "@nora/message-catalog";
+
 import type { ScenarioPack } from "./scenario-pack";
 
-export type ApprovedResponseClass =
-  | "ACKNOWLEDGE_REQUEST"
-  | "CONFIRM_TRANSLATION"
-  | "ASK_ONE_CLARIFIER"
-  | "NOTIFY_NURSE"
-  | "REDIRECT_MEDICAL_QUESTION"
-  | "EMERGENCY_ESCALATION"
-  | "DEGRADED_MODE"
-  | "NO_PATIENT_RESPONSE";
+export type ApprovedResponseClass = ResponseClass;
 
 export type InteractionState =
   | "idle"
-  | "capture_pending"
+  | "listening"
   | "submitting"
-  | "acknowledged"
+  | "request_received"
   | "nurse_notified"
+  | "confirmed"
+  | "staff_on_the_way"
+  | "in_progress"
+  | "request_completed"
   | "emergency_escalated"
   | "offline_buffered"
   | "degraded_mode";
@@ -49,8 +47,10 @@ export type BedsideSubmissionResult = {
   source: "live_api" | "local_fallback";
   interactionState: InteractionState;
   deviceMode: DeviceMode;
-  patientResponseClass: ApprovedResponseClass;
-  patientMessage: string;
+  responseClass: ApprovedResponseClass;
+  templateKey: TemplateKey;
+  displayText: string;
+  speechText?: string | null;
   zone: ZoneKey;
   priority: string;
   note: string;

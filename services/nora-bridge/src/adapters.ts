@@ -10,10 +10,14 @@ import type {
 function deliveryBody(context: BridgeAdapterContext) {
   return {
     bridgeCommandId: context.command.bridgeCommandId,
+    bedsideRequestId: context.command.bedsideRequestId,
     correlationId: context.command.correlationId,
     idempotencyKey: context.command.idempotencyKey,
     adapterType: context.command.adapterType,
     commandType: context.command.commandType,
+    requestState: context.command.requestState,
+    zone: context.command.zone,
+    approvedAnnouncement: context.command.approvedAnnouncement,
     nurseTask: context.nurseTask,
     payload: context.command.payload,
   };

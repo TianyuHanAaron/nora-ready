@@ -55,8 +55,18 @@ The UI currently provides:
    - voice input enablement
    - clarifier limit
    - integration fallback mode
+   - enabled bedside locales
+   - enabled response classes within the approved catalog
+   - message catalog version visibility
+   - response class catalog version visibility
 
-4. Audit and access review
+4. Message governance review
+   - approved response class catalog with required vs optional classes
+   - locale-specific bedside template review
+   - explicit notice that bedside output is governed, not prompt-tuned
+   - simulation data that mirrors the same governed message model
+
+5. Audit and access review
    - recent configuration changes
    - role capability table
    - live vs simulation status banner
@@ -91,6 +101,8 @@ In this mode the app shows an explicit simulation fallback instead of pretending
 - Only `secretRef` and derived `secretStatus` are displayed.
 - GraphQL mutations are executed server-side.
 - The API is responsible for role checks, organization scope checks, and audit writes.
+- The console does not expose unrestricted bedside-output, model, or prompt tuning controls.
+- Policy changes are bounded to approved locales, response classes, and message catalogs.
 
 ## Related backend behavior
 
@@ -101,7 +113,14 @@ The corresponding backend in `services/api` currently provides:
 - `upsertIntegrationAdapter` mutation
 - `updatePolicyBoundary` mutation
 - role-limited access control
+- message catalog snapshot materialized from the shared package
 - audit event creation for each successful configuration mutation
+
+Policy updates currently emit three audit events:
+
+- `admin_policy_boundary_updated`
+- `admin_message_catalog_boundary_updated`
+- `admin_response_class_boundary_updated`
 
 ## Tests
 

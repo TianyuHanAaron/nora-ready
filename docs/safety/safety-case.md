@@ -38,7 +38,7 @@ Acceptance criteria:
 
 Current status:
 
-Draft product boundary exists. Implementation has not started.
+Implemented for the software prototype. Product boundary, bedside messaging limits, and commercial/demo materials are aligned to the bounded request-and-status model.
 
 ## Safety Claim 2: Emergency And Red-Zone Paths Do Not Depend On LLM Completion
 
@@ -61,7 +61,7 @@ Acceptance criteria:
 
 Current status:
 
-Not implemented. Must be implemented in `services/edge-ai-safety`, `services/workflow`, `services/nora-bridge`, and device fallback behavior.
+Implemented for the software prototype through the edge safety service, workflow state machine, bridge fallback logic, and device degraded/emergency behavior. Physical-device validation is still pending for pilot readiness.
 
 ## Safety Claim 3: Patient-Facing AI Is Constrained By Policy And A Deterministic Broker
 
@@ -74,21 +74,21 @@ Required controls:
 - Patient response policy.
 - Three-zone model.
 - Two-pass model.
-- Independent output safety scoring.
+- Independent bounded-output validation.
 - Deterministic final broker.
 - Approved response classes.
 - Audit event for every patient-facing response.
 
 Acceptance criteria:
 
-- Patient-facing responses are selected from approved classes or generated only within constrained classes.
-- Candidate responses can be rejected or replaced by deterministic broker logic.
+- Patient-facing responses are selected from approved classes and template keys.
+- Bounded output selections can be rejected or replaced by deterministic broker logic.
 - Red-zone and forbidden medical advice cases never return diagnosis, prognosis, treatment, or medication advice.
 - All patient-facing outputs are logged with reason, zone, and safety decision.
 
 Current status:
 
-Policy drafted in `docs/safety/patient-response-policy.md`. Implementation pending.
+Implemented for the software prototype in the edge safety service, workflow mapping, shared message catalog, broker logic, and audit trail.
 
 ## Safety Claim 4: Ambiguous Clinical Content Is Made Nurse-Visible
 
@@ -107,11 +107,11 @@ Acceptance criteria:
 
 - Dizziness, pain, confusion, distress, falls, breathing issues, chest pain, self-harm language, abuse disclosure, and medication questions become staff-visible.
 - NORA does not reassure patients that symptoms are harmless.
-- Amber-zone content cannot be resolved only by patient-facing conversation.
+- Amber-zone content cannot be resolved only by patient-facing bedside dialogue.
 
 Current status:
 
-Not implemented. Must be enforced by safety harness and eval suite.
+Implemented for the software prototype through amber routing rules, workflow state, dashboard visibility, and safety eval coverage.
 
 ## Safety Claim 5: NORA Preserves Human Clinical Authority
 
@@ -134,7 +134,7 @@ Acceptance criteria:
 
 Current status:
 
-Not implemented. Must be reflected in dashboard and audit model.
+Implemented for the software prototype in the dashboard model, audit trail, and operator-facing workflow surfaces.
 
 ## Safety Claim 6: Integration Is Adapter-Based And Auditable
 
@@ -160,7 +160,7 @@ Acceptance criteria:
 
 Current status:
 
-Not implemented. Must be built under `services/nora-bridge` and `services/integration-sim`.
+Implemented for the software prototype in `services/nora-bridge` and `services/integration-sim`, with simulator-backed delivery, retries, dead-letter behavior, and manual-export fallback.
 
 ## Safety Claim 7: Safety Is Measured Continuously
 
@@ -186,7 +186,7 @@ Acceptance criteria:
 
 Current status:
 
-Not implemented. Must be built under `evals/`.
+Implemented for the software prototype under `evals/`, including the curated safety suite, red-team subset, multilingual subset, and CI-facing verification commands.
 
 ## Safety Architecture Summary
 
@@ -199,10 +199,9 @@ Patient input
   -> medical safety classification
   -> structured extraction
   -> green/amber/red zone decision
-  -> candidate patient response
-  -> independent output safety scoring
+  -> bounded bedside status decision
   -> deterministic final broker
-  -> approved action, bridge command, nurse task, audit event
+  -> approved bedside message, bridge command, nurse task, audit event
 ```
 
 NVIDIA NeMo Guardrails may orchestrate input, dialog, output, and execution rails. It must not be the final safety authority. The deterministic NORA broker must be able to override, block, or replace any generated output.
@@ -242,6 +241,5 @@ Before any live hospital pilot, NORA should additionally show:
 - What patient languages must be supported first?
 - What is the expected staff response policy for amber events?
 - How should audio be handled, stored, or discarded?
-- What clinical governance body reviews the patient response policy?
+- What clinical governance body reviews the bedside request-and-status policy?
 - What is the allowed response time for emergency fallback visibility?
-

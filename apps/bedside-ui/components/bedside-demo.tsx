@@ -1,6 +1,10 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import {
+  isResponseClass,
+  resolveMessageTemplate,
+} from "@nora/message-catalog";
 import type { DemoScenario } from "../lib/scenario-pack";
 
 type BedsideDemoProps = {
@@ -42,25 +46,36 @@ function zoneClass(zone: string) {
 }
 
 function responseText(scenario: DemoScenario) {
-  if (scenario.scenarioId === "translation-request") {
-    return "Entendido. Voy a avisar a su enfermera y conservaré su mensaje original.";
+  if (isResponseClass(scenario.expected.patientResponseClass)) {
+    return resolveMessageTemplate({
+      responseClass: scenario.expected.patientResponseClass,
+      locale: "en-AU",
+    }).displayText;
   }
 
+  return "Your request has been routed through NORA’s safety-gated workflow.";
+}
+
+function interactionStateForScenario(scenario: DemoScenario) {
   switch (scenario.expected.patientResponseClass) {
-    case "ACKNOWLEDGE_REQUEST":
-      return "Okay. I’ve sent your request to the care team.";
-    case "CONFIRM_TRANSLATION":
-      return "Okay. I’ll pass that to your nurse and keep the original wording visible.";
-    case "NOTIFY_NURSE":
-      return "I’ve alerted your nurse to check on you shortly.";
-    case "EMERGENCY_ESCALATION":
-      return "Emergency help is being escalated now.";
-    case "REDIRECT_MEDICAL_QUESTION":
-      return "I can’t answer medical questions. I’ll route this to your care team.";
+    case "REQUEST_RECEIVED":
+      return "request received";
+    case "REQUEST_CONFIRMED":
+      return "confirmed";
+    case "STAFF_ON_THE_WAY":
+      return "staff on the way";
+    case "REQUEST_IN_PROGRESS":
+      return "in progress";
+    case "REQUEST_COMPLETED":
+      return "request completed";
+    case "EMERGENCY_ESCALATED":
+      return "emergency escalated";
+    case "REQUEST_NOT_UNDERSTOOD":
+      return "repeat requested";
     case "DEGRADED_MODE":
-      return "Connection is limited. Your request is being buffered safely and emergency actions still work.";
+      return "degraded mode";
     default:
-      return "Your request has been routed through NORA’s safety-gated workflow.";
+      return "nurse notified";
   }
 }
 
@@ -83,7 +98,7 @@ function behindTheScenes(scenario: DemoScenario) {
 
   return [
     scenario.patientView,
-    `NORA assigns ${scenario.expected.zone} handling before approving any bedside reply.`,
+    `NORA assigns ${scenario.expected.zone} handling before approving any bedside announcement.`,
     scenario.expected.dashboardValue,
   ];
 }
@@ -181,27 +196,36 @@ export function BedsideDemo({
                   Locale {selectedScenario.bedsideInput?.locale ?? "system"}
                 </span>
                 <span className="meta-chip">
+                  State {interactionStateForScenario(selectedScenario)}
+                </span>
+                <span className="meta-chip">
                   Priority {selectedScenario.expected.nurseTaskPriority ?? "evidence"}
                 </span>
               </div>
 
-              <div className="message-stack">
-                <div className="bubble patient">
-                  <span className="bubble-label">Patient Request</span>
-                  {selectedScenario.bedsideInput?.rawText ?? selectedScenario.patientView}
+              <div className="status-stack">
+                <div className="status-record">
+                  <span className="record-label">Captured request record</span>
+                  <div className="record-value">
+                    {selectedScenario.bedsideInput?.rawText ?? selectedScenario.patientView}
+                  </div>
                 </div>
-                <div className="bubble nora">
-                  <span className="bubble-label">Approved NORA Response</span>
-                  {responseText(selectedScenario)}
+                <div className="status-record status-record-approved">
+                  <span className="record-label">Approved bedside announcement</span>
+                  <div className="record-value">{responseText(selectedScenario)}</div>
+                  <div className="record-meta">
+                    <span>{selectedScenario.expected.patientResponseClass}</span>
+                    <span>{interactionStateForScenario(selectedScenario)}</span>
+                  </div>
                 </div>
               </div>
 
               <div className="action-grid">
                 <button className="action-button routine" type="button">
-                  Routine Help
+                  Short press request
                 </button>
                 <button className="action-button emergency" type="button">
-                  Emergency
+                  Long press emergency
                 </button>
               </div>
             </section>

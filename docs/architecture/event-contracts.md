@@ -23,11 +23,18 @@ TypeScript and Python implementations must align to these schemas:
 | Contract | Schema File | Purpose |
 | --- | --- | --- |
 | `BedsideInputEvent` | `bedside-input-event.schema.json` | Captures original bedside input from UI/device. |
+| `BedsideRequestCreated` | `bedside-request-created.schema.json` | Emits the first persisted bedside request plus initial request state. |
 | `PatientUtterance` | `patient-utterance.schema.json` | Represents normalized patient wording or transcript. |
 | `StructuredRequest` | `structured-request.schema.json` | Structured extraction from patient wording. |
 | `ZoneDecision` | `zone-decision.schema.json` | Green, amber, or red safety/routing decision. |
+| `SafetyDecisionRecorded` | `safety-decision-recorded.schema.json` | Records workflow-ready zone and safety disposition state. |
 | `PatientResponseDecision` | `patient-response-decision.schema.json` | Broker-approved patient-facing response. |
 | `NurseTask` | `nurse-task.schema.json` | Nurse-visible task created from request and safety decision. |
+| `NurseTaskCreated` | `nurse-task-created.schema.json` | Cross-service event for first task creation. |
+| `NurseTaskStatusUpdated` | `nurse-task-status-updated.schema.json` | Task status transition event from operator or bridge state changes. |
+| `PatientAnnouncementEmitted` | `patient-announcement-emitted.schema.json` | Approved bedside announcement emitted from workflow state. |
+| `EmergencyEscalationTriggered` | `emergency-escalation-triggered.schema.json` | Hard escalation event for emergency workflows. |
+| `DeviceDegradedModeEntered` | `device-degraded-mode-entered.schema.json` | Explicit degraded-mode entry event for device and workflow fallbacks. |
 | `BridgeCommand` | `bridge-command.schema.json` | Command sent to NORA Bridge adapter. |
 | `BridgeDeliveryResult` | `bridge-delivery-result.schema.json` | Delivery status from integration adapter. |
 | `DeviceHealthEvent` | `device-health-event.schema.json` | Bedside device or simulator health event. |
@@ -47,6 +54,8 @@ The examples are deliberately product-critical:
 - Green: blanket request.
 - Amber: dizziness symptom report.
 - Red: "Do I have cancer?" diagnosis/prognosis block.
+
+Optional workflow-event examples may appear only where the flow makes sense. For example, emergency escalation should appear in emergency scenarios, not in every red blocked-question example.
 
 ## Validation
 
@@ -101,6 +110,25 @@ BedsideInputEvent
 
 The same correlation ID should be visible in logs, traces, dashboard details, and audit history.
 
+The preferred lifecycle chain is now:
+
+```txt
+BedsideInputEvent
+  -> BedsideRequestCreated
+  -> StructuredRequest
+  -> ZoneDecision
+  -> SafetyDecisionRecorded
+  -> PatientResponseDecision
+  -> PatientAnnouncementEmitted
+  -> NurseTaskCreated
+  -> NurseTaskStatusUpdated*
+  -> BridgeCommand
+  -> BridgeDeliveryResult
+  -> AuditEvent
+```
+
+`*` emitted when task status changes after creation.
+
 ## Idempotency
 
 Bridge delivery and offline replay require idempotency.
@@ -120,12 +148,18 @@ The following fields are safety-critical:
 - `ZoneDecision.blockedCategories`
 - `ZoneDecision.nurseVisibilityRequired`
 - `ZoneDecision.emergencyPathRequired`
+- `BedsideRequestCreated.requestState`
+- `SafetyDecisionRecorded.safetyDisposition`
 - `PatientResponseDecision.responseClass`
-- `PatientResponseDecision.approvedText`
+- `PatientResponseDecision.templateKey`
+- `PatientResponseDecision.displayText`
 - `PatientResponseDecision.brokerDecision`
 - `PatientResponseDecision.nurseNotificationCreated`
+- `PatientAnnouncementEmitted.requestState`
+- `PatientAnnouncementEmitted.responseClass`
 - `NurseTask.originalPatientWording`
 - `NurseTask.aiAssistedSummary`
+- `NurseTask.requestState`
 - `AuditEvent.action`
 - `AuditEvent.outcome`
 - `AuditEvent.safetyImpact`
@@ -134,7 +168,7 @@ These fields should not be silently transformed by UI or bridge adapters.
 
 ## Patient-Facing Response Contract
 
-Patient-facing responses must come from `PatientResponseDecision`.
+Patient-facing responses must come from `PatientResponseDecision` and the emitted `PatientAnnouncementEmitted` event.
 
 Forbidden:
 
@@ -144,7 +178,7 @@ Forbidden:
 
 Allowed:
 
-- Bedside UI displays `approvedText`.
+- Bedside UI displays `displayText`.
 - Bedside UI uses `responseClass` for presentation style.
 - Bedside UI shows degraded-mode text only from an approved broker/policy response.
 
@@ -171,6 +205,7 @@ Rules:
 - Every command gets a result.
 - Failed and retrying deliveries are visible.
 - Adapter-specific payload is contained inside `payload`.
+- `BridgeCommand` carries `requestState`, `zone`, and optional `approvedAnnouncement` so adapters operate on workflow state, not freeform bedside wording.
 - Adapter-specific payload must not remove safety-critical fields from the upstream task.
 
 ## Device Health Contract
@@ -195,4 +230,3 @@ The device agent must not hide degraded or offline states from operators.
 - Whether audit events should include hash chaining for tamper evidence.
 - Whether audio metadata needs a separate contract after retention policy is decided.
 - Whether FHIR/HL7 adapter payloads should be represented as separate schemas or adapter payload examples.
-

@@ -2,6 +2,12 @@
 
 Define exactly what NORA is and is not.
 
+Product lock:
+
+- NORA is a bounded bedside request-and-status system.
+- NORA is not an open-ended bedside speaker.
+- Patient-facing output must remain limited to approved request and status messages.
+
 Current documents:
 
 - `intended-use.md`

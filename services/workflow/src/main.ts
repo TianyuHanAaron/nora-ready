@@ -6,13 +6,14 @@ import { createWorkflowServer } from "./server.js";
 
 const host = process.env.WORKFLOW_HOST ?? "0.0.0.0";
 const port = Number(process.env.WORKFLOW_PORT ?? "4010");
+const edgeAiSafetyUrl = process.env.NORA_EDGE_AI_SAFETY_URL ?? null;
 const executionMode =
-  process.env.WORKFLOW_EXECUTION_MODE ?? "in_process_stub";
+  process.env.WORKFLOW_EXECUTION_MODE ??
+  (edgeAiSafetyUrl ? "edge_ai_http" : "in_process_stub");
 const policyVersion =
   process.env.NORA_POLICY_VERSION ?? "patient-response-policy@0.1.0";
 const brokerVersion =
   process.env.NORA_BROKER_VERSION ?? "nora-broker@0.1.0";
-const edgeAiSafetyUrl = process.env.NORA_EDGE_AI_SAFETY_URL ?? null;
 const edgeAiSafetyTimeoutMs = Number(
   process.env.NORA_EDGE_AI_SAFETY_TIMEOUT_MS ?? "8000",
 );

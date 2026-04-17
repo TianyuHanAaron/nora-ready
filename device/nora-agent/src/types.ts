@@ -1,3 +1,5 @@
+import type { ResponseClass, TemplateKey } from "@nora/message-catalog";
+
 export type DeviceAssignment = {
   deviceId: string;
   wardId: string;
@@ -63,6 +65,39 @@ export type BufferedEnvelope = {
   event: BedsideInputEvent;
   attemptCount: number;
   firstBufferedAt: string;
+};
+
+export type PatientAnnouncementState =
+  | "request_received"
+  | "degraded_mode"
+  | "offline_buffered"
+  | "emergency_escalated";
+
+export type DeviceFeedbackHint = {
+  ledState:
+    | "idle"
+    | "capture_ready"
+    | "request_received"
+    | "degraded"
+    | "emergency";
+  audioCue:
+    | "none"
+    | "ready_chime"
+    | "request_received_chime"
+    | "degraded_tone"
+    | "emergency_alarm";
+};
+
+export type ApprovedPatientAnnouncement = {
+  patientAnnouncementId: string;
+  correlationId: string;
+  occurredAt: string;
+  responseClass: ResponseClass;
+  templateKey: TemplateKey;
+  displayText: string;
+  speechText?: string;
+  announcementState: PatientAnnouncementState;
+  feedback: DeviceFeedbackHint;
 };
 
 export type DeviceTransportDelivery =
@@ -154,6 +189,7 @@ export type EmergencyTriggerInput = {
 export type SubmissionResult = {
   event: BedsideInputEvent;
   delivery: DeviceTransportDelivery;
+  patientAnnouncement: ApprovedPatientAnnouncement;
   auditTrail: AuditEvent[];
 };
 

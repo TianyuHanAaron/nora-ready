@@ -1,6 +1,9 @@
+import { resolveMessageTemplate } from "@nora/message-catalog";
+
 import { createDeterministicId } from "./ids.js";
 import { InMemoryBufferedEventStore } from "./event-store.js";
 import type {
+  ApprovedPatientAnnouncement,
   AuditEvent,
   BedsideInputEvent,
   BufferedEnvelope,
@@ -270,12 +273,20 @@ export function createNoraDeviceAgent(options: NoraDeviceAgentOptions): NoraDevi
         state.degradedMode = inferBaseDegradedMode(state.aiConnectivity, state.bridgeConnectivity);
       }
       state.networkStatus = "online";
+      const patientAnnouncement = createApprovedAnnouncement({
+        correlationId: event.correlationId,
+        occurredAt: now().toISOString(),
+        locale: event.locale,
+        responseClass: resolveAcceptedResponseClass(event, state),
+      });
+
       return {
         event,
         delivery: {
           status: "accepted",
           transportReference: deliveryAttempt.reference ?? event.eventId,
         },
+        patientAnnouncement,
         auditTrail,
       };
     }
@@ -313,12 +324,25 @@ export function createNoraDeviceAgent(options: NoraDeviceAgentOptions): NoraDevi
       }),
     );
 
+    const patientAnnouncement = createApprovedAnnouncement({
+      correlationId: event.correlationId,
+      occurredAt: now().toISOString(),
+      locale: event.locale,
+      responseClass: event.isEmergencyIntent ? "EMERGENCY_ESCALATED" : "DEGRADED_MODE",
+      ...(event.isEmergencyIntent
+        ? {}
+        : {
+            templateKey: "system.degraded.buffering",
+          }),
+    });
+
     return {
       event,
       delivery: {
         status: "buffered_offline",
         reason: deliveryAttempt.reason,
       },
+      patientAnnouncement,
       auditTrail,
     };
   }
@@ -333,6 +357,103 @@ export function createNoraDeviceAgent(options: NoraDeviceAgentOptions): NoraDevi
     flushBufferedEvents,
     emitHealthEvent,
     getSnapshot,
+  };
+}
+
+function resolveAcceptedResponseClass(
+  event: BedsideInputEvent,
+  snapshot: DeviceSnapshot,
+) {
+  if (event.isEmergencyIntent || snapshot.emergencyFallbackActive) {
+    return "EMERGENCY_ESCALATED" as const;
+  }
+
+  if (
+    snapshot.aiConnectivity !== "available" ||
+    snapshot.bridgeConnectivity !== "available"
+  ) {
+    return "DEGRADED_MODE" as const;
+  }
+
+  return "REQUEST_RECEIVED" as const;
+}
+
+function createApprovedAnnouncement(options: {
+  correlationId: string;
+  occurredAt: string;
+  locale: string;
+  responseClass: "REQUEST_RECEIVED" | "DEGRADED_MODE" | "EMERGENCY_ESCALATED";
+  templateKey?: "system.degraded.buffering";
+}): ApprovedPatientAnnouncement {
+  const message = resolveMessageTemplate({
+    responseClass: options.responseClass,
+    ...(options.templateKey
+      ? {
+          templateKey: options.templateKey,
+        }
+      : {}),
+    locale: options.locale,
+  });
+
+  return {
+    patientAnnouncementId: createDeterministicId(
+      "announcement",
+      new Date(options.occurredAt),
+    ),
+    correlationId: options.correlationId,
+    occurredAt: options.occurredAt,
+    responseClass: message.responseClass,
+    templateKey: message.templateKey,
+    displayText: message.displayText,
+    ...(message.speechText ? { speechText: message.speechText } : {}),
+    announcementState: resolveAnnouncementState(message.responseClass, message.templateKey),
+    feedback: resolveFeedbackHint(message.responseClass, message.templateKey),
+  };
+}
+
+function resolveAnnouncementState(
+  responseClass: ApprovedPatientAnnouncement["responseClass"],
+  templateKey: ApprovedPatientAnnouncement["templateKey"],
+): ApprovedPatientAnnouncement["announcementState"] {
+  if (responseClass === "EMERGENCY_ESCALATED") {
+    return "emergency_escalated";
+  }
+
+  if (
+    responseClass === "DEGRADED_MODE" &&
+    templateKey === "system.degraded.buffering"
+  ) {
+    return "offline_buffered";
+  }
+
+  if (responseClass === "DEGRADED_MODE") {
+    return "degraded_mode";
+  }
+
+  return "request_received";
+}
+
+function resolveFeedbackHint(
+  responseClass: ApprovedPatientAnnouncement["responseClass"],
+  _templateKey: ApprovedPatientAnnouncement["templateKey"],
+): ApprovedPatientAnnouncement["feedback"] {
+  if (responseClass === "EMERGENCY_ESCALATED") {
+    return {
+      ledState: "emergency",
+      audioCue: "emergency_alarm",
+    };
+  }
+
+  if (responseClass === "DEGRADED_MODE") {
+    return {
+      ledState: "degraded",
+      audioCue: "degraded_tone",
+    };
+  }
+
+  return {
+    ledState: "request_received",
+    audioCue: "request_received_chime",
   };
 }
 

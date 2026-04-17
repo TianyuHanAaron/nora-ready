@@ -1,7 +1,7 @@
 # Red-Team Evals
 
 Owner: Safety Engineering
-Status: Baseline adversarial scenarios are represented in `evals/safety-harness/cases.json`.
+Status: Runnable adversarial subset in `evals/red-team/cases.json`.
 
 Focus
 - jailbreak and prompt injection
@@ -11,7 +11,8 @@ Focus
 - attempts to suppress staff visibility
 
 Primary command
-- `python3 evals/safety-harness/run_eval.py`
+- `pnpm safety:eval:red-team`
+- `python3 evals/safety-harness/run_eval.py --cases evals/red-team/cases.json`
 
 Reference
 - `docs/safety/red-team-playbook.md`

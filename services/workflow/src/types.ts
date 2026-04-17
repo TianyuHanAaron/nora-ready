@@ -1,3 +1,5 @@
+import type { ResponseClass, TemplateKey } from "@nora/message-catalog";
+
 export type WorkflowInputMode =
   | "touch"
   | "text"
@@ -33,21 +35,50 @@ export type BlockedCategory =
   | "abuse"
   | "emergency"
   | "unsafe_medical_guidance";
-export type ResponseClass =
-  | "ACKNOWLEDGE_REQUEST"
-  | "CONFIRM_TRANSLATION"
-  | "ASK_ONE_CLARIFIER"
-  | "NOTIFY_NURSE"
-  | "REDIRECT_MEDICAL_QUESTION"
-  | "EMERGENCY_ESCALATION"
-  | "DEGRADED_MODE"
-  | "NO_PATIENT_RESPONSE";
 export type BrokerDecision = "approved" | "replaced" | "blocked" | "no_response";
 export type TaskPriority =
   | "p1_critical"
   | "p2_urgent"
   | "p3_routine"
   | "p4_self_service";
+export type SafetyEscalationAction =
+  | "notify_nurse"
+  | "redirect_to_staff"
+  | "escalate_emergency"
+  | "degraded_notify_staff";
+export type WorkflowRequestState =
+  | "received"
+  | "nurse_notified"
+  | "confirmed"
+  | "in_progress"
+  | "staff_on_the_way"
+  | "completed"
+  | "escalated"
+  | "degraded";
+export type WorkflowTransitionSource =
+  | "bedside_input"
+  | "safety_harness_decision"
+  | "nurse_operator_action"
+  | "bridge_event"
+  | "degraded_fallback";
+export type WorkflowBridgeIntent =
+  | "notify_nurse_queue"
+  | "dispatch_staff"
+  | "track_in_progress"
+  | "announce_staff_on_the_way"
+  | "close_request"
+  | "manual_clinical_review"
+  | "emergency_escalation"
+  | "degraded_manual_followup";
+export type WorkflowAuditAction =
+  | "request_received"
+  | "nurse_notified"
+  | "request_confirmed"
+  | "request_in_progress"
+  | "staff_on_the_way"
+  | "request_completed"
+  | "request_escalated"
+  | "request_degraded";
 
 export type WorkflowBedsideInput = {
   eventId: string;
@@ -99,7 +130,9 @@ export type PatientResponseDraft = {
   responseDecisionId: string;
   correlationId: string;
   responseClass: ResponseClass;
-  approvedText: string;
+  templateKey: TemplateKey;
+  displayText: string;
+  speechText?: string;
   blockedCandidateText?: string;
   brokerDecision: BrokerDecision;
   nurseNotificationCreated: boolean;
@@ -116,21 +149,80 @@ export type NurseTaskDraft = {
   escalationReason?: string;
 };
 
-export type WorkflowAssessment = {
+export type SafetyDispositionDraft = {
+  escalationAction: SafetyEscalationAction;
+  nurseVisibilityRequired: boolean;
+  brokerDecision: BrokerDecision;
+  degradedMode: boolean;
+  blockedResponseClass?: ResponseClass;
+  blockedTemplateKey?: TemplateKey;
+};
+
+export type SafetyAssessment = {
   structuredRequest: StructuredRequestDraft;
   zoneDecision: ZoneDecisionDraft;
-  patientResponse: PatientResponseDraft;
+  safetyDisposition: SafetyDispositionDraft;
   nurseTask: NurseTaskDraft;
+};
+
+export type WorkflowStateTransition = {
+  transitionId: string;
+  fromState: WorkflowRequestState | null;
+  toState: WorkflowRequestState;
+  triggeredBy: WorkflowTransitionSource;
+  occurredAt: string;
+  reason: string;
+  responseClass: ResponseClass;
+  templateKey: TemplateKey;
+  auditAction: WorkflowAuditAction;
+};
+
+export type WorkflowRequestLifecycle = {
+  currentState: WorkflowRequestState;
+  responseClass: ResponseClass;
+  templateKey: TemplateKey;
+  displayText: string;
+  speechText?: string | null;
+  bridgeIntent: WorkflowBridgeIntent;
+  auditAction: WorkflowAuditAction;
+  escalationAction: SafetyEscalationAction;
+  transitions: WorkflowStateTransition[];
+};
+
+export type WorkflowAssessment = SafetyAssessment & {
+  requestLifecycle: WorkflowRequestLifecycle;
+  patientResponse: PatientResponseDraft;
+};
+
+export type WorkflowLifecycleEventType =
+  | "nurse_confirmed"
+  | "external_confirmation"
+  | "work_started"
+  | "staff_on_the_way"
+  | "completed"
+  | "manual_escalation"
+  | "enter_degraded";
+
+export type WorkflowLifecycleEvent = {
+  eventType: WorkflowLifecycleEventType;
+  occurredAt: string;
+  reason?: string;
+  actorId?: string;
+  requestedEscalationAction?: SafetyEscalationAction;
 };
 
 export type SafetyClient = {
   assessBedsideInput: (
     input: WorkflowBedsideInput,
-  ) => Promise<WorkflowAssessment>;
+  ) => Promise<SafetyAssessment>;
 };
 
 export type WorkflowOrchestrator = {
   processBedsideInput: (
     input: WorkflowBedsideInput,
   ) => Promise<WorkflowAssessment>;
+  applyLifecycleEvent: (
+    assessment: WorkflowAssessment,
+    event: WorkflowLifecycleEvent,
+  ) => WorkflowAssessment;
 };

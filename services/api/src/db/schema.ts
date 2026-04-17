@@ -1,3 +1,4 @@
+import { sql } from "drizzle-orm";
 import {
   boolean,
   integer,
@@ -11,6 +12,16 @@ import {
 } from "drizzle-orm/pg-core";
 
 export const zoneEnum = pgEnum("zone", ["green", "amber", "red"]);
+export const workflowRequestStateEnum = pgEnum("workflow_request_state", [
+  "received",
+  "nurse_notified",
+  "confirmed",
+  "in_progress",
+  "staff_on_the_way",
+  "completed",
+  "escalated",
+  "degraded",
+]);
 export const bedsideRequestStatusEnum = pgEnum("bedside_request_status", [
   "received",
   "classified",
@@ -170,6 +181,35 @@ export const policyBoundaries = pgTable(
     translationEnabled: boolean("translation_enabled").default(true).notNull(),
     voiceInputEnabled: boolean("voice_input_enabled").default(false).notNull(),
     clarifierLimit: integer("clarifier_limit").default(1).notNull(),
+    enabledLocales: text("enabled_locales")
+      .array()
+      .notNull()
+      .default(sql`ARRAY['en-AU']::text[]`),
+    enabledResponseClasses: text("enabled_response_classes")
+      .array()
+      .notNull()
+      .default(
+        sql`ARRAY[
+          'REQUEST_RECEIVED',
+          'NURSE_NOTIFIED',
+          'REQUEST_CONFIRMED',
+          'STAFF_ON_THE_WAY',
+          'REQUEST_IN_PROGRESS',
+          'REQUEST_COMPLETED',
+          'INTERPRETER_REQUESTED',
+          'EMERGENCY_ESCALATED',
+          'DEGRADED_MODE',
+          'REDIRECT_TO_STAFF',
+          'REQUEST_NOT_UNDERSTOOD',
+          'UNSUPPORTED_REQUEST'
+        ]::text[]`,
+      ),
+    messageCatalogVersion: text("message_catalog_version")
+      .default("nora-message-catalog@0.1.0")
+      .notNull(),
+    responseClassCatalogVersion: text("response_class_catalog_version")
+      .default("nora-response-class-catalog@0.1.0")
+      .notNull(),
     escalationMode: text("escalation_mode").default("nurse_visible").notNull(),
     integrationFallbackMode: text("integration_fallback_mode")
       .default("manual_export")
@@ -260,6 +300,9 @@ export const bedsideRequests = pgTable(
     structuredRequest: jsonb("structured_request").$type<
       Record<string, unknown> | null
     >(),
+    requestState: workflowRequestStateEnum("request_state")
+      .default("received")
+      .notNull(),
     status: bedsideRequestStatusEnum("status").default("received").notNull(),
     createdAt: timestamp("created_at", { withTimezone: true })
       .defaultNow()
@@ -314,8 +357,15 @@ export const patientResponseDecisions = pgTable(
       .notNull()
       .references(() => bedsideRequests.id, { onDelete: "cascade" }),
     responseClass: patientResponseClassEnum("response_class").notNull(),
+    publicResponseClass: text("public_response_class").notNull(),
+    requestState: workflowRequestStateEnum("request_state")
+      .default("received")
+      .notNull(),
+    templateKey: text("template_key").notNull(),
     approvedText: text("approved_text").notNull(),
+    speechText: text("speech_text"),
     brokerDecision: text("broker_decision").notNull(),
+    auditAction: text("audit_action"),
     nurseNotificationCreated: boolean("nurse_notification_created")
       .default(false)
       .notNull(),
@@ -330,6 +380,22 @@ export const patientResponseDecisions = pgTable(
     ).on(table.bedsideRequestId),
   }),
 );
+
+export const patientAnnouncements = pgTable("patient_announcements", {
+  id: uuid("id").defaultRandom().primaryKey(),
+  bedsideRequestId: uuid("bedside_request_id")
+    .notNull()
+    .references(() => bedsideRequests.id, { onDelete: "cascade" }),
+  requestState: workflowRequestStateEnum("request_state").notNull(),
+  responseClass: text("response_class").notNull(),
+  templateKey: text("template_key").notNull(),
+  displayText: text("display_text").notNull(),
+  speechText: text("speech_text"),
+  emittedBy: text("emitted_by").notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true })
+    .defaultNow()
+    .notNull(),
+});
 
 export const nurseTasks = pgTable("nurse_tasks", {
   id: uuid("id").defaultRandom().primaryKey(),

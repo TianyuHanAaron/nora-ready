@@ -1,8 +1,10 @@
 import { randomUUID } from "node:crypto";
 import { NextResponse } from "next/server";
 
+import { isResponseClass, isTemplateKey } from "@nora/message-catalog";
 import {
   buildFallbackSubmission,
+  buildUnrecognizedSubmission,
   buildLiveApiRequest,
   normalizeLiveAcceptedResponse,
 } from "../../../lib/bedside-machine";
@@ -18,8 +20,10 @@ type AcceptedApiJson = {
   nurseTaskId?: string;
   zone?: string;
   priority?: string;
-  patientResponseClass?: string;
-  patientMessage?: string;
+  responseClass?: string;
+  templateKey?: string;
+  displayText?: string;
+  speechText?: string | null;
 };
 
 const allowedInputModes = new Set([
@@ -68,16 +72,7 @@ function parseSubmissionInput(body: unknown): BedsideSubmissionInput | null {
 function isApprovedResponseClass(
   value: string | undefined,
 ): value is ApprovedResponseClass {
-  return (
-    value === "ACKNOWLEDGE_REQUEST" ||
-    value === "CONFIRM_TRANSLATION" ||
-    value === "ASK_ONE_CLARIFIER" ||
-    value === "NOTIFY_NURSE" ||
-    value === "REDIRECT_MEDICAL_QUESTION" ||
-    value === "EMERGENCY_ESCALATION" ||
-    value === "DEGRADED_MODE" ||
-    value === "NO_PATIENT_RESPONSE"
-  );
+  return typeof value === "string" && isResponseClass(value);
 }
 
 function isZoneKey(value: string | undefined): value is ZoneKey {
@@ -90,12 +85,10 @@ export async function POST(request: Request) {
 
   if (!input) {
     return NextResponse.json(
-      buildFallbackSubmission({
+      buildUnrecognizedSubmission({
         correlationId,
-        isEmergencyIntent: false,
-        failureMode: "edge_ai_degraded",
         reason:
-          "Bedside input was invalid. The interface is staying in degraded mode rather than pretending the request was processed.",
+          "Bedside input was not clear enough to process, so the terminal is asking for a repeat instead of pretending a request was sent.",
       }),
       { status: 400 },
     );
@@ -118,6 +111,7 @@ export async function POST(request: Request) {
           : "edge_ai_degraded",
         reason:
           "Live bedside runtime configuration is incomplete, so NORA is failing toward explicit degraded behavior.",
+        locale: input.locale,
       }),
     );
   }
@@ -149,6 +143,7 @@ export async function POST(request: Request) {
           failureMode:
             response.status >= 500 ? "edge_ai_degraded" : "bridge_degraded",
           reason: `Upstream bedside ingress returned HTTP ${response.status}.`,
+          locale: input.locale,
         }),
       );
     }
@@ -157,8 +152,10 @@ export async function POST(request: Request) {
 
     if (
       !isZoneKey(json.zone) ||
-      !isApprovedResponseClass(json.patientResponseClass) ||
-      typeof json.patientMessage !== "string" ||
+      !isApprovedResponseClass(json.responseClass) ||
+      typeof json.templateKey !== "string" ||
+      !isTemplateKey(json.templateKey) ||
+      typeof json.displayText !== "string" ||
       typeof json.priority !== "string"
     ) {
       return NextResponse.json(
@@ -168,6 +165,7 @@ export async function POST(request: Request) {
           failureMode: "edge_ai_degraded",
           reason:
             "Upstream bedside ingress returned an unexpected shape, so the UI is falling back to an approved degraded response.",
+          locale: input.locale,
         }),
       );
     }
@@ -176,8 +174,12 @@ export async function POST(request: Request) {
       normalizeLiveAcceptedResponse({
         zone: json.zone,
         priority: json.priority,
-        patientResponseClass: json.patientResponseClass,
-        patientMessage: json.patientMessage,
+        responseClass: json.responseClass,
+        templateKey: json.templateKey,
+        displayText: json.displayText,
+        ...(typeof json.speechText === "string"
+          ? { speechText: json.speechText }
+          : {}),
         correlationId,
         ...(json.bedsideRequestId
           ? {
@@ -200,6 +202,7 @@ export async function POST(request: Request) {
           ? "emergency_local_fallback"
           : "offline_buffering",
         reason: `Live bedside submission failed (${error instanceof Error ? error.message : "unknown failure"}).`,
+        locale: input.locale,
       }),
     );
   }

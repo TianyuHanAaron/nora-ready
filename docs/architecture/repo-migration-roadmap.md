@@ -52,7 +52,7 @@ nora/
 ├── docs/
 ├── evals/
 ├── infra/
-└── prompts/
+└── compose.yaml
 ```
 
 ## Roadmap Principles
@@ -77,7 +77,7 @@ Commercial-pilot foundation:
 - Product, safety, and architecture references in root docs.
 
 Final-demo scaffolding:
-- None, except prompt-pack and runbook references used to coordinate work.
+- None. Demo coordination now lives in committed docs, scripts, and scenario packs.
 
 Reversible changes:
 - Documentation and folder creation only.

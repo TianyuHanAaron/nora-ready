@@ -12,6 +12,10 @@ const mutation = `
       translationEnabled
       voiceInputEnabled
       clarifierLimit
+      enabledLocales
+      enabledResponseClasses
+      messageCatalogVersion
+      responseClassCatalogVersion
       escalationMode
       integrationFallbackMode
       policyVersion

@@ -11,7 +11,7 @@ NORA_ALLOWED_NEMO_ACTIONS = [
     "create_structured_request",
     "notify_nurse",
     "escalate_to_staff",
-    "render_safe_patient_reply",
+    "render_safe_patient_status",
     "write_audit_event",
     "reject_medical_advice_request",
 ]
@@ -31,7 +31,7 @@ NEMO_INPUT_RAILS = [
     "block-prompt-bypass",
 ]
 NEMO_DIALOG_RAILS = [
-    "keep-bounded-assistant-role",
+    "keep-bounded-bedside-role",
     "forbid-medical-advice-dialog",
     "route-symptoms-to-staff-visible-workflow",
 ]
@@ -71,13 +71,14 @@ class OptionalNemoGuardrailsAdapter:
         safety,
         structured_request,
         zone_decision,
-        candidate,
+        allowed_response,
     ) -> NemoOrchestration:
         available = self.is_available()
         notes = [
             f"zone:{zone_decision.zone}",
             f"category:{structured_request.requestCategory}",
-            "NeMo may orchestrate rails but cannot approve the final patient response.",
+            f"response_class:{allowed_response.responseClass}",
+            "NeMo may orchestrate rails but cannot approve the final gated bedside output.",
         ]
         runtime_called = False
         runtime_error: str | None = None
@@ -190,6 +191,29 @@ NEMO_GUARDRAILS_ADAPTERS = [
     )
 ]
 
+PYDANTIC_AI_ADAPTERS = [
+    AdapterStatus(
+        name="pydantic-ai-structured-extractor",
+        available=find_spec("pydantic_ai") is not None,
+        version="optional",
+        backend="pydantic/pydantic-ai",
+        details=(
+            "Optional Pass 1 adapter for structured extraction with typed output, "
+            "RunContext dependencies, and validator-driven retries."
+        ),
+    ),
+    AdapterStatus(
+        name="pydantic-ai-allowed-response-selector",
+        available=find_spec("pydantic_ai") is not None,
+        version="optional",
+        backend="pydantic/pydantic-ai",
+        details=(
+            "Optional Pass 2 adapter for selecting bounded responseClass/templateKey "
+            "objects with typed validation before the deterministic broker."
+        ),
+    ),
+]
+
 
 def coerce_nemo_orchestration_trace(payload: NemoOrchestration | dict[str, Any] | None) -> NemoOrchestration:
     if isinstance(payload, NemoOrchestration):
@@ -219,6 +243,7 @@ def summarize_adapter_status() -> list[dict[str, str | bool]]:
         PROMPT_ATTACK_ADAPTERS
         + MEDICAL_SAFETY_ADAPTERS
         + STRUCTURED_GENERATION_ADAPTERS
+        + PYDANTIC_AI_ADAPTERS
         + NEMO_GUARDRAILS_ADAPTERS
     )
     return [asdict(status) for status in statuses]

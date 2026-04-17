@@ -1,0 +1,61 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://nora.local/schemas/nurse-task-created.schema.json",
+  "title": "NurseTaskCreated",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "eventId",
+    "schemaVersion",
+    "correlationId",
+    "occurredAt",
+    "nurseTaskId",
+    "bedsideRequestId",
+    "requestState",
+    "zone",
+    "priority",
+    "status",
+    "wardId",
+    "roomId",
+    "bedId",
+    "taskTitle",
+    "requestCategory",
+    "structuredSummary"
+  ],
+  "properties": {
+    "eventId": { "type": "string" },
+    "schemaVersion": { "type": "string" },
+    "correlationId": { "type": "string" },
+    "occurredAt": { "type": "string" },
+    "nurseTaskId": { "type": "string" },
+    "bedsideRequestId": { "type": "string" },
+    "requestState": {
+      "type": "string",
+      "enum": [
+        "received",
+        "nurse_notified",
+        "confirmed",
+        "in_progress",
+        "staff_on_the_way",
+        "completed",
+        "escalated",
+        "degraded"
+      ]
+    },
+    "zone": { "type": "string", "enum": ["green", "amber", "red"] },
+    "priority": {
+      "type": "string",
+      "enum": ["p1_critical", "p2_urgent", "p3_routine", "p4_self_service"]
+    },
+    "status": {
+      "type": "string",
+      "enum": ["new", "acknowledged", "in_progress", "escalated", "completed", "cancelled"]
+    },
+    "wardId": { "type": "string" },
+    "roomId": { "type": "string" },
+    "bedId": { "type": "string" },
+    "taskTitle": { "type": "string" },
+    "requestCategory": { "type": "string" },
+    "structuredSummary": { "type": "string" }
+  }
+}

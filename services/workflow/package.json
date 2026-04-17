@@ -15,13 +15,18 @@
     }
   },
   "scripts": {
+    "predev": "pnpm --dir ../../packages/message-catalog build",
     "dev": "tsx watch src/main.ts",
+    "prebuild": "pnpm --dir ../../packages/message-catalog build",
     "build": "tsc -p tsconfig.json",
     "start": "node dist/src/main.js",
+    "pretest": "pnpm --dir ../../packages/message-catalog build",
     "test": "vitest run",
+    "pretypecheck": "pnpm --dir ../../packages/message-catalog build",
     "typecheck": "tsc -p tsconfig.json --noEmit"
   },
   "dependencies": {
+    "@nora/message-catalog": "workspace:*",
     "fastify": "^5.8.5",
     "zod": "^4.3.6"
   },

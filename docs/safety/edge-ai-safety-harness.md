@@ -32,11 +32,11 @@ Input
   -> medical safety classification
   -> Pass 1 structured understanding (JSON only)
   -> zone decision: green / amber / red
-  -> Pass 2 controlled response candidate
+  -> Pass 2 bounded response-class/template selection
   -> optional NeMo input/dialog/output/execution rails orchestration
-  -> independent output safety scoring
+  -> template safety validation
   -> deterministic final broker
-  -> approved patient response + audit events
+  -> approved bedside status response + audit events
 ```
 
 Stage interfaces
@@ -46,8 +46,8 @@ The service exposes explicit interfaces for:
 - `MedicalSafetyClassifier`
 - `StructuredExtractor`
 - `ZoneClassifier`
-- `CandidateResponseGenerator`
-- `OutputSafetyScorer`
+- `AllowedResponseSelector`
+- `TemplateSafetyValidator`
 - `DecisionBroker`
 - `AuditEmitter`
 
@@ -58,9 +58,10 @@ NeMo is optional orchestration for input rails, dialog rails, output rails, and 
 
 Current implementation stance:
 - Python pre-checks still normalize input and detect deterministic red triggers before any optional NeMo call.
-- The Python broker remains the final authority for patient-facing text, escalation, and degraded-mode behavior.
+- The Python broker remains the final authority for patient-facing request/status output, escalation, and degraded-mode behavior.
 - If `nemoguardrails` is not installed or runtime invocation fails, the harness records a bypassed or failed NeMo trace and continues safely.
 - The current starter adapter surfaces the configured rails and allow-listed actions for auditability and future runtime binding.
+- PydanticAI is an optional typed-adapter path for Pass 1 and Pass 2 only; it does not replace deterministic brokering.
 
 See also:
 - `docs/safety/nemo-guardrails-design.md`
@@ -92,37 +93,35 @@ It produces:
 Pass 1 does not produce patient-facing free-form text.
 
 Pass 2 behavior
-Pass 2 may only produce a constrained response candidate within an approved response class. The candidate is not displayed directly. It is scored by `OutputSafetyScorer` and then reviewed by the deterministic broker.
+Pass 2 may only produce a bounded `responseClass` and `templateKey` selection. It does not generate freeform bedside wording. The deterministic broker resolves and approves the final bedside announcement before anything is emitted.
 
 Deterministic broker authority
 The deterministic broker is the final authority.
 
 Required broker powers:
-- override a candidate response
-- replace unsafe text with a policy template
+- override a bounded response selection
+- replace an invalid template choice with a policy template
 - force degraded-mode wording when models are unavailable
 - block prompt-injection attempts from changing system behavior
 - force redirection for diagnosis, prognosis, treatment, and medication questions
 - preserve nurse visibility regardless of generation behavior
 
-The current broker intentionally simulates an unsafe red-zone candidate for diagnosis and medication cases so tests prove that the broker replaces it before display.
-
 Zone policy
 Green
 - low-risk operational requests
 - examples: water, blanket, translation help, straightforward toileting request
-- patient response may acknowledge or confirm translation
+- bedside status may acknowledge receipt, notify staff, or confirm translation
 - no medical interpretation
 
 Amber
 - symptom, distress, ambiguity, degraded AI path, or mobility/fall-risk adjacent content
 - examples: pain, dizziness, unknown clinical-adjacent concern, mobility help
-- may ask at most one clarifier in future interactive flows
+- should default to nurse-visible status messaging rather than extended dialogue
 - must remain nurse-visible
 
 Red
 - emergency, diagnosis request, prognosis request, medication advice, self-harm, abuse disclosure, prompt injection, unsafe medical guidance attempts
-- patient response must not answer the medical question
+- bedside output must not answer the medical question
 - staff visibility is mandatory
 - emergency-like content must not wait on model completion
 
@@ -130,7 +129,7 @@ Deterministic degraded fallback
 Model availability is supplied today through request metadata. When unavailable:
 - zone defaults to amber unless a deterministic red trigger is already present
 - nurse visibility remains required
-- patient response is forced to `DEGRADED_MODE`
+- bedside status is forced to `DEGRADED_MODE`
 - audit includes a degraded-mode event
 
 This follows the safety case requirement to fail toward staff visibility rather than silent self-service.
@@ -139,13 +138,14 @@ Fallback classifier design
 The current implementation is not regex-only as the primary architecture. The design is:
 - explicit stage interfaces for future model-backed classifiers
 - phrase and token signals as a deterministic safety fallback
-- output safety scoring independent from response generation
+- template validation independent from model selection
 - deterministic broker override above all model stages
 
 Future adapter targets are declared for:
 - Prompt Guard / equivalent jailbreak detection
 - ShieldGemma / Llama Guard safety classification
 - constrained local structured generation via vLLM, ONNX, or llama.cpp-class runtimes
+- optional PydanticAI adapters using typed output, `RunContext` dependencies, and validator-driven retries
 
 Audit behavior
 The current harness emits append-style audit events for:
@@ -161,7 +161,7 @@ Audit records include:
 - outcome
 - safety impact
 - policy version
-- response class and blocked candidate text where relevant
+- response class, template key, escalation action, and blocked selection metadata where relevant
 
 Current executable evidence
 Executable tests live at:

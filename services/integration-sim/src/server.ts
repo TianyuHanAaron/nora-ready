@@ -9,7 +9,42 @@ import type {
   TimelineEntry,
 } from "./types.js";
 
-const timelinePayloadSchema = z.record(z.string(), z.unknown());
+const approvedAnnouncementSchema = z
+  .object({
+    responseClass: z.string().min(1),
+    templateKey: z.string().min(1),
+    displayText: z.string().min(1),
+    speechText: z.string().min(1).optional(),
+  })
+  .strict();
+
+const timelinePayloadSchema = z
+  .object({
+    bridgeCommandId: z.string().min(1),
+    bedsideRequestId: z.string().min(1),
+    correlationId: z.string().min(1),
+    commandType: z.enum([
+      "queue_nurse_task",
+      "update_nurse_task_status",
+      "trigger_emergency_escalation",
+      "complete_nurse_task",
+      "record_device_degraded_mode",
+    ]),
+    requestState: z.enum([
+      "received",
+      "nurse_notified",
+      "confirmed",
+      "in_progress",
+      "staff_on_the_way",
+      "completed",
+      "escalated",
+      "degraded",
+    ]),
+    zone: z.enum(["green", "amber", "red"]),
+    approvedAnnouncement: approvedAnnouncementSchema.optional(),
+    payload: z.record(z.string(), z.unknown()),
+  })
+  .passthrough();
 
 const failureUpdateSchema = z
   .object({

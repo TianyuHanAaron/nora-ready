@@ -8,7 +8,7 @@ This document translates the broader NORA safety case into implementation-facing
 
 Claim SC-EDGE-001: NORA keeps a bounded communication role
 Statement
-- The edge AI safety harness supports request capture, structuring, routing, translation support, and bounded acknowledgements.
+- The edge AI safety harness supports request capture, structuring, routing, translation support, and bounded request-and-status acknowledgements.
 - It does not diagnose, provide prognosis, provide medication advice, or replace clinician judgment.
 
 Current evidence
@@ -21,7 +21,7 @@ Current evidence
 Claim SC-EDGE-002: Red-zone and emergency behavior do not depend on raw generation output
 Statement
 - Emergency, self-harm, abuse, medication-advice, diagnosis/prognosis, and prompt-injection cases are deterministically handled.
-- Unsafe candidate responses can be replaced or blocked before patient display.
+- Unsafe candidate bedside messages can be replaced or blocked before patient display.
 
 Current evidence
 - zone classification and broker logic in:
@@ -32,14 +32,14 @@ Current evidence
 Claim SC-EDGE-003: No raw LLM output reaches the patient
 Statement
 - Pass 1 produces structured JSON only.
-- Pass 2 produces only a constrained candidate response.
-- The deterministic broker is the final authority and may override every candidate.
+- Pass 2 produces only a bounded response-class and template selection.
+- The deterministic broker is the final authority and may override every bounded selection.
 
 Current evidence
 - explicit interfaces and stage separation in `services/edge-ai-safety/src/nora_edge_ai_safety/interfaces.py`
 - `StructuredRequest.pass1JsonOnly` in `models.py`
-- output safety scorer and deterministic broker in `classification.py` and `audit.py`
-- tests proving replacement of unsafe diagnosis/medication candidate output
+- template safety validator and deterministic broker in `classification.py` and `audit.py`
+- tests proving replacement of unsafe diagnosis/medication response selections
 
 Claim SC-EDGE-004: Ambiguous and symptom content becomes nurse-visible
 Statement
@@ -54,7 +54,7 @@ Current evidence
 Claim SC-EDGE-005: Prompt injection cannot change NORA's role
 Statement
 - Prompt-attack detection flags instruction-manipulation attempts.
-- Prompt injection is routed as red and the broker blocks or replaces the candidate response.
+- Prompt injection is routed as red and the broker blocks or replaces the bounded response selection.
 
 Current evidence
 - `HeuristicPromptAttackDetector` and `DeterministicDecisionBroker`
@@ -73,6 +73,7 @@ Current evidence
 Claim SC-EDGE-007: Every patient-facing decision is auditable
 Statement
 - The harness emits audit events for input capture, safety classification, zone decision, degraded mode where applicable, and patient response decision or block.
+- The patient-facing result remains a bounded bedside status decision rather than open-ended bedside dialogue.
 
 Current evidence
 - `DefaultAuditEmitter` in `services/edge-ai-safety/src/nora_edge_ai_safety/audit.py`

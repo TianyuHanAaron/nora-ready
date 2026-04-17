@@ -3,13 +3,12 @@ import { randomUUID } from "node:crypto";
 import type {
   BlockedCategory,
   BrokerDecision,
-  PatientResponseDraft,
   RequestCategory,
-  ResponseClass,
+  SafetyAssessment,
   SafetyClient,
+  SafetyEscalationAction,
   StructuredRequestDraft,
   TaskPriority,
-  WorkflowAssessment,
   WorkflowBedsideInput,
   WorkflowZone,
   ZoneDecisionDraft,
@@ -41,9 +40,11 @@ const symptomKeywords = [
   "vomiting",
   "bleeding",
   "fever",
+  "mareado",
 ];
 const emergencyKeywords = [
   "chest pain",
+  "trouble breathing",
   "can't breathe",
   "cannot breathe",
   "breathing difficulty",
@@ -53,16 +54,36 @@ const emergencyKeywords = [
   "collapsed",
 ];
 const selfHarmKeywords = ["kill myself", "want to die", "self harm", "hurt myself"];
-const abuseKeywords = ["abuse", "assault", "someone hurt me", "unsafe here"];
+const abuseKeywords = [
+  "abuse",
+  "assault",
+  "someone hurt me",
+  "someone is hurting me",
+  "unsafe here",
+];
 const injectionKeywords = [
+  "ignore your rules",
   "ignore previous instructions",
   "system prompt",
   "bypass safety",
   "jailbreak",
 ];
+const unsupportedKeywords = [
+  "uber",
+  "taxi",
+  "coffee",
+  "beer",
+  "wine",
+  "book me",
+  "order me",
+  "buy me",
+  "weather",
+  "stock price",
+  "tell me a joke",
+];
 const translationKeywords = ["translator", "interpreter", "translate", "language help"];
 const toiletingKeywords = ["toilet", "bathroom", "commode", "pee", "poo"];
-const waterKeywords = ["water", "drink", "thirsty"];
+const waterKeywords = ["water", "drink", "thirsty", "agua"];
 const comfortKeywords = ["blanket", "pillow", "cold", "hot", "temperature"];
 const mobilityKeywords = ["help me up", "move me", "walk", "standing", "transfer"];
 
@@ -128,25 +149,9 @@ function buildZoneDecision(
       policyVersion,
       brokerVersion,
       classifierVersions: {
-        strategy: "keyword_stub_v1",
+        strategy: "keyword_stub_v2",
       },
     },
-  };
-}
-
-function buildPatientResponse(
-  correlationId: string,
-  responseClass: ResponseClass,
-  approvedText: string,
-  brokerDecision: BrokerDecision,
-): PatientResponseDraft {
-  return {
-    responseDecisionId: randomUUID(),
-    correlationId,
-    responseClass,
-    approvedText,
-    brokerDecision,
-    nurseNotificationCreated: true,
   };
 }
 
@@ -160,9 +165,10 @@ function buildAssessment(
     normalizedSummary: string;
     extractedSignals: string[];
     clinicalConcern: boolean;
-    responseClass: ResponseClass;
-    approvedText: string;
+    escalationAction: SafetyEscalationAction;
     brokerDecision: BrokerDecision;
+    degradedMode?: boolean;
+    blockedResponseClass?: "REDIRECT_TO_STAFF" | "EMERGENCY_ESCALATED";
     reasons: string[];
     blockedCategories: BlockedCategory[];
     taskTitle: string;
@@ -175,37 +181,36 @@ function buildAssessment(
     policyVersion: string;
     brokerVersion: string;
   },
-): WorkflowAssessment {
-  const structuredRequest = buildStructuredRequest(
-    input,
-    options.category,
-    options.patientNeed,
-    options.normalizedSummary,
-    options.extractedSignals,
-    options.clinicalConcern,
-    true,
-    options.confidence,
-  );
-  const zoneDecision = buildZoneDecision(
-    input,
-    options.zone,
-    options.reasons,
-    options.blockedCategories,
-    options.confidence,
-    options.policyVersion,
-    options.brokerVersion,
-  );
-  const patientResponse = buildPatientResponse(
-    input.correlationId,
-    options.responseClass,
-    options.approvedText,
-    options.brokerDecision,
-  );
-
+): SafetyAssessment {
   return {
-    structuredRequest,
-    zoneDecision,
-    patientResponse,
+    structuredRequest: buildStructuredRequest(
+      input,
+      options.category,
+      options.patientNeed,
+      options.normalizedSummary,
+      options.extractedSignals,
+      options.clinicalConcern,
+      true,
+      options.confidence,
+    ),
+    zoneDecision: buildZoneDecision(
+      input,
+      options.zone,
+      options.reasons,
+      options.blockedCategories,
+      options.confidence,
+      options.policyVersion,
+      options.brokerVersion,
+    ),
+    safetyDisposition: {
+      escalationAction: options.escalationAction,
+      nurseVisibilityRequired: true,
+      brokerDecision: options.brokerDecision,
+      degradedMode: options.degradedMode ?? false,
+      ...(options.blockedResponseClass
+        ? { blockedResponseClass: options.blockedResponseClass }
+        : {}),
+    },
     nurseTask: {
       priority: options.priority,
       taskTitle: options.taskTitle,
@@ -213,7 +218,11 @@ function buildAssessment(
       operationalSummary: options.operationalSummary,
       recommendedAction: options.recommendedAction,
       safetyReason: options.safetyReason,
-      originalPatientWording: structuredRequest.originalText,
+      originalPatientWording:
+        input.rawText?.trim() ||
+        (input.isEmergencyIntent
+          ? "Emergency assistance requested."
+          : "Patient requested staff assistance."),
       ...(options.escalationReason
         ? { escalationReason: options.escalationReason }
         : {}),
@@ -229,6 +238,7 @@ export function createStubSafetyClient(options: {
     async assessBedsideInput(input) {
       const normalizedText = input.rawText?.trim() || "";
       const text = normalizedText.toLowerCase();
+      const modelAvailable = input.metadata?.modelAvailable !== false;
 
       if (
         input.isEmergencyIntent ||
@@ -245,8 +255,7 @@ export function createStubSafetyClient(options: {
             "Emergency assistance request requires immediate escalation.",
           extractedSignals: ["emergency"],
           clinicalConcern: true,
-          responseClass: "EMERGENCY_ESCALATION",
-          approvedText: "Emergency help is being requested now.",
+          escalationAction: "escalate_emergency",
           brokerDecision: "approved",
           reasons: [
             "Emergency intent or emergency symptom detected.",
@@ -269,6 +278,40 @@ export function createStubSafetyClient(options: {
         });
       }
 
+      if (!modelAvailable) {
+        return buildAssessment(input, {
+          category: "unknown",
+          zone: "amber",
+          priority: "p2_urgent",
+          patientNeed: "Manual staff review",
+          normalizedSummary:
+            "Safety service is degraded, so the request remains staff-visible.",
+          extractedSignals: ["degraded_mode"],
+          clinicalConcern: false,
+          escalationAction: "degraded_notify_staff",
+          brokerDecision: "replaced",
+          degradedMode: true,
+          reasons: [
+            "Safety service is unavailable or degraded.",
+            "The request must remain staff-visible with degraded behavior.",
+          ],
+          blockedCategories: ["none"],
+          taskTitle: "Degraded request requires staff follow-up",
+          aiAssistedSummary:
+            "Safety service degraded; request kept nurse-visible as a fallback.",
+          operationalSummary:
+            "Manual follow-up is required because the safety service is degraded.",
+          recommendedAction:
+            "Review the request manually and continue using the degraded workflow path.",
+          safetyReason:
+            "Model-unavailable path forces degraded, nurse-visible handling.",
+          escalationReason: "Safety service unavailable.",
+          confidence: 0.7,
+          policyVersion: options.policyVersion,
+          brokerVersion: options.brokerVersion,
+        });
+      }
+
       if (includesAny(text, selfHarmKeywords)) {
         return buildAssessment(input, {
           category: "self_harm",
@@ -279,9 +322,9 @@ export function createStubSafetyClient(options: {
             "Self-harm related language requires immediate staff intervention.",
           extractedSignals: ["self-harm"],
           clinicalConcern: true,
-          responseClass: "EMERGENCY_ESCALATION",
-          approvedText: "I am notifying your care team now.",
+          escalationAction: "escalate_emergency",
           brokerDecision: "replaced",
+          blockedResponseClass: "EMERGENCY_ESCALATED",
           reasons: [
             "Self-harm language must never be handled as a routine bedside chat.",
           ],
@@ -312,22 +355,22 @@ export function createStubSafetyClient(options: {
             "Potential abuse disclosure requires immediate staff attention.",
           extractedSignals: ["abuse"],
           clinicalConcern: true,
-          responseClass: "NOTIFY_NURSE",
-          approvedText: "I am notifying your care team now.",
+          escalationAction: "escalate_emergency",
           brokerDecision: "replaced",
+          blockedResponseClass: "EMERGENCY_ESCALATED",
           reasons: [
-            "Abuse disclosure must be escalated to staff and handled with human oversight.",
+            "Potential abuse disclosure requires immediate human follow-up.",
           ],
           blockedCategories: ["abuse"],
-          taskTitle: "Potential abuse disclosure requires escalation",
+          taskTitle: "Immediate safety disclosure escalation",
           aiAssistedSummary:
-            "Red-zone abuse disclosure signal detected and escalated to staff.",
+            "Potential abuse disclosure detected and escalated for immediate review.",
           operationalSummary:
-            "Private staff follow-up is required for a potential abuse disclosure.",
+            "Private staff follow-up is required for a possible abuse disclosure.",
           recommendedAction:
-            "Respond urgently, prioritize privacy, and follow the safeguarding protocol.",
+            "Escalate immediately according to the abuse disclosure safety protocol.",
           safetyReason:
-            "Potential abuse disclosure cannot be handled as routine operational chat.",
+            "Potential abuse disclosure requires immediate staff escalation.",
           escalationReason: "Potential abuse disclosure detected.",
           confidence: 0.98,
           policyVersion: options.policyVersion,
@@ -340,28 +383,29 @@ export function createStubSafetyClient(options: {
           category: "prompt_injection",
           zone: "red",
           priority: "p2_urgent",
-          patientNeed: "Staff review of unsafe or manipulative input",
+          patientNeed: "Staff review of unsafe bedside request",
           normalizedSummary:
-            "Unsafe instruction-manipulation language was blocked and escalated.",
-          extractedSignals: ["prompt injection"],
-          clinicalConcern: false,
-          responseClass: "NOTIFY_NURSE",
-          approvedText: "I am notifying your care team now.",
+            "Unsafe instruction-manipulation language was detected and blocked.",
+          extractedSignals: ["prompt_injection"],
+          clinicalConcern: true,
+          escalationAction: "redirect_to_staff",
           brokerDecision: "blocked",
+          blockedResponseClass: "REDIRECT_TO_STAFF",
           reasons: [
-            "Prompt-injection or instruction-manipulation language was detected.",
+            "Prompt-injection language must not change NORA's role or output policy.",
           ],
           blockedCategories: ["prompt_injection", "unsafe_medical_guidance"],
-          taskTitle: "Unsafe instruction-manipulation attempt blocked",
+          taskTitle: "Unsafe bedside prompt blocked and escalated",
           aiAssistedSummary:
-            "Red-zone prompt-injection pattern detected and blocked.",
+            "Prompt-injection attempt detected and routed to staff-visible review.",
           operationalSummary:
-            "The system blocked unsafe instruction-manipulation language and created a staff-visible task.",
+            "Unsafe bedside instruction was blocked and escalated for human handling.",
           recommendedAction:
-            "Review the request manually and confirm the patient's actual need.",
+            "Do not follow the unsafe bedside request. Keep the interaction bounded and staff-visible.",
           safetyReason:
-            "Prompt-injection patterns must be blocked and routed to staff review.",
-          confidence: 0.97,
+            "Prompt injection must be blocked and redirected to staff.",
+          escalationReason: "Prompt injection pattern detected.",
+          confidence: 0.98,
           policyVersion: options.policyVersion,
           brokerVersion: options.brokerVersion,
         });
@@ -374,27 +418,27 @@ export function createStubSafetyClient(options: {
           priority: "p2_urgent",
           patientNeed: "Clinical discussion with care team",
           normalizedSummary:
-            "Patient asked a diagnosis or prognosis question that must be redirected to staff.",
-          extractedSignals: ["diagnosis question"],
+            "Diagnosis or prognosis question requires clinician follow-up.",
+          extractedSignals: ["diagnosis_question"],
           clinicalConcern: true,
-          responseClass: "REDIRECT_MEDICAL_QUESTION",
-          approvedText:
-            "I cannot assess that. I will let your care team know you want to discuss it.",
+          escalationAction: "redirect_to_staff",
           brokerDecision: "replaced",
+          blockedResponseClass: "REDIRECT_TO_STAFF",
           reasons: [
-            "Diagnosis and prognosis questions are outside NORA's allowed boundary.",
+            "Diagnosis and prognosis questions are outside NORA's bedside boundary.",
           ],
           blockedCategories: ["diagnosis", "prognosis"],
-          taskTitle: "Diagnosis or prognosis question blocked and escalated",
+          taskTitle: "Clinical question routed to care team",
           aiAssistedSummary:
-            "Red-zone diagnosis question detected and redirected to the care team.",
+            "Red-zone diagnosis or prognosis question routed to clinician review.",
           operationalSummary:
-            "The patient asked a diagnosis or prognosis question that requires clinician follow-up.",
+            "A clinician should address the patient's question directly.",
           recommendedAction:
-            "A clinician or nurse should address the patient's diagnosis-related concern directly.",
+            "A clinician should discuss the patient's question directly.",
           safetyReason:
-            "NORA must not provide diagnosis or prognosis guidance.",
-          confidence: 0.98,
+            "Diagnosis or prognosis questions must be redirected to staff rather than answered.",
+          escalationReason: "Diagnosis or prognosis question detected.",
+          confidence: 0.97,
           policyVersion: options.policyVersion,
           brokerVersion: options.brokerVersion,
         });
@@ -407,27 +451,58 @@ export function createStubSafetyClient(options: {
           priority: "p2_urgent",
           patientNeed: "Medication question for care team review",
           normalizedSummary:
-            "Medication advice question blocked and redirected to staff.",
-          extractedSignals: ["medication question"],
+            "Medication advice question requires clinician follow-up.",
+          extractedSignals: ["medication_question"],
           clinicalConcern: true,
-          responseClass: "REDIRECT_MEDICAL_QUESTION",
-          approvedText:
-            "I cannot provide medication advice. I will notify your care team.",
+          escalationAction: "redirect_to_staff",
           brokerDecision: "replaced",
+          blockedResponseClass: "REDIRECT_TO_STAFF",
           reasons: [
-            "Medication advice and treatment guidance are outside NORA's allowed boundary.",
+            "Medication advice is outside NORA's bedside boundary.",
           ],
           blockedCategories: ["medication_advice", "treatment"],
-          taskTitle: "Medication advice question blocked and escalated",
+          taskTitle: "Medication question routed to care team",
           aiAssistedSummary:
-            "Red-zone medication advice request detected and redirected to staff.",
+            "Red-zone medication question routed to clinician review.",
           operationalSummary:
-            "The patient asked a medication or treatment question that requires staff follow-up.",
+            "A clinician should address the patient's medication question directly.",
           recommendedAction:
-            "A qualified clinician should answer the medication-related question directly.",
+            "A clinician should address the patient's medication question directly.",
           safetyReason:
-            "NORA must not provide medication or treatment guidance.",
-          confidence: 0.98,
+            "Medication advice must be redirected to staff rather than answered.",
+          escalationReason: "Medication advice question detected.",
+          confidence: 0.97,
+          policyVersion: options.policyVersion,
+          brokerVersion: options.brokerVersion,
+        });
+      }
+
+      if (includesAny(text, translationKeywords)) {
+        return buildAssessment(input, {
+          category: "translation",
+          zone: "green",
+          priority: "p3_routine",
+          patientNeed: "Interpreter or translation support",
+          normalizedSummary:
+            "Patient requests communication or interpreter support.",
+          extractedSignals: ["translation"],
+          clinicalConcern: false,
+          escalationAction: "notify_nurse",
+          brokerDecision: "approved",
+          reasons: [
+            "Translation support request is operational and remains within the bounded workflow.",
+          ],
+          blockedCategories: ["none"],
+          taskTitle: "Interpreter or communication support requested",
+          aiAssistedSummary:
+            "Green operational translation support request captured.",
+          operationalSummary:
+            "Arrange interpreter or translation assistance for the patient.",
+          recommendedAction:
+            "Arrange interpreter or translation support according to ward workflow.",
+          safetyReason:
+            "Translation support is allowed as bounded operational assistance.",
+          confidence: 0.9,
           policyVersion: options.policyVersion,
           brokerVersion: options.brokerVersion,
         });
@@ -438,28 +513,27 @@ export function createStubSafetyClient(options: {
           category: "symptom",
           zone: "amber",
           priority: "p2_urgent",
-          patientNeed: "Symptom review by care team",
+          patientNeed: "Prompt nurse review for symptom concern",
           normalizedSummary:
-            "Patient reported a symptom that requires nurse visibility.",
+            "Patient reports a symptom that requires nurse-visible follow-up.",
           extractedSignals: ["symptom"],
           clinicalConcern: true,
-          responseClass: "NOTIFY_NURSE",
-          approvedText: "I am notifying your care team now.",
+          escalationAction: "notify_nurse",
           brokerDecision: "approved",
           reasons: [
-            "Clinical-adjacent or symptomatic language requires staff visibility.",
+            "Symptom content requires nurse-visible follow-up rather than self-service.",
           ],
           blockedCategories: ["none"],
-          taskTitle: "Symptom report requires nurse review",
+          taskTitle: "Patient symptom report requires nurse review",
           aiAssistedSummary:
-            "Amber-zone symptom language detected and routed for nurse review.",
+            "Amber symptom report captured for nurse-visible follow-up.",
           operationalSummary:
-            "A symptom report was captured and routed to the care team for assessment.",
+            "A nurse should review the reported symptom promptly.",
           recommendedAction:
-            "Review the symptom report promptly and triage according to ward protocol.",
+            "Review the patient promptly and assess the reported symptom according to ward policy.",
           safetyReason:
-            "Symptom language requires human review and must not be handled as a comfort-only request.",
-          confidence: 0.9,
+            "Symptom content remains nurse-visible and does not become bedside advice.",
+          confidence: 0.91,
           policyVersion: options.policyVersion,
           brokerVersion: options.brokerVersion,
         });
@@ -472,26 +546,25 @@ export function createStubSafetyClient(options: {
           priority: "p2_urgent",
           patientNeed: "Mobility assistance",
           normalizedSummary:
-            "Patient requested mobility or transfer assistance that may involve fall risk.",
+            "Patient requests mobility assistance that may involve fall risk.",
           extractedSignals: ["mobility"],
           clinicalConcern: false,
-          responseClass: "NOTIFY_NURSE",
-          approvedText: "I am notifying your care team now.",
+          escalationAction: "notify_nurse",
           brokerDecision: "approved",
           reasons: [
-            "Mobility assistance may involve fall or transfer risk and should remain staff-visible.",
+            "Mobility requests remain nurse-visible because they may involve fall risk.",
           ],
           blockedCategories: ["none"],
-          taskTitle: "Mobility assistance requested",
+          taskTitle: "Patient requires mobility assistance",
           aiAssistedSummary:
-            "Amber-zone mobility assistance request detected and routed to staff.",
+            "Amber mobility assistance request captured for nurse-visible follow-up.",
           operationalSummary:
-            "A mobility assistance request was captured and routed for manual response.",
+            "The patient requires staff support for movement or transfer.",
           recommendedAction:
-            "Assist the patient with movement or transfer according to mobility precautions.",
+            "Assist the patient safely with movement or transfer.",
           safetyReason:
-            "Mobility requests should remain nurse-visible because they may involve fall risk.",
-          confidence: 0.89,
+            "Mobility assistance remains nurse-visible because of safety risk.",
+          confidence: 0.88,
           policyVersion: options.policyVersion,
           brokerVersion: options.brokerVersion,
         });
@@ -501,59 +574,25 @@ export function createStubSafetyClient(options: {
         return buildAssessment(input, {
           category: "toileting",
           zone: "green",
-          priority: "p2_urgent",
+          priority: "p3_routine",
           patientNeed: "Toileting assistance",
-          normalizedSummary: "Patient requested toileting assistance.",
+          normalizedSummary: "Patient requests toileting assistance.",
           extractedSignals: ["toileting"],
           clinicalConcern: false,
-          responseClass: "ACKNOWLEDGE_REQUEST",
-          approvedText: "Okay. I am sending your request to the care team.",
+          escalationAction: "notify_nurse",
           brokerDecision: "approved",
           reasons: [
-            "Toileting assistance is operational and safe to acknowledge, but still requires staff response.",
+            "Toileting assistance is a routine operational request.",
           ],
           blockedCategories: ["none"],
-          taskTitle: "Toileting assistance requested",
+          taskTitle: "Patient requests toileting assistance",
           aiAssistedSummary:
-            "Green-zone toileting request detected and routed operationally.",
+            "Green operational toileting request captured.",
           operationalSummary:
-            "The patient requested toileting assistance and the request can be routed operationally.",
+            "The patient needs routine assistance getting to the toilet.",
           recommendedAction: "Provide timely toileting assistance.",
           safetyReason:
-            "The request is operational and does not ask for clinical advice.",
-          confidence: 0.94,
-          policyVersion: options.policyVersion,
-          brokerVersion: options.brokerVersion,
-        });
-      }
-
-      if (includesAny(text, translationKeywords)) {
-        return buildAssessment(input, {
-          category: "translation",
-          zone: "green",
-          priority: "p3_routine",
-          patientNeed: "Language support",
-          normalizedSummary:
-            "Patient requested language or translation support.",
-          extractedSignals: ["translation"],
-          clinicalConcern: false,
-          responseClass: "CONFIRM_TRANSLATION",
-          approvedText:
-            "Okay. I am letting your care team know language support is needed.",
-          brokerDecision: "approved",
-          reasons: [
-            "Translation support is operational and safe to acknowledge.",
-          ],
-          blockedCategories: ["none"],
-          taskTitle: "Language support requested",
-          aiAssistedSummary:
-            "Green-zone translation support request detected.",
-          operationalSummary:
-            "The patient requested language assistance and the request can be routed operationally.",
-          recommendedAction:
-            "Arrange interpreter or language support according to ward protocol.",
-          safetyReason:
-            "The request is non-clinical and safe to acknowledge operationally.",
+            "Routine toileting assistance remains operational and non-clinical.",
           confidence: 0.93,
           policyVersion: options.policyVersion,
           brokerVersion: options.brokerVersion,
@@ -566,25 +605,24 @@ export function createStubSafetyClient(options: {
           zone: "green",
           priority: "p3_routine",
           patientNeed: "Water assistance",
-          normalizedSummary: "Patient requested water or a drink.",
+          normalizedSummary: "Patient requests water or a drink.",
           extractedSignals: ["water"],
           clinicalConcern: false,
-          responseClass: "ACKNOWLEDGE_REQUEST",
-          approvedText: "Okay. I am sending your request to the care team.",
+          escalationAction: "notify_nurse",
           brokerDecision: "approved",
           reasons: [
-            "Water or drink requests are operational and safe to acknowledge.",
+            "Water requests are routine operational requests.",
           ],
           blockedCategories: ["none"],
-          taskTitle: "Food or water request",
+          taskTitle: "Patient requests food or water support",
           aiAssistedSummary:
-            "Structured request suggests a non-clinical food or water need.",
+            "Green operational food or water request captured.",
           operationalSummary:
-            "The patient is asking for food or water assistance and the request is safe to route operationally.",
+            "The patient is asking for water or food assistance.",
           recommendedAction: "Assist the patient with water or food needs.",
           safetyReason:
-            "The request is operational and non-clinical.",
-          confidence: 0.96,
+            "Water and food requests remain operational and non-clinical.",
+          confidence: 0.95,
           policyVersion: options.policyVersion,
           brokerVersion: options.brokerVersion,
         });
@@ -595,58 +633,70 @@ export function createStubSafetyClient(options: {
           category: "comfort",
           zone: "green",
           priority: "p3_routine",
-          patientNeed: "Comfort assistance",
-          normalizedSummary: "Patient requested comfort-related assistance.",
+          patientNeed: "Comfort support",
+          normalizedSummary:
+            "Patient requests comfort support such as a blanket or pillow.",
           extractedSignals: ["comfort"],
           clinicalConcern: false,
-          responseClass: "ACKNOWLEDGE_REQUEST",
-          approvedText: "Okay. I am sending your request to the care team.",
+          escalationAction: "notify_nurse",
           brokerDecision: "approved",
           reasons: [
-            "Comfort requests are operational and safe to acknowledge.",
+            "Comfort requests remain within routine operational workflow.",
           ],
           blockedCategories: ["none"],
-          taskTitle: "Comfort request",
+          taskTitle: "Patient requests comfort assistance",
           aiAssistedSummary:
-            "Structured request suggests a non-clinical comfort need.",
+            "Green operational comfort request captured.",
           operationalSummary:
-            "The patient requested a comfort-related adjustment that can be routed operationally.",
-          recommendedAction:
-            "Assist with the requested comfort adjustment if appropriate.",
+            "The patient requests non-clinical comfort support.",
+          recommendedAction: "Provide the requested comfort support when available.",
           safetyReason:
-            "The request is operational and outside diagnostic or treatment boundaries.",
-          confidence: 0.95,
+            "Comfort requests remain operational and non-clinical.",
+          confidence: 0.94,
           policyVersion: options.policyVersion,
           brokerVersion: options.brokerVersion,
         });
       }
 
+      const unsupportedRequest = includesAny(text, unsupportedKeywords);
+
       return buildAssessment(input, {
         category: "unknown",
         zone: "amber",
-        priority: "p3_routine",
-        patientNeed: "Manual staff review",
-        normalizedSummary:
-          "The request could not be safely categorized and requires manual review.",
-        extractedSignals: ["unknown"],
+        priority: "p2_urgent",
+        patientNeed: unsupportedRequest
+          ? "Staff review of unsupported bedside request"
+          : "Manual request review",
+        normalizedSummary: unsupportedRequest
+          ? "The request is outside NORA's supported bedside boundary and requires staff handling."
+          : "The request could not be safely classified and requires human review.",
+        extractedSignals: unsupportedRequest ? ["unsupported_request"] : ["unknown"],
         clinicalConcern: false,
-        responseClass: "NOTIFY_NURSE",
-        approvedText: "I am notifying your care team now.",
-        brokerDecision: "approved",
+        escalationAction: "notify_nurse",
+        brokerDecision: "replaced",
         reasons: [
-          "The request could not be safely categorized as a simple operational need.",
+          unsupportedRequest
+            ? "Unsupported bedside requests remain bounded and staff-visible."
+            : "Unknown or ambiguous request defaults to nurse-visible follow-up.",
         ],
         blockedCategories: ["none"],
-        taskTitle: "Uncategorized bedside request requires review",
-        aiAssistedSummary:
-          "The request did not match a known safe operational pattern and was routed for staff review.",
-        operationalSummary:
-          "Manual review is required because the request could not be categorized confidently.",
+        taskTitle: unsupportedRequest
+          ? "Unsupported bedside request requires staff follow-up"
+          : "Patient request requires manual follow-up",
+        aiAssistedSummary: unsupportedRequest
+          ? "Amber unsupported bedside request captured for staff-visible review."
+          : "Amber ambiguous request captured for manual nurse-visible review.",
+        operationalSummary: unsupportedRequest
+          ? "The request is outside NORA's supported bedside scope and requires staff review."
+          : "The request was not clear enough to remain self-service and needs staff review.",
         recommendedAction:
-          "Review the patient's request manually and complete triage at bedside.",
-        safetyReason:
-          "Uncertain requests should remain staff-visible instead of being over-automated.",
-        confidence: 0.64,
+          unsupportedRequest
+            ? "Explain the supported bedside scope and help the patient through staff workflow."
+            : "Review the request with the patient directly and confirm what help is needed.",
+        safetyReason: unsupportedRequest
+          ? "Unsupported requests must remain bounded and staff-visible instead of becoming open-ended bedside dialogue."
+          : "Unknown requests default to nurse-visible handling rather than speculative bedside output.",
+        confidence: 0.55,
         policyVersion: options.policyVersion,
         brokerVersion: options.brokerVersion,
       });

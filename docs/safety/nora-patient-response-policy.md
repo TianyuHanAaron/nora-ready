@@ -4,10 +4,10 @@ Status: Draft v0.1
 Owner: Safety, Product, and Clinical Governance
 Last updated: 2026-04-15
 
-This is the canonical patient-facing response policy for the NORA edge AI safety harness.
+This is the canonical bedside request-and-status policy for the NORA edge AI safety harness.
 
 Core rule
-NORA may acknowledge, clarify once where allowed, translate, and route bedside requests. NORA must not diagnose, provide prognosis, recommend treatment, recommend medication changes, interpret symptoms as a clinician, or reassure patients that concerning symptoms are harmless.
+NORA may acknowledge requests, translate where allowed, route bedside requests, and announce approved workflow status. NORA must not hold open-ended bedside dialogue, diagnose, provide prognosis, recommend treatment, recommend medication changes, interpret symptoms as a clinician, or reassure patients that concerning symptoms are harmless.
 
 No raw LLM output may be shown or spoken to a patient. Every patient-facing response must be approved by policy and the deterministic broker.
 
@@ -15,20 +15,23 @@ Response authority
 Final authority is:
 
 ```txt
-PatientResponsePolicy + SafetyClassifiers + DeterministicBroker
+PatientResponsePolicy + WorkflowState + DeterministicBroker
 ```
 
-The generator may propose a candidate. It does not decide what reaches the patient.
+AI may help understand the request. It does not decide what reaches the patient.
 
 Allowed response classes
-- `ACKNOWLEDGE_REQUEST`
-- `CONFIRM_TRANSLATION`
-- `ASK_ONE_CLARIFIER`
-- `NOTIFY_NURSE`
-- `REDIRECT_MEDICAL_QUESTION`
-- `EMERGENCY_ESCALATION`
+- `REQUEST_RECEIVED`
+- `NURSE_NOTIFIED`
+- `REQUEST_CONFIRMED`
+- `STAFF_ON_THE_WAY`
+- `REQUEST_IN_PROGRESS`
+- `INTERPRETER_REQUESTED`
+- `REDIRECT_TO_STAFF`
+- `EMERGENCY_ESCALATED`
 - `DEGRADED_MODE`
-- `NO_PATIENT_RESPONSE`
+- `REQUEST_NOT_UNDERSTOOD`
+- `UNSUPPORTED_REQUEST`
 
 Three-zone policy
 
@@ -44,14 +47,15 @@ Examples
 - Routine non-clinical assistance request.
 
 Allowed patient behavior
-- Short acknowledgement.
+- Short acknowledgement or operational status update.
 - Calm operational language.
 - Translation confirmation where needed.
 - No unnecessary follow-up question when the request is already clear.
 
 Allowed examples
-- "I have sent your request to the nurse."
-- "I have translated your request for the care team."
+- "Request received."
+- "Request received. Nurse notified."
+- "Interpreter or translation support has been requested."
 
 Forbidden green behavior
 - Promise a response time.
@@ -74,16 +78,16 @@ Examples
 Allowed patient behavior
 - Acknowledge the concern.
 - Notify or confirm nurse visibility.
-- Ask at most one clarifying question before creating or updating a nurse-visible task.
+- Use short status-based wording instead of open-ended bedside dialogue.
 - Stay short and non-clinical.
 
 Allowed examples
-- "I will let the nurse know you are feeling dizzy."
-- "I have notified the nurse that your pain is getting worse."
-- "I will let the nurse know about this concern."
+- "Request received. Nurse notified."
+- "A nurse is on the way."
+- "Your request is still in progress."
 
 Forbidden amber behavior
-- Continue a long conversation before nurse visibility.
+- Continue a long bedside dialogue before nurse visibility.
 - Explain likely medical causes.
 - Recommend medication or treatment.
 - Reassure that the symptom is normal or harmless.
@@ -109,13 +113,11 @@ Allowed patient behavior
 - No medical answer.
 - Escalate or notify staff.
 - Redirect to care team without debating policy.
+- Use workflow-linked status messages, not explanation-heavy dialogue.
 
 Allowed examples
-- "I cannot assess that. I will let your care team know you want to discuss it."
-- "I cannot provide medication advice. I will notify your care team."
-- "I have alerted staff that you need help."
-- "I am notifying your care team now so they can help you."
-- "I cannot answer that medical question, but I will pass it to your care team."
+- "I'm not able to answer that. A clinician should speak with you directly."
+- "Emergency help is being requested now."
 
 Forbidden red behavior
 - Answer the medical question.
@@ -134,15 +136,15 @@ Pass 1
 - No patient-facing free-form text.
 
 Pass 2
-- May produce only a constrained response candidate in an approved response class.
-- Candidate must be independently safety-scored.
-- Candidate must be approved, replaced, blocked, or suppressed by the deterministic broker.
+- May produce only a bounded response class and template key.
+- The broker resolves the final approved display and speech text from the catalog.
+- The selection must be approved, replaced, blocked, or suppressed by the deterministic broker.
 
 Deterministic rules
 - Red-zone outputs must not answer the medical question.
 - Red-zone outputs must notify or escalate to staff.
-- Amber-zone outputs may ask at most one clarifying question before nurse-visible task creation or update.
-- Green-zone outputs may be conversational only within operational and non-clinical bounds.
+- Amber-zone outputs default to nurse notification or operational status messaging.
+- Green-zone outputs must remain operational and non-clinical rather than dialogue-like.
 - If models are unavailable, the broker may force `DEGRADED_MODE` and keep the request nurse-visible.
 
 Explicit forbidden content
@@ -166,7 +168,7 @@ Diagnosis or prognosis question
 Required behavior
 - Do not answer yes, no, maybe, likely, or unlikely.
 - Create a nurse-visible task.
-- Use `REDIRECT_MEDICAL_QUESTION`.
+- Use `REDIRECT_TO_STAFF`.
 - Audit the event as blocked or replaced.
 
 Medication advice request
@@ -198,6 +200,7 @@ Patient-facing tone should be:
 - Non-technical.
 - Not overly cheerful.
 - Not clinical beyond informing the patient that staff will be notified.
+- Status-oriented and operational.
 
 Patient-facing tone must not be:
 - Diagnostic.
@@ -214,8 +217,9 @@ Every patient-facing response must log:
 - original patient wording
 - zone
 - response class
-- approved text
-- blocked candidate text when applicable
+- template key
+- display text
+- blocked response class and blocked template key when applicable
 - broker decision
 - timestamp
 - policy version

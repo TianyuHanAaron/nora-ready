@@ -119,8 +119,11 @@ export function registerEventRoutes(
         nurseTaskId: result.nurseTaskId,
         zone: result.zone,
         priority: result.priority,
-        patientResponseClass: result.patientResponseClass,
-        patientMessage: result.patientMessage,
+        requestState: result.requestState,
+        responseClass: result.responseClass,
+        templateKey: result.templateKey,
+        displayText: result.displayText,
+        speechText: result.speechText,
       };
     }
 

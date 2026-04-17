@@ -1,6 +1,12 @@
+export type { ResponseClass, TemplateKey } from "@nora/message-catalog";
+
 export { createWorkflowOrchestrator } from "./orchestrator.js";
 export { createWorkflowServer } from "./server.js";
 export { createHttpSafetyClient } from "./http-safety-client.js";
+export {
+  applyWorkflowLifecycleEvent,
+  createWorkflowAssessmentFromSafety,
+} from "./state-machine.js";
 export {
   coerceWorkflowExecutionMode,
   createSafetyClientForExecutionMode,
@@ -13,14 +19,24 @@ export type {
   NurseTaskDraft,
   PatientResponseDraft,
   RequestCategory,
-  ResponseClass,
+  SafetyAssessment,
   SafetyClient,
+  SafetyDispositionDraft,
+  SafetyEscalationAction,
   StructuredRequestDraft,
   TaskPriority,
   WorkflowAssessment,
   WorkflowBedsideInput,
+  WorkflowBridgeIntent,
+  WorkflowLifecycleEvent,
+  WorkflowLifecycleEventType,
   WorkflowInputMode,
   WorkflowOrchestrator,
+  WorkflowRequestLifecycle,
+  WorkflowRequestState,
+  WorkflowStateTransition,
+  WorkflowTransitionSource,
   WorkflowZone,
+  WorkflowAuditAction,
   ZoneDecisionDraft,
 } from "./types.js";

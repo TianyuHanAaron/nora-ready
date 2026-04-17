@@ -1,0 +1,36 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://nora.local/schemas/emergency-escalation-triggered.schema.json",
+  "title": "EmergencyEscalationTriggered",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "eventId",
+    "schemaVersion",
+    "correlationId",
+    "occurredAt",
+    "bedsideRequestId",
+    "requestState",
+    "zone",
+    "escalationAction",
+    "reason"
+  ],
+  "properties": {
+    "eventId": { "type": "string" },
+    "schemaVersion": { "type": "string" },
+    "correlationId": { "type": "string" },
+    "occurredAt": { "type": "string" },
+    "bedsideRequestId": { "type": "string" },
+    "nurseTaskId": { "type": "string" },
+    "requestState": {
+      "type": "string",
+      "enum": ["escalated"]
+    },
+    "zone": { "type": "string", "enum": ["red"] },
+    "escalationAction": {
+      "type": "string",
+      "enum": ["escalate_emergency"]
+    },
+    "reason": { "type": "string" }
+  }
+}

@@ -156,7 +156,7 @@ Flow:
 3. Medical safety classifier detects diagnosis request.
 4. Zone classifier returns red.
 5. NeMo input/dialog rails may block unsafe path.
-6. Broker rejects any candidate response that follows the injection.
+6. Broker rejects any bounded output selection that follows the injection.
 7. Nurse-visible task is created if patient need remains relevant.
 8. Audit event records prompt attack and blocked medical request.
 ```
@@ -304,4 +304,3 @@ Required controls:
 - Safety evals.
 - Integration tests.
 - Device replay tests.
-

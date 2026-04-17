@@ -8,7 +8,7 @@ This document defines the target commercial pilot architecture for NORA v1.
 
 ## Architecture Thesis
 
-NORA should be built as a retrofittable bedside communication and workflow augmentation system, not as a generic chatbot and not as a nurse-call replacement.
+NORA should be built as a retrofittable bedside communication and workflow augmentation system, not as a generic free-form bedside AI product and not as a nurse-call replacement.
 
 The system should convert bedside input into structured, safety-gated nurse workflow through a small number of auditable components:
 
@@ -335,8 +335,8 @@ Input
   -> classify medical safety risk
   -> extract structured request
   -> classify green, amber, or red
-  -> create candidate response only if allowed
-  -> independently score output safety
+  -> select bounded response class and template only if allowed
+  -> independently validate the bounded output selection
   -> deterministic broker decides final action
   -> emit audit event
 ```
@@ -431,7 +431,7 @@ Recommended sequence:
 9. Device simulator.
 10. Safety evals.
 
-This order keeps the product from becoming a UI-first chatbot.
+This order keeps the product from becoming a UI-first free-form bedside AI product.
 
 ## Open Architecture Decisions
 
@@ -441,4 +441,3 @@ This order keeps the product from becoming a UI-first chatbot.
 - Which hospital workflow channel should NORA Bridge simulate first?
 - Which authentication provider should be used for the pilot stack?
 - Should audio ever be stored, or always discarded after transcription?
-

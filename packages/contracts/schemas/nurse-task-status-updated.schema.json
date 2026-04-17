@@ -1,0 +1,55 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://nora.local/schemas/nurse-task-status-updated.schema.json",
+  "title": "NurseTaskStatusUpdated",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "eventId",
+    "schemaVersion",
+    "correlationId",
+    "occurredAt",
+    "nurseTaskId",
+    "requestState",
+    "previousStatus",
+    "newStatus"
+  ],
+  "properties": {
+    "eventId": { "type": "string" },
+    "schemaVersion": { "type": "string" },
+    "correlationId": { "type": "string" },
+    "occurredAt": { "type": "string" },
+    "nurseTaskId": { "type": "string" },
+    "requestState": {
+      "type": "string",
+      "enum": [
+        "received",
+        "nurse_notified",
+        "confirmed",
+        "in_progress",
+        "staff_on_the_way",
+        "completed",
+        "escalated",
+        "degraded"
+      ]
+    },
+    "previousStatus": {
+      "type": "string",
+      "enum": ["new", "acknowledged", "in_progress", "escalated", "completed", "cancelled"]
+    },
+    "newStatus": {
+      "type": "string",
+      "enum": ["new", "acknowledged", "in_progress", "escalated", "completed", "cancelled"]
+    },
+    "reason": { "type": "string" },
+    "actor": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "id"],
+      "properties": {
+        "type": { "type": "string" },
+        "id": { "type": "string" }
+      }
+    }
+  }
+}

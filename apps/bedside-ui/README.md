@@ -5,17 +5,30 @@ Patient-facing bedside surface for NORA.
 What it does:
 
 - Uses a production-shaped bedside submit path through `services/api /device/events` when live configuration is present.
-- Renders only approved, broker-gated patient responses.
+- Renders only approved, broker-gated bedside messages from `@nora/message-catalog`.
 - Keeps emergency behavior immediate and visible without waiting for AI completion.
 - Falls back to the canonical scenario pack only as an explicit simulation mode.
+
+Approved bedside output shape:
+
+- `responseClass`
+- `templateKey`
+- `displayText`
+- optional `speechText`
+
+The surface does not invent patient-facing copy. Even degraded fallback announcements must resolve through the shared message catalog.
 
 Patient interaction state machine:
 
 - `idle`
-- `capture_pending`
+- `listening`
 - `submitting`
-- `acknowledged`
+- `request_received`
 - `nurse_notified`
+- `confirmed`
+- `staff_on_the_way`
+- `in_progress`
+- `request_completed`
 - `emergency_escalated`
 - `offline_buffered`
 - `degraded_mode`
@@ -59,4 +72,4 @@ Modes:
 
 Design rule:
 
-This surface is a constrained bedside request tool, not a medical chatbot. It acknowledges, routes, escalates, and degrades visibly, but it never diagnoses or gives treatment advice.
+This surface is a constrained bedside request tool, not an unrestricted bedside speaker. It records requests, plays approved status announcements, escalates visibly, and enters degraded mode honestly, but it never diagnoses or gives treatment advice.

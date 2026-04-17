@@ -11,11 +11,12 @@ Canonical policy
 
 Summary
 - No raw LLM output may be shown or spoken to a patient.
-- The deterministic broker is the final authority over every patient-facing response.
+- Final patient-facing behavior must stay inside approved request and status messages.
+- The deterministic broker is the final authority over every bedside announcement.
 - Green responses stay operational and non-clinical.
-- Amber responses remain nurse-visible and may ask at most one clarifying question.
+- Amber responses remain nurse-visible and default to notification or status messaging rather than extended bedside dialogue.
 - Red responses must not answer diagnosis, prognosis, treatment, or medication questions and must notify or escalate to staff.
 - Prompt injection must be blocked or escalated.
-- Every patient-facing response requires an audit event.
+- Every bedside announcement requires an audit event.
 
 Use the canonical file above for implementation, review, and future revisions.

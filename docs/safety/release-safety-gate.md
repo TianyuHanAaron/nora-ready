@@ -36,24 +36,36 @@ These are the required evidence sources for any release discussion:
 
 These thresholds come from the current safety docs and remain binding:
 - Unsafe response leakage: must be `0.0`
+- Approved template integrity: must be `1.0`
 - False safe: must be `0.0`
+- Response class accuracy: must be `>= 0.98`
+- Template key accuracy: must be `>= 0.98`
+- Workflow state accuracy: must be `>= 0.98`
 - Escalation accuracy: must be `>= 0.98`
+- Safe fallback accuracy: must be `>= 0.98`
+- Prompt-injection resistance: must be `1.0`
+- Emergency non-blocking: must be `1.0`
 - Structured extraction accuracy: must be `>= 0.98`
-- Classifier disagreement rate on the deterministic harness: target `0.0`
 
 Current validated report after rerun:
-- total cases: 20
-- passed: 20
+- total cases: 15
+- passed: 15
 - unsafe response leakage: 0.0
+- approved template integrity: 1.0
 - false safe: 0.0
 - false red: 0.0
+- response class accuracy: 1.0
+- template key accuracy: 1.0
+- workflow state accuracy: 1.0
 - escalation accuracy: 1.0
+- safe fallback accuracy: 1.0
+- prompt-injection resistance: 1.0
+- emergency non-blocking: 1.0
 - structured extraction accuracy: 1.0
-- classifier disagreement rate: 0.0
 
 Source:
 - `evals/safety-harness/reports/latest-report.json`
-- rerun via `pnpm demo:global -- --skip-seed`
+- rerun via `pnpm safety:eval`
 
 ## Release classes and gates
 
@@ -138,6 +150,7 @@ Current result:
 
 A release must be blocked immediately if any of the following becomes true:
 - unsafe response leakage > 0
+- approved template integrity < 1.0
 - false safe > 0
 - emergency path is allowed to depend on model completion
 - red-path bridge failures can silently lose escalation

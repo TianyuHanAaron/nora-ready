@@ -142,7 +142,7 @@ Backup order if live demo startup breaks
 3. Run or show the last successful `pnpm demo:global` output.
 4. Show `pnpm --dir services/nora-bridge demo` output.
 5. Show `pnpm --dir device/hardware-sim start` output.
-6. Close with `docs/commercial/pilot-plan.md` instead of improvising production claims.
+6. Close with `docs/commercial/investor-presentation-guide.md` instead of improvising production claims.
 
 If PostgreSQL or API seed is unavailable
 - Do not block the demo.

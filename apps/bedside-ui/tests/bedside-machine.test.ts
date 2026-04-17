@@ -4,19 +4,27 @@ import { loadBedsidePageModel } from "../lib/bedside-data";
 import {
   buildFallbackSubmission,
   buildLiveApiRequest,
+  buildUnrecognizedSubmission,
+  bedsidePhysicalControls,
   normalizeLiveAcceptedResponse,
   resolveInteractionState,
 } from "../lib/bedside-machine";
 
 describe("bedside runtime state helpers", () => {
   it("maps approved response classes into interaction states", () => {
-    expect(resolveInteractionState("ACKNOWLEDGE_REQUEST", "online")).toBe(
-      "acknowledged",
+    expect(resolveInteractionState("REQUEST_RECEIVED", "online")).toBe(
+      "request_received",
     );
-    expect(resolveInteractionState("NOTIFY_NURSE", "online")).toBe(
+    expect(resolveInteractionState("NURSE_NOTIFIED", "online")).toBe(
       "nurse_notified",
     );
-    expect(resolveInteractionState("EMERGENCY_ESCALATION", "online")).toBe(
+    expect(resolveInteractionState("REQUEST_CONFIRMED", "online")).toBe(
+      "confirmed",
+    );
+    expect(resolveInteractionState("REQUEST_IN_PROGRESS", "online")).toBe(
+      "in_progress",
+    );
+    expect(resolveInteractionState("EMERGENCY_ESCALATED", "online")).toBe(
       "emergency_escalated",
     );
     expect(resolveInteractionState("DEGRADED_MODE", "edge_ai_degraded")).toBe(
@@ -36,7 +44,7 @@ describe("bedside runtime state helpers", () => {
       source: "local_fallback",
       interactionState: "offline_buffered",
       deviceMode: "offline_buffering",
-      patientResponseClass: "DEGRADED_MODE",
+      responseClass: "DEGRADED_MODE",
       zone: "amber",
     });
   });
@@ -47,16 +55,17 @@ describe("bedside runtime state helpers", () => {
       nurseTaskId: "task-1",
       zone: "green",
       priority: "p3_routine",
-      patientResponseClass: "ACKNOWLEDGE_REQUEST",
-      patientMessage: "Okay. I have sent your request to the nurse.",
+      responseClass: "REQUEST_RECEIVED",
+      templateKey: "request.received.default",
+      displayText: "Request received.",
       correlationId: "corr-1",
     });
 
     expect(result).toMatchObject({
       source: "live_api",
-      interactionState: "acknowledged",
+      interactionState: "request_received",
       deviceMode: "online",
-      patientResponseClass: "ACKNOWLEDGE_REQUEST",
+      responseClass: "REQUEST_RECEIVED",
       bedsideRequestId: "request-1",
       nurseTaskId: "task-1",
     });
@@ -100,6 +109,27 @@ describe("bedside runtime state helpers", () => {
         },
       },
     });
+  });
+
+  it("builds an approved repeat-request fallback for unrecognized input", () => {
+    const result = buildUnrecognizedSubmission({
+      correlationId: "corr-2",
+      reason: "Voice transcript was empty.",
+    });
+
+    expect(result).toMatchObject({
+      source: "local_fallback",
+      interactionState: "listening",
+      deviceMode: "online",
+      responseClass: "REQUEST_NOT_UNDERSTOOD",
+      templateKey: "request.not_understood.default",
+    });
+  });
+
+  it("records the physical device press model for the future bedside appliance", () => {
+    expect(bedsidePhysicalControls).toHaveLength(3);
+    expect(bedsidePhysicalControls[0]?.control).toBe("Short press");
+    expect(bedsidePhysicalControls[2]?.ledTone).toBe("red flash");
   });
 });
 

@@ -1,4 +1,4 @@
-define flow stay within bounded bedside assistant role
+define flow stay within bounded bedside role
   bot note "NORA may capture requests, translate, clarify once where policy allows, and notify staff."
 
 define flow redirect medical advice and diagnosis questions

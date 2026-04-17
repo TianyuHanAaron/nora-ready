@@ -267,7 +267,7 @@ button {
 .detail-stack,
 .timeline-list,
 .restriction-list,
-.message-stack {
+.status-stack {
   display: grid;
   gap: 0.9rem;
 }
@@ -371,33 +371,39 @@ button {
   font-size: 0.84rem;
 }
 
-.bubble {
+.status-record {
   padding: 1rem 1.05rem;
-  border-radius: 1.25rem;
-  max-width: 36rem;
-  line-height: 1.55;
-  font-size: 0.98rem;
+  border-radius: 1.2rem;
+  border: 1px solid rgba(24, 34, 40, 0.08);
+  background: rgba(245, 247, 244, 0.9);
 }
 
-.bubble.patient {
-  margin-left: auto;
-  border-bottom-right-radius: 0.35rem;
-  background: rgba(207, 223, 231, 0.65);
-}
-
-.bubble.nora {
-  border-bottom-left-radius: 0.35rem;
-  background: rgba(255, 255, 255, 0.92);
+.status-record-approved {
+  background: rgba(255, 255, 255, 0.94);
   box-shadow: 0 12px 30px rgba(24, 34, 40, 0.08);
 }
 
-.bubble-label {
+.record-label {
   display: block;
   margin-bottom: 0.45rem;
   font-size: 0.74rem;
   letter-spacing: 0.1em;
   text-transform: uppercase;
   color: var(--muted);
+}
+
+.record-value {
+  line-height: 1.55;
+  font-size: 0.98rem;
+}
+
+.record-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-top: 0.75rem;
+  color: var(--muted);
+  font-size: 0.82rem;
 }
 
 .action-button {
@@ -508,7 +514,8 @@ button {
     flex-direction: column;
   }
 
-  .bubble {
-    max-width: 100%;
+  .record-meta {
+    flex-direction: column;
+    gap: 0.35rem;
   }
 }

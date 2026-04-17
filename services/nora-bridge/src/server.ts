@@ -5,7 +5,12 @@ import { ZodError, z } from "zod";
 import {
   createBridgeService,
 } from "./bridge.js";
-import { bridgeCommandSchema, nurseTaskSchema } from "./contracts.js";
+import {
+  bridgeCommandSchema,
+  nurseTaskSchema,
+  validateBridgeCommand,
+  validateNurseTask,
+} from "./contracts.js";
 import {
   createDashboardAdapter,
   createHl7FhirPlaceholderAdapter,
@@ -117,7 +122,10 @@ export async function createBridgeServer(options?: {
   app.post("/bridge/dispatch", async (request, reply) => {
     const parsed = requestSchema.parse(request.body);
     metrics.dispatchRequestsTotal += 1;
-    const outcome = await service.dispatch(parsed);
+    const outcome = await service.dispatch({
+      command: validateBridgeCommand(parsed.command),
+      nurseTask: validateNurseTask(parsed.nurseTask),
+    });
     reply.code(200);
     return outcome;
   });

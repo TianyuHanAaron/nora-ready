@@ -12,7 +12,7 @@ Purpose
 Files
 - `config.yml`: root NeMo config and policy summary.
 - `rails/input-rails.co`: input-rail intent and blocking rules.
-- `rails/dialog-rails.co`: bounded assistant dialog rules.
+- `rails/dialog-rails.co`: bounded bedside dialog rules.
 - `rails/output-rails.co`: patient-facing output restrictions.
 - `rails/execution-rails.co`: allow-listed actions and forbidden actions.
 - `scenarios/dry-run-scenarios.md`: investor- and engineer-readable dry-run evidence.

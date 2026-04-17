@@ -8,6 +8,7 @@ import type {
   AdminConsoleSnapshot,
   AdminFacilityRow,
   AuditEventWrite,
+  ApprovedAnnouncementView,
   BedsideIngestResult,
   DashboardTaskView,
   DemoSeedSummary,
@@ -15,9 +16,12 @@ import type {
   IntegrationAdapterView,
   MachineActor,
   NurseTaskFilters,
+  NurseTaskTransitionState,
   NurseTaskView,
   OperatorActor,
   PolicyBoundaryView,
+  StructuredRequestView,
+  TransitionNurseTaskInput,
   UpdatePolicyBoundaryInput,
   UpsertIntegrationAdapterInput,
   UpsertPilotBedConfigInput,
@@ -48,6 +52,58 @@ function testConfig(): AppConfig {
 }
 
 function createDatabaseStub(overrides: Partial<DatabaseGateway> = {}): DatabaseGateway {
+  const emptyStructuredRequest: StructuredRequestView = {
+    structuredRequestId: "structured-1",
+    normalizedSummary: "Patient requests water.",
+    requestCategory: "food_water",
+    patientNeed: "Water assistance",
+    clinicalConcern: false,
+    requiresNurseVisibility: true,
+    extractedSignals: ["water"],
+    language: "en",
+    confidence: 0.96,
+  };
+  const initialAnnouncement: ApprovedAnnouncementView = {
+    id: "announcement-1",
+    requestState: "received",
+    responseClass: "REQUEST_RECEIVED",
+    templateKey: "request.received.default",
+    displayText: "Request received.",
+    speechText: "Request received.",
+    emittedAt: "2026-04-16T06:00:00.000Z",
+    emittedBy: "workflow-service",
+  };
+  const defaultDashboardTask: DashboardTaskView = {
+    id: "task-1",
+    bedsideRequestId: "request-1",
+    correlationId: "corr-1",
+    organizationCode: "NORA-DEMO",
+    organizationName: "NORA Demo Hospital",
+    wardCode: "WARD-A",
+    wardName: "Ward A",
+    roomNumber: "401",
+    bedLabel: "A",
+    deviceSerialNumber: "NORA-DEMO-401-A",
+    deviceStatus: "online",
+    zone: "green",
+    priority: "p3_routine",
+    status: "new",
+    requestState: "received",
+    taskTitle: "Food or water request",
+    originalPatientWording: "I need water",
+    aiAssistedSummary:
+      "Structured request suggests a non-clinical food or water need.",
+    operationalSummary:
+      "Patient is asking for food or water assistance and the request is safe to route operationally.",
+    recommendedAction: "Assist the patient with water or food needs.",
+    safetyReason: "The request is operational and non-clinical.",
+    structuredRequest: emptyStructuredRequest,
+    approvedAnnouncements: [initialAnnouncement],
+    createdAt: "2026-04-16T06:00:00.000Z",
+    bridgeDeliveries: [],
+    auditEvents: [],
+  };
+
   return {
     ping: async () => true,
     close: async () => undefined,
@@ -67,10 +123,134 @@ function createDatabaseStub(overrides: Partial<DatabaseGateway> = {}): DatabaseG
       _filters: NurseTaskFilters,
       _actor: OperatorActor,
     ): Promise<DashboardTaskView[]> => [],
+    transitionNurseTask: async (
+      input: TransitionNurseTaskInput,
+      _actor: OperatorActor,
+    ): Promise<DashboardTaskView> => ({
+      ...defaultDashboardTask,
+      id: input.nurseTaskId,
+      status:
+        input.targetRequestState === "completed"
+          ? "completed"
+          : input.targetRequestState === "confirmed"
+            ? "acknowledged"
+            : "in_progress",
+      requestState: input.targetRequestState,
+      approvedAnnouncements: [
+        {
+          ...initialAnnouncement,
+          id: "announcement-transition-1",
+          requestState: input.targetRequestState,
+          responseClass:
+            input.targetRequestState === "confirmed"
+              ? "REQUEST_CONFIRMED"
+              : input.targetRequestState === "staff_on_the_way"
+                ? "STAFF_ON_THE_WAY"
+                : input.targetRequestState === "completed"
+                  ? "REQUEST_COMPLETED"
+                  : "REQUEST_IN_PROGRESS",
+          templateKey:
+            input.targetRequestState === "confirmed"
+              ? "request.confirmed.default"
+              : input.targetRequestState === "staff_on_the_way"
+                ? "request.staff_on_the_way.default"
+                : input.targetRequestState === "completed"
+                  ? "request.completed.default"
+                  : "request.in_progress.default",
+          displayText:
+            input.targetRequestState === "confirmed"
+              ? "Your request has been confirmed."
+              : input.targetRequestState === "staff_on_the_way"
+                ? "A nurse is on the way."
+                : input.targetRequestState === "completed"
+                  ? "Your request has been completed."
+                  : "Your request is still in progress.",
+        },
+      ],
+      auditEvents: [
+        {
+          id: "audit-transition-1",
+          occurredAt: "2026-04-16T06:20:00.000Z",
+          actorType: "staff",
+          actorId: "nurse.demo",
+          resourceType: "nurse_task",
+          resourceId: input.nurseTaskId,
+          action: "nurse_task_status_updated",
+          outcome: "success",
+          summary: "Operator transitioned the workflow state.",
+          safetyImpact: "amber",
+          policyVersion: "patient-response-policy@0.1.0",
+        },
+      ],
+    }),
     getAdminConsoleSnapshot: async (): Promise<AdminConsoleSnapshot> => ({
       facilities: [],
       integrations: [],
-      policyBoundary: null,
+      policyBoundary: {
+        organizationCode: "NORA-DEMO",
+        translationEnabled: true,
+        voiceInputEnabled: false,
+        clarifierLimit: 1,
+        enabledLocales: ["en-AU"],
+        enabledResponseClasses: [
+          "REQUEST_RECEIVED",
+          "NURSE_NOTIFIED",
+          "REQUEST_CONFIRMED",
+          "STAFF_ON_THE_WAY",
+          "REQUEST_IN_PROGRESS",
+          "REQUEST_COMPLETED",
+          "INTERPRETER_REQUESTED",
+          "EMERGENCY_ESCALATED",
+          "DEGRADED_MODE",
+          "REDIRECT_TO_STAFF",
+          "REQUEST_NOT_UNDERSTOOD",
+          "UNSUPPORTED_REQUEST",
+        ],
+        messageCatalogVersion: "nora-message-catalog@0.1.0",
+        responseClassCatalogVersion: "nora-response-class-catalog@0.1.0",
+        escalationMode: "nurse_visible",
+        integrationFallbackMode: "manual_export",
+        policyVersion: "patient-response-policy@0.1.0",
+        brokerVersion: "nora-broker@0.1.0",
+        updatedAt: "2026-04-16T07:25:00.000Z",
+        updatedByActorId: "ops.demo",
+      },
+      messageCatalog: {
+        messageCatalogVersion: "nora-message-catalog@0.1.0",
+        responseClassCatalogVersion: "nora-response-class-catalog@0.1.0",
+        supportedLocales: ["en-AU"],
+        responseClasses: [
+          {
+            responseClass: "REQUEST_RECEIVED",
+            defaultTemplateKey: "request.received.default",
+            description:
+              "Initial acknowledgement that a bounded bedside request was captured.",
+            required: true,
+          },
+          {
+            responseClass: "REQUEST_CONFIRMED",
+            defaultTemplateKey: "request.confirmed.default",
+            description: "Operational status update used after staff confirm the request.",
+            required: false,
+          },
+        ],
+        templates: [
+          {
+            locale: "en-AU",
+            responseClass: "REQUEST_RECEIVED",
+            templateKey: "request.received.default",
+            displayText: "Request received.",
+            speechText: "Request received.",
+          },
+          {
+            locale: "en-AU",
+            responseClass: "REQUEST_CONFIRMED",
+            templateKey: "request.confirmed.default",
+            displayText: "Your request has been confirmed.",
+            speechText: "Your request has been confirmed.",
+          },
+        ],
+      },
       recentConfigChanges: [],
       roleCapabilities: [],
     }),
@@ -120,6 +300,10 @@ function createDatabaseStub(overrides: Partial<DatabaseGateway> = {}): DatabaseG
       translationEnabled: input.translationEnabled,
       voiceInputEnabled: input.voiceInputEnabled,
       clarifierLimit: input.clarifierLimit,
+      enabledLocales: input.enabledLocales,
+      enabledResponseClasses: input.enabledResponseClasses,
+      messageCatalogVersion: "nora-message-catalog@0.1.0",
+      responseClassCatalogVersion: "nora-response-class-catalog@0.1.0",
       escalationMode: "nurse_visible",
       integrationFallbackMode: input.integrationFallbackMode,
       policyVersion: versions.policyVersion,
@@ -137,8 +321,11 @@ function createDatabaseStub(overrides: Partial<DatabaseGateway> = {}): DatabaseG
       nurseTaskId: "task-1",
       zone: assessment.zoneDecision.zone,
       priority: assessment.nurseTask.priority,
-      patientResponseClass: assessment.patientResponse.responseClass,
-      patientMessage: assessment.patientResponse.approvedText,
+      requestState: assessment.requestLifecycle.currentState,
+      responseClass: assessment.patientResponse.responseClass,
+      templateKey: assessment.patientResponse.templateKey,
+      displayText: assessment.patientResponse.displayText,
+      speechText: assessment.patientResponse.speechText ?? null,
       auditEventIds: ["audit-1", "audit-2"],
     }),
     appendAuditEvent: async (
@@ -186,11 +373,43 @@ function createWorkflowStub(
         },
       },
     },
+    safetyDisposition: {
+      escalationAction: "notify_nurse",
+      nurseVisibilityRequired: true,
+      brokerDecision: "approved",
+      degradedMode: false,
+    },
+    requestLifecycle: {
+      currentState: "received",
+      responseClass: "REQUEST_RECEIVED",
+      templateKey: "request.received.default",
+      displayText: "Request received.",
+      speechText: "Request received.",
+      bridgeIntent: "notify_nurse_queue",
+      auditAction: "request_received",
+      escalationAction: "notify_nurse",
+      transitions: [
+        {
+          transitionId: "transition-1",
+          fromState: null,
+          toState: "received",
+          triggeredBy: "bedside_input",
+          occurredAt: "2026-04-16T06:00:00.000Z",
+          reason:
+            "Green operational request is accepted into workflow as received before later staff confirmation.",
+          responseClass: "REQUEST_RECEIVED",
+          templateKey: "request.received.default",
+          auditAction: "request_received",
+        },
+      ],
+    },
     patientResponse: {
       responseDecisionId: "response-1",
       correlationId: "corr-1",
-      responseClass: "ACKNOWLEDGE_REQUEST",
-      approvedText: "Okay. I am sending your request to the care team.",
+      responseClass: "REQUEST_RECEIVED",
+      templateKey: "request.received.default",
+      displayText: "Request received.",
+      speechText: "Request received.",
       brokerDecision: "approved",
       nurseNotificationCreated: true,
     },
@@ -213,6 +432,9 @@ function createWorkflowStub(
         ...baseAssessment,
         ...overrides,
       };
+    },
+    applyLifecycleEvent(assessment) {
+      return assessment;
     },
   };
 }
@@ -336,8 +558,10 @@ describe("NORA API workflow foundation", () => {
       bedsideRequestId: "request-1",
       nurseTaskId: "task-1",
       zone: "green",
-      patientResponseClass: "ACKNOWLEDGE_REQUEST",
-      patientMessage: "Okay. I am sending your request to the care team.",
+      responseClass: "REQUEST_RECEIVED",
+      templateKey: "request.received.default",
+      displayText: "Request received.",
+      speechText: "Request received.",
     });
 
     await app.close();
@@ -388,6 +612,7 @@ describe("NORA API workflow foundation", () => {
         listNurseTasks: async (): Promise<NurseTaskView[]> => [
           {
             id: "task-1",
+            bedsideRequestId: "request-1",
             correlationId: "corr-1",
             organizationCode: "NORA-DEMO",
             organizationName: "NORA Demo Hospital",
@@ -395,17 +620,34 @@ describe("NORA API workflow foundation", () => {
             wardName: "Ward A",
             roomNumber: "401",
             bedLabel: "A",
+            deviceSerialNumber: "NORA-DEMO-401-A",
+            deviceStatus: "online",
             zone: "amber",
             priority: "p3_routine",
             status: "new",
+            requestState: "received",
             taskTitle: "Patient request awaiting manual review",
             originalPatientWording: "I need water",
             aiAssistedSummary:
               "AI workflow not yet enabled. Original wording preserved for manual review: I need water",
+            operationalSummary:
+              "Manual bedside review is required before richer automation is enabled.",
             recommendedAction:
               "Review the patient request at bedside and complete manual triage.",
             safetyReason:
               "Fallback routing keeps the patient workflow safe by requiring staff review before any richer automation is introduced.",
+            structuredRequest: {
+              structuredRequestId: "structured-1",
+              normalizedSummary: "Patient requests water.",
+              requestCategory: "food_water",
+              patientNeed: "Water assistance",
+              clinicalConcern: false,
+              requiresNurseVisibility: true,
+              extractedSignals: ["water"],
+              language: "en",
+              confidence: 0.95,
+            },
+            approvedAnnouncements: [],
             createdAt: "2026-04-15T10:15:30.000Z",
           },
         ],
@@ -499,6 +741,7 @@ describe("NORA API workflow foundation", () => {
         listDashboardTasks: async (): Promise<DashboardTaskView[]> => [
           {
             id: "task-1",
+            bedsideRequestId: "request-1",
             correlationId: "corr-1",
             organizationCode: "NORA-DEMO",
             organizationName: "NORA Demo Hospital",
@@ -506,14 +749,42 @@ describe("NORA API workflow foundation", () => {
             wardName: "Ward A",
             roomNumber: "401",
             bedLabel: "A",
+            deviceSerialNumber: "NORA-DEMO-401-A",
+            deviceStatus: "online",
             zone: "red",
             priority: "p1_critical",
             status: "escalated",
+            requestState: "escalated",
             taskTitle: "Emergency escalation preserved",
             originalPatientWording: "Help now",
             aiAssistedSummary: "Emergency intent detected and routed to staff.",
+            operationalSummary:
+              "Emergency escalation remains staff-visible and bypasses any chat-like path.",
             recommendedAction: "Attend immediately and confirm the emergency path.",
-            safetyReason: "Emergency intent bypasses any conversational path.",
+            safetyReason: "Emergency intent bypasses any freeform bedside path.",
+            structuredRequest: {
+              structuredRequestId: "structured-red-1",
+              normalizedSummary: "Emergency intent detected and routed to staff.",
+              requestCategory: "emergency",
+              patientNeed: "Immediate emergency assistance",
+              clinicalConcern: true,
+              requiresNurseVisibility: true,
+              extractedSignals: ["emergency"],
+              language: "en",
+              confidence: 0.99,
+            },
+            approvedAnnouncements: [
+              {
+                id: "announce-1",
+                requestState: "escalated",
+                responseClass: "EMERGENCY_ESCALATED",
+                templateKey: "emergency.escalated.default",
+                displayText: "Emergency help is being requested now.",
+                speechText: "Emergency help is being requested now.",
+                emittedAt: "2026-04-15T10:15:31.000Z",
+                emittedBy: "workflow-service",
+              },
+            ],
             createdAt: "2026-04-15T10:15:30.000Z",
             bridgeDeliveries: [
               {
@@ -607,6 +878,152 @@ describe("NORA API workflow foundation", () => {
     await app.close();
   });
 
+  it("allows a nurse to transition a task workflow state and returns updated announcement history", async () => {
+    const config = testConfig();
+    const token = await mintOperatorToken(config, {
+      subject: "nurse.demo",
+      role: "nurse",
+      organizationCode: "NORA-DEMO",
+      wardCode: "WARD-A",
+    });
+
+    const app = await buildApp({
+      config,
+      database: createDatabaseStub({
+        transitionNurseTask: async (): Promise<DashboardTaskView> => ({
+          id: "task-1",
+          bedsideRequestId: "request-1",
+          correlationId: "corr-1",
+          organizationCode: "NORA-DEMO",
+          organizationName: "NORA Demo Hospital",
+          wardCode: "WARD-A",
+          wardName: "Ward A",
+          roomNumber: "401",
+          bedLabel: "A",
+          deviceSerialNumber: "NORA-DEMO-401-A",
+          deviceStatus: "online",
+          zone: "amber",
+          priority: "p2_urgent",
+          status: "acknowledged",
+          requestState: "confirmed",
+          taskTitle: "Symptom review required",
+          originalPatientWording: "I feel dizzy",
+          aiAssistedSummary: "Possible symptom report requiring nurse review.",
+          operationalSummary:
+            "Patient reported dizziness and the task remains nurse-visible.",
+          recommendedAction: "Attend soon and confirm the symptom report.",
+          safetyReason: "Symptom-bearing request must stay nurse-visible.",
+          structuredRequest: {
+            structuredRequestId: "structured-1",
+            normalizedSummary: "Patient reports dizziness.",
+            requestCategory: "symptom",
+            patientNeed: "Symptom review",
+            clinicalConcern: true,
+            requiresNurseVisibility: true,
+            extractedSignals: ["dizzy"],
+            language: "en",
+            confidence: 0.92,
+          },
+          approvedAnnouncements: [
+            {
+              id: "announcement-1",
+              requestState: "received",
+              responseClass: "REQUEST_RECEIVED",
+              templateKey: "request.received.default",
+              displayText: "Request received.",
+              speechText: "Request received.",
+              emittedAt: "2026-04-16T06:00:00.000Z",
+              emittedBy: "workflow-service",
+            },
+            {
+              id: "announcement-2",
+              requestState: "confirmed",
+              responseClass: "REQUEST_CONFIRMED",
+              templateKey: "request.confirmed.default",
+              displayText: "Your request has been confirmed.",
+              speechText: "Your request has been confirmed.",
+              emittedAt: "2026-04-16T06:10:00.000Z",
+              emittedBy: "nurse.demo",
+            },
+          ],
+          createdAt: "2026-04-16T06:00:00.000Z",
+          bridgeDeliveries: [],
+          auditEvents: [
+            {
+              id: "audit-1",
+              occurredAt: "2026-04-16T06:10:00.000Z",
+              actorType: "staff",
+              actorId: "nurse.demo",
+              resourceType: "nurse_task",
+              resourceId: "task-1",
+              action: "nurse_task_status_updated",
+              outcome: "success",
+              summary: "Staff confirmed the request.",
+              safetyImpact: "amber",
+              policyVersion: "patient-response-policy@0.1.0",
+            },
+          ],
+        }),
+      }),
+      workflow: createWorkflowStub(),
+    });
+
+    const response = await app.inject({
+      method: "POST",
+      url: "/graphql",
+      headers: {
+        authorization: `Bearer ${token}`,
+      },
+      payload: {
+        query: `
+          mutation TransitionTask($input: NurseTaskTransitionInput!) {
+            transitionNurseTask(input: $input) {
+              id
+              status
+              requestState
+              approvedAnnouncements {
+                requestState
+                responseClass
+                displayText
+              }
+            }
+          }
+        `,
+        variables: {
+          input: {
+            nurseTaskId: "task-1",
+            targetRequestState: "confirmed",
+          },
+        },
+      },
+    });
+
+    expect(response.statusCode).toBe(200);
+    expect(response.json()).toEqual({
+      data: {
+        transitionNurseTask: {
+          id: "task-1",
+          status: "acknowledged",
+          requestState: "confirmed",
+          approvedAnnouncements: [
+            {
+              requestState: "received",
+              responseClass: "REQUEST_RECEIVED",
+              displayText: "Request received.",
+            },
+            {
+              requestState: "confirmed",
+              responseClass: "REQUEST_CONFIRMED",
+              displayText: "Your request has been confirmed.",
+            },
+          ],
+        },
+      },
+    });
+
+    await app.close();
+  });
+
   it("returns the admin console snapshot for an authenticated auditor", async () => {
     const config = testConfig();
     const token = await mintOperatorToken(config, {
@@ -636,7 +1053,48 @@ describe("NORA API workflow foundation", () => {
             },
           ],
           integrations: [],
-          policyBoundary: null,
+          policyBoundary: {
+            organizationCode: "NORA-DEMO",
+            translationEnabled: true,
+            voiceInputEnabled: false,
+            clarifierLimit: 1,
+            enabledLocales: ["en-AU"],
+            enabledResponseClasses: [
+              "REQUEST_RECEIVED",
+              "NURSE_NOTIFIED",
+              "EMERGENCY_ESCALATED",
+            ],
+            messageCatalogVersion: "nora-message-catalog@0.1.0",
+            responseClassCatalogVersion: "nora-response-class-catalog@0.1.0",
+            escalationMode: "nurse_visible",
+            integrationFallbackMode: "manual_export",
+            policyVersion: config.policyVersion,
+            brokerVersion: config.brokerVersion,
+            updatedAt: "2026-04-16T07:05:00.000Z",
+            updatedByActorId: "ops.demo",
+          },
+          messageCatalog: {
+            messageCatalogVersion: "nora-message-catalog@0.1.0",
+            responseClassCatalogVersion: "nora-response-class-catalog@0.1.0",
+            supportedLocales: ["en-AU"],
+            responseClasses: [
+              {
+                responseClass: "REQUEST_RECEIVED",
+                defaultTemplateKey: "request.received.default",
+                description: "Initial acknowledgement.",
+                required: true,
+              },
+            ],
+            templates: [
+              {
+                locale: "en-AU",
+                responseClass: "REQUEST_RECEIVED",
+                templateKey: "request.received.default",
+                displayText: "Request received.",
+                speechText: "Request received.",
+              },
+            ],
+          },
           recentConfigChanges: [],
           roleCapabilities: [
             {
@@ -776,6 +1234,19 @@ describe("NORA API workflow foundation", () => {
           translationEnabled: true,
           voiceInputEnabled: false,
           clarifierLimit: 1,
+          enabledLocales: ["en-AU"],
+          enabledResponseClasses: [
+            "REQUEST_RECEIVED",
+            "NURSE_NOTIFIED",
+            "REQUEST_CONFIRMED",
+            "EMERGENCY_ESCALATED",
+            "DEGRADED_MODE",
+            "REDIRECT_TO_STAFF",
+            "REQUEST_NOT_UNDERSTOOD",
+            "UNSUPPORTED_REQUEST",
+          ],
+          messageCatalogVersion: "nora-message-catalog@0.1.0",
+          responseClassCatalogVersion: "nora-response-class-catalog@0.1.0",
           escalationMode: "nurse_visible",
           integrationFallbackMode: "manual_export",
           policyVersion: config.policyVersion,
@@ -808,11 +1279,25 @@ describe("NORA API workflow foundation", () => {
                 translationEnabled: true
                 voiceInputEnabled: false
                 clarifierLimit: 1
+                enabledLocales: ["en-AU"]
+                enabledResponseClasses: [
+                  "REQUEST_RECEIVED"
+                  "NURSE_NOTIFIED"
+                  "REQUEST_CONFIRMED"
+                  "EMERGENCY_ESCALATED"
+                  "DEGRADED_MODE"
+                  "REDIRECT_TO_STAFF"
+                  "REQUEST_NOT_UNDERSTOOD"
+                  "UNSUPPORTED_REQUEST"
+                ]
                 integrationFallbackMode: "manual_export"
               }
             ) {
               organizationCode
               clarifierLimit
+              enabledLocales
+              enabledResponseClasses
+              messageCatalogVersion
               escalationMode
               policyVersion
             }
@@ -827,12 +1312,24 @@ describe("NORA API workflow foundation", () => {
         updatePolicyBoundary: {
           organizationCode: "NORA-DEMO",
           clarifierLimit: 1,
+          enabledLocales: ["en-AU"],
+          enabledResponseClasses: [
+            "REQUEST_RECEIVED",
+            "NURSE_NOTIFIED",
+            "REQUEST_CONFIRMED",
+            "EMERGENCY_ESCALATED",
+            "DEGRADED_MODE",
+            "REDIRECT_TO_STAFF",
+            "REQUEST_NOT_UNDERSTOOD",
+            "UNSUPPORTED_REQUEST",
+          ],
+          messageCatalogVersion: "nora-message-catalog@0.1.0",
           escalationMode: "nurse_visible",
           policyVersion: "patient-response-policy@0.1.0",
         },
       },
     });
-    expect(auditWrites).toHaveLength(1);
+    expect(auditWrites).toHaveLength(3);
     expect(auditWrites[0]).toMatchObject({
       actorType: "admin",
       actorId: "ops.demo",
@@ -841,6 +1338,16 @@ describe("NORA API workflow foundation", () => {
       resourceType: "policy_boundary",
       resourceId: "NORA-DEMO",
       policyVersion: "patient-response-policy@0.1.0",
+    });
+    expect(auditWrites[1]).toMatchObject({
+      action: "admin_message_catalog_boundary_updated",
+      resourceType: "message_catalog",
+      resourceId: "NORA-DEMO",
+    });
+    expect(auditWrites[2]).toMatchObject({
+      action: "admin_response_class_boundary_updated",
+      resourceType: "response_class_boundary",
+      resourceId: "NORA-DEMO",
     });
 
     await app.close();
@@ -880,12 +1387,42 @@ describe("NORA API workflow foundation", () => {
             translationEnabled: true,
             voiceInputEnabled: false,
             clarifierLimit: 1,
+            enabledLocales: ["en-AU"],
+            enabledResponseClasses: [
+              "REQUEST_RECEIVED",
+              "NURSE_NOTIFIED",
+              "EMERGENCY_ESCALATED",
+            ],
+            messageCatalogVersion: "nora-message-catalog@0.1.0",
+            responseClassCatalogVersion: "nora-response-class-catalog@0.1.0",
             escalationMode: "nurse_visible",
             integrationFallbackMode: "manual_export",
             policyVersion: config.policyVersion,
             brokerVersion: config.brokerVersion,
             updatedAt: "2026-04-16T07:20:00.000Z",
             updatedByActorId: "ops.demo",
+          },
+          messageCatalog: {
+            messageCatalogVersion: "nora-message-catalog@0.1.0",
+            responseClassCatalogVersion: "nora-response-class-catalog@0.1.0",
+            supportedLocales: ["en-AU"],
+            responseClasses: [
+              {
+                responseClass: "REQUEST_RECEIVED",
+                defaultTemplateKey: "request.received.default",
+                description: "Initial acknowledgement.",
+                required: true,
+              },
+            ],
+            templates: [
+              {
+                locale: "en-AU",
+                responseClass: "REQUEST_RECEIVED",
+                templateKey: "request.received.default",
+                displayText: "Request received.",
+                speechText: "Request received.",
+              },
+            ],
           },
           recentConfigChanges: [
             {
@@ -898,6 +1435,19 @@ describe("NORA API workflow foundation", () => {
               action: "admin_policy_boundary_updated",
               outcome: "success",
               summary: "Operator updated policy boundaries for NORA-DEMO.",
+              safetyImpact: "amber",
+              policyVersion: config.policyVersion,
+            },
+            {
+              id: "audit-2",
+              occurredAt: "2026-04-16T07:22:00.000Z",
+              actorType: "admin",
+              actorId: "ops.demo",
+              resourceType: "response_class_boundary",
+              resourceId: "NORA-DEMO",
+              action: "admin_response_class_boundary_updated",
+              outcome: "success",
+              summary: "Operator updated response class enablement for NORA-DEMO.",
               safetyImpact: "amber",
               policyVersion: config.policyVersion,
             },
@@ -936,6 +1486,10 @@ describe("NORA API workflow foundation", () => {
                 clarifierLimit
                 integrationFallbackMode
               }
+              messageCatalog {
+                messageCatalogVersion
+                supportedLocales
+              }
               recentConfigChanges {
                 action
                 resourceType
@@ -972,7 +1526,15 @@ describe("NORA API workflow foundation", () => {
               action: "admin_policy_boundary_updated",
               resourceType: "policy_boundary",
             },
+            {
+              action: "admin_response_class_boundary_updated",
+              resourceType: "response_class_boundary",
+            },
           ],
+          messageCatalog: {
+            messageCatalogVersion: "nora-message-catalog@0.1.0",
+            supportedLocales: ["en-AU"],
+          },
           roleCapabilities: [
             {
               role: "ops_admin",
@@ -1110,6 +1672,16 @@ describe("NORA API workflow foundation", () => {
             translationEnabled: true,
             voiceInputEnabled: false,
             clarifierLimit: 1,
+            enabledLocales: ["en-AU"],
+            enabledResponseClasses: [
+              "REQUEST_RECEIVED",
+              "NURSE_NOTIFIED",
+              "EMERGENCY_ESCALATED",
+              "DEGRADED_MODE",
+              "REDIRECT_TO_STAFF",
+              "REQUEST_NOT_UNDERSTOOD",
+              "UNSUPPORTED_REQUEST",
+            ],
             integrationFallbackMode: "manual_export",
           },
         },

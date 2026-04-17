@@ -1,9 +1,15 @@
 import type {
+  SafetyAssessment,
+  WorkflowLifecycleEvent,
   SafetyClient,
   WorkflowAssessment,
   WorkflowBedsideInput,
   WorkflowOrchestrator,
 } from "./types.js";
+import {
+  applyWorkflowLifecycleEvent,
+  createWorkflowAssessmentFromSafety,
+} from "./state-machine.js";
 
 export function createWorkflowOrchestrator(options: {
   safetyClient: SafetyClient;
@@ -14,7 +20,19 @@ export function createWorkflowOrchestrator(options: {
     async processBedsideInput(
       input: WorkflowBedsideInput,
     ): Promise<WorkflowAssessment> {
-      return options.safetyClient.assessBedsideInput(input);
+      const safetyAssessment: SafetyAssessment =
+        await options.safetyClient.assessBedsideInput(input);
+
+      return createWorkflowAssessmentFromSafety(
+        safetyAssessment,
+        input.occurredAt,
+      );
+    },
+    applyLifecycleEvent(
+      assessment: WorkflowAssessment,
+      event: WorkflowLifecycleEvent,
+    ): WorkflowAssessment {
+      return applyWorkflowLifecycleEvent(assessment, event);
     },
   };
 }

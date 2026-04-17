@@ -8,7 +8,7 @@ Last updated: 2026-04-15
 
 NORA v1 should do fewer things extremely safely instead of many things ambiguously.
 
-The core scope is bedside communication support, nurse workflow structuring, safety-gated patient response, integration routing, and auditability.
+The core scope is bedside communication support, nurse workflow structuring, safety-gated request-and-status messaging, integration routing, and auditability.
 
 ## In Scope For MVP
 
@@ -18,7 +18,7 @@ The core scope is bedside communication support, nurse workflow structuring, saf
 - Green, amber, and red communication zone decisions.
 - Deterministic emergency and red-zone handling.
 - Nurse-visible structured request.
-- Safe patient acknowledgement.
+- Approved bedside acknowledgement and status messaging.
 - Bridge simulator.
 - Nurse dashboard task view.
 - Audit event model.
@@ -66,6 +66,7 @@ The core scope is bedside communication support, nurse workflow structuring, saf
 - Insurance, billing, or coding workflow.
 - Consumer home-care product.
 - Pediatric, ICU, psychiatric high-acuity, operating theatre, or emergency department primary deployment.
+- Open-ended bedside dialogue as a product feature.
 
 ## AI Scope
 
@@ -76,7 +77,7 @@ Allowed AI:
 - Structured extraction.
 - Summarization for staff.
 - Safety classification support.
-- Candidate response generation before safety approval.
+- Mapping structured requests and workflow state into approved bedside status responses.
 
 Forbidden AI behavior:
 
@@ -94,7 +95,7 @@ Allowed device behavior:
 
 - Capture bedside input.
 - Send request events.
-- Show safe response.
+- Show or speak approved bedside status responses.
 - Provide emergency/fallback behavior.
 - Emit health events.
 - Buffer offline requests.
@@ -122,4 +123,3 @@ Forbidden integration behavior:
 - Bypass hospital-approved channels.
 - Direct uncontrolled EHR writeback.
 - Depend on a single vendor-specific path for the product concept.
-

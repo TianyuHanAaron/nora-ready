@@ -2,7 +2,7 @@
 
 ## Purpose
 
-The nurse dashboard is an operator workflow surface, not a conversational inbox. Its job is to help ward staff understand what happened at bedside before they walk into the room.
+The nurse dashboard is an operator workflow surface, not a message-thread inbox. Its job is to help ward staff understand what happened at bedside before they walk into the room.
 
 ## Workflow Boundary
 
@@ -17,6 +17,29 @@ The nurse dashboard is an operator workflow surface, not a conversational inbox.
 - `green`: non-clinical or low-risk operational work that still benefits from structured context.
 - `amber`: ambiguous, symptom-bearing, or safety-sensitive work that must remain nurse-visible.
 - `red`: emergency or blocked high-risk content that requires immediate escalation or explicit human handling.
+
+## Request Lifecycle Ownership
+
+Workflow state, not UI heuristics, is the source of truth for what NORA may announce back to the patient. The current deterministic lifecycle states are:
+
+- `received`
+- `nurse_notified`
+- `confirmed`
+- `in_progress`
+- `staff_on_the_way`
+- `completed`
+- `escalated`
+- `degraded`
+
+Those states are triggered by:
+
+- bedside input
+- safety-harness decisions
+- nurse or operator actions
+- bridge or integration events
+- degraded fallback behavior
+
+Patient-facing output is derived from that lifecycle state. NORA does not let bedside copy drift independently from the workflow state machine.
 
 ## Task Detail
 
@@ -43,3 +66,4 @@ Each task should show:
 - Keep red-path work visually obvious.
 - Preserve empty queue states instead of backfilling fake alerts.
 - Show missing bridge or audit telemetry as missing data, not as a hidden success.
+- Reflect true request state transitions such as `confirmed`, `in_progress`, and `staff_on_the_way`, rather than inferring them from UI timing alone.

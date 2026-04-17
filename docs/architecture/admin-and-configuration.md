@@ -31,6 +31,8 @@ The first production-shaped admin bounded context covers:
    - clarifier limit constrained to pilot-safe values
    - integration fallback mode
    - escalation mode held to nurse_visible in v1
+   - enabled bedside locales constrained to supported catalog locales
+   - enabled response classes constrained to the approved catalog
 
 3. Integration adapter boundaries
    - adapter key and display metadata
@@ -44,6 +46,12 @@ The first production-shaped admin bounded context covers:
    - role capability table for ward manager, ops admin, integration admin, and auditor
    - recent admin audit events
    - explicit live vs simulation mode banner
+
+5. Message governance review
+   - response class catalog visibility
+   - locale-specific template visibility
+   - message catalog version visibility
+   - explicit indication that bedside output is governed, not freeform
 
 ## Non-goals
 
@@ -77,10 +85,10 @@ The Step 21 admin surface does not implement:
 
 1. Operator opens admin console.
 2. `apps/admin-console/lib/admin-data.ts` loads `viewerAccess`, `platformStatus`, and `adminConsoleSnapshot` from `services/api` using a bearer token held in server environment variables.
-3. The console renders facility state, adapter state, policy boundaries, recent config changes, and role capabilities.
+3. The console renders facility state, adapter state, policy boundaries, recent config changes, role capabilities, and the approved bedside message catalog.
 4. Mutation forms post to Next.js server routes in `apps/admin-console/app/api/admin/*`.
 5. Those server routes call GraphQL mutations in `services/api`.
-6. `services/api` enforces role and scope boundaries, persists updates, and appends an audit event per successful mutation.
+6. `services/api` enforces role and scope boundaries, persists updates, and appends the required audit events per successful mutation.
 7. Updated state is returned to the admin console without exposing secret values.
 
 ## Security Boundaries Applied
@@ -147,8 +155,22 @@ The admin console does not expose unrestricted prompt or model controls. Instead
 - `voiceInputEnabled`
 - `clarifierLimit`
 - `integrationFallbackMode`
+- `enabledLocales`
+- `enabledResponseClasses`
 
-The API keeps `escalationMode` fixed to `nurse_visible` and rejects clarifier limits outside pilot-safe bounds.
+The API keeps `escalationMode` fixed to `nurse_visible`, rejects clarifier limits outside pilot-safe bounds, constrains locales to supported bedside locales, and constrains response classes to the shared catalog while ensuring required classes remain enabled.
+
+### Message governance
+
+The admin console now exposes the approved bedside message surface rather than any unrestricted bedside-output tuning controls. The operator can review:
+
+- the shared message catalog version
+- the shared response class catalog version
+- which locales are enabled for the current pilot
+- which response classes are enabled for the current pilot
+- which template keys and bedside phrases are available for each enabled locale
+
+This keeps patient-facing output aligned with the safety case: bedside responses remain approved request-and-status messages, not freeform bedside dialogue.
 
 ### Integration adapter configuration
 
@@ -182,6 +204,8 @@ Current admin audit actions:
 - `admin_bed_config_upserted`
 - `admin_integration_adapter_upserted`
 - `admin_policy_boundary_updated`
+- `admin_message_catalog_boundary_updated`
+- `admin_response_class_boundary_updated`
 
 These events are surfaced back into the admin snapshot as recent configuration changes.
 

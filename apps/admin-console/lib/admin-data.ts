@@ -1,4 +1,12 @@
 import type { AdminConsoleModel } from "./admin-types";
+import {
+  MESSAGE_CATALOG_VERSION,
+  RESPONSE_CLASS_CATALOG_VERSION,
+  listMessageCatalogEntries,
+  responseClassCatalog,
+  responseClasses,
+  supportedLocales,
+} from "../../../packages/message-catalog/dist/src/index.js";
 
 type RuntimeMode = "auto" | "live" | "demo";
 
@@ -108,12 +116,34 @@ export const ADMIN_CONSOLE_QUERY = `
         translationEnabled
         voiceInputEnabled
         clarifierLimit
+        enabledLocales
+        enabledResponseClasses
+        messageCatalogVersion
+        responseClassCatalogVersion
         escalationMode
         integrationFallbackMode
         policyVersion
         brokerVersion
         updatedAt
         updatedByActorId
+      }
+      messageCatalog {
+        messageCatalogVersion
+        responseClassCatalogVersion
+        supportedLocales
+        responseClasses {
+          responseClass
+          defaultTemplateKey
+          description
+          required
+        }
+        templates {
+          locale
+          responseClass
+          templateKey
+          displayText
+          speechText
+        }
       }
       recentConfigChanges {
         id
@@ -212,12 +242,34 @@ function buildDemoModel(reason: string): AdminConsoleModel {
         translationEnabled: true,
         voiceInputEnabled: false,
         clarifierLimit: 1,
+        enabledLocales: [...supportedLocales],
+        enabledResponseClasses: [...responseClasses],
+        messageCatalogVersion: MESSAGE_CATALOG_VERSION,
+        responseClassCatalogVersion: RESPONSE_CLASS_CATALOG_VERSION,
         escalationMode: "nurse_visible",
         integrationFallbackMode: "manual_export",
         policyVersion: "patient-response-policy@0.1.0",
         brokerVersion: "nora-broker@0.1.0",
         updatedAt: "2026-04-16T06:05:00.000Z",
         updatedByActorId: "ops.demo",
+      },
+      messageCatalog: {
+        messageCatalogVersion: MESSAGE_CATALOG_VERSION,
+        responseClassCatalogVersion: RESPONSE_CLASS_CATALOG_VERSION,
+        supportedLocales: [...supportedLocales],
+        responseClasses: responseClassCatalog.map((entry) => ({
+          responseClass: entry.responseClass,
+          defaultTemplateKey: entry.defaultTemplateKey,
+          description: entry.description,
+          required: entry.required,
+        })),
+        templates: listMessageCatalogEntries().map((entry) => ({
+          locale: entry.locale,
+          responseClass: entry.responseClass,
+          templateKey: entry.templateKey,
+          displayText: entry.displayText,
+          speechText: entry.speechText ?? null,
+        })),
       },
       recentConfigChanges: [
         {
@@ -230,6 +282,32 @@ function buildDemoModel(reason: string): AdminConsoleModel {
           action: "admin_bed_config_upserted",
           outcome: "success",
           summary: "Demo bed mapping aligned for pilot rehearsal.",
+          safetyImpact: "amber",
+          policyVersion: "patient-response-policy@0.1.0",
+        },
+        {
+          id: "audit-demo-2",
+          occurredAt: "2026-04-16T06:08:00.000Z",
+          actorType: "admin",
+          actorId: "ops.demo",
+          resourceType: "message_catalog",
+          resourceId: "NORA-DEMO",
+          action: "admin_message_catalog_boundary_updated",
+          outcome: "success",
+          summary: "Demo governance kept the bedside catalog fixed to approved en-AU templates.",
+          safetyImpact: "amber",
+          policyVersion: "patient-response-policy@0.1.0",
+        },
+        {
+          id: "audit-demo-3",
+          occurredAt: "2026-04-16T06:09:00.000Z",
+          actorType: "admin",
+          actorId: "ops.demo",
+          resourceType: "response_class_boundary",
+          resourceId: "NORA-DEMO",
+          action: "admin_response_class_boundary_updated",
+          outcome: "success",
+          summary: "Demo governance kept approved bedside response classes enabled without exposing unrestricted bedside-output tuning.",
           safetyImpact: "amber",
           policyVersion: "patient-response-policy@0.1.0",
         },

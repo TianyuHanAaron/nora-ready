@@ -23,11 +23,19 @@ function buildDispatchPayload() {
   return {
     command: {
       bridgeCommandId: "bridge_green_001",
+      bedsideRequestId: "bedside_green_001",
       nurseTaskId: "task_green_001",
       correlationId: "corr_green_001",
       idempotencyKey: "idem_green_001",
       adapterType: "webhook",
-      commandType: "create_task",
+      commandType: "queue_nurse_task",
+      requestState: "received",
+      zone: "green",
+      approvedAnnouncement: {
+        responseClass: "REQUEST_RECEIVED",
+        templateKey: "request.received.default",
+        displayText: "Request received.",
+      },
       payload: {
         target: {
           url: "http://bridge-sim.test/sim/webhook",
@@ -46,9 +54,11 @@ function buildDispatchPayload() {
       priority: "p3_routine",
       zone: "green",
       status: "new",
+      requestState: "received",
       taskTitle: "Blanket request",
       aiAssistedSummary: "Patient requests another blanket.",
       originalPatientWording: "Can I have another blanket?",
+      operationalSummary: "Patient needs routine comfort support.",
       recommendedAction: "Review and provide comfort support when available.",
       safetyReason: "Green comfort request with no clinical red flags.",
       createdAt: "2026-04-16T00:00:00.000Z",

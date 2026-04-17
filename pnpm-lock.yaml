@@ -14,6 +14,9 @@ importers:
 
   apps/admin-console:
     dependencies:
+      '@nora/message-catalog':
+        specifier: workspace:*
+        version: link:../../packages/message-catalog
       next:
         specifier: ^15.0.0
         version: 15.5.15(react-dom@19.2.5(react@19.2.5))(react@19.2.5)
@@ -42,6 +45,9 @@ importers:
 
   apps/bedside-ui:
     dependencies:
+      '@nora/message-catalog':
+        specifier: workspace:*
+        version: link:../../packages/message-catalog
       next:
         specifier: ^15.0.0
         version: 15.5.15(react-dom@19.2.5(react@19.2.5))(react@19.2.5)
@@ -122,6 +128,9 @@ importers:
 
   device/nora-agent:
     dependencies:
+      '@nora/message-catalog':
+        specifier: workspace:*
+        version: link:../../packages/message-catalog
       zod:
         specifier: ^4.3.6
         version: 4.3.6
@@ -160,6 +169,18 @@ importers:
 
   packages/contracts: {}
 
+  packages/message-catalog:
+    devDependencies:
+      '@types/node':
+        specifier: ^25.6.0
+        version: 25.6.0
+      typescript:
+        specifier: ^6.0.2
+        version: 6.0.2
+      vitest:
+        specifier: ^4.1.4
+        version: 4.1.4(@types/node@25.6.0)(vite@8.0.8(@types/node@25.6.0)(esbuild@0.27.7)(tsx@4.21.0))
+
   services/api:
     dependencies:
       '@apollo/server':
@@ -177,6 +198,9 @@ importers:
       '@fastify/sensible':
         specifier: ^6.0.4
         version: 6.0.4
+      '@nora/message-catalog':
+        specifier: workspace:*
+        version: link:../../packages/message-catalog
       '@nora/workflow':
         specifier: workspace:*
         version: link:../workflow
@@ -267,6 +291,9 @@ importers:
 
   services/workflow:
     dependencies:
+      '@nora/message-catalog':
+        specifier: workspace:*
+        version: link:../../packages/message-catalog
       fastify:
         specifier: ^5.8.5
         version: 5.8.5

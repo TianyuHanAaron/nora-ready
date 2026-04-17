@@ -10,7 +10,7 @@ Current documents:
 - `live-demo-operator-runbook.md`
 - `demo-environment-checklist.md`
 - `final-demo-go-no-go-checklist.md`
-- `../commercial/investor-software-demo-guide.md`
+- `../commercial/investor-presentation-guide.md`
 
 Canonical assets:
 

@@ -175,7 +175,7 @@ export function createBridgeService(options: {
             bridgeCommandId: `${command.bridgeCommandId}_fallback_manual_export`,
             idempotencyKey: `${command.idempotencyKey}:fallback:manual_export`,
             adapterType: "manual_export",
-            commandType: "escalate_task",
+            commandType: "trigger_emergency_escalation",
             payload: {
               sourceFailure: {
                 errorCode: terminalResult.errorCode,

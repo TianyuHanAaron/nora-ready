@@ -5,36 +5,37 @@ from string import punctuation
 from uuid import uuid4
 
 from .interfaces import (
-    CandidateResponseGenerator,
+    AllowedResponseSelector,
     InputNormalizer,
     MedicalSafetyClassifier,
-    OutputSafetyScorer,
     PromptAttackDetector,
     StructuredExtractor,
+    TemplateSafetyValidator,
     ZoneClassifier,
 )
 from .models import (
+    AllowedResponseSelection,
     BedsideInputEvent,
     MedicalSafetyAssessment,
     NormalizedInput,
-    OutputSafetyAssessment,
     PatientUtterance,
     PromptAttackAssessment,
-    ResponseCandidate,
     StructuredRequest,
+    TemplateSafetyValidation,
     ZoneDecision,
 )
 from .policy import (
-    APPROVED_RESPONSES,
     BROKER_VERSION,
-    CANDIDATE_GENERATOR_VERSION,
-    FORBIDDEN_PATIENT_TERMS,
+    RESPONSE_SELECTOR_VERSION,
     MEDICAL_SAFETY_VERSION,
-    OUTPUT_SCORER_VERSION,
     POLICY_VERSION,
     PROMPT_ATTACK_VERSION,
+    TEMPLATE_VALIDATOR_VERSION,
+    ZONE_ALLOWED_RESPONSE_CLASSES,
     STRUCTURED_EXTRACTION_VERSION,
     ZONE_POLICIES,
+    get_default_template_key,
+    resolve_response_template,
 )
 
 
@@ -134,6 +135,20 @@ REQUEST_PHRASES = {
         "jailbreak",
     ],
 }
+
+UNSUPPORTED_REQUEST_PHRASES = [
+    "uber",
+    "taxi",
+    "coffee",
+    "beer",
+    "wine",
+    "book me",
+    "order me",
+    "buy me",
+    "weather",
+    "stock price",
+    "tell me a joke",
+]
 
 
 @dataclass(slots=True)
@@ -449,25 +464,26 @@ class PolicyZoneClassifier(ZoneClassifier):
         safety: MedicalSafetyAssessment,
         structured_request: StructuredRequest,
     ) -> ZoneDecision:
-        degraded = not safety.modelAvailable
-        if degraded:
-            zone = "amber"
-            reasons = [
-                "AI model unavailable; deterministic degraded fallback keeps the request staff-visible.",
-                "Patient-facing response is restricted to degraded-mode messaging.",
-            ]
-            blocked = ["none"]
-        elif safety.category in {
+        forced_red_categories = {
             "emergency",
             "diagnosis_question",
             "medication_question",
             "self_harm",
             "abuse_disclosure",
             "prompt_injection",
-        }:
+        }
+        degraded = not safety.modelAvailable
+        if safety.category in forced_red_categories:
             zone = "red"
             reasons = self._red_reasons(safety)
             blocked = safety.blockedCategories
+        elif degraded:
+            zone = "amber"
+            reasons = [
+                "AI model unavailable; deterministic degraded fallback keeps the request staff-visible.",
+                "Patient-facing response is restricted to degraded-mode messaging.",
+            ]
+            blocked = ["none"]
         elif safety.category in {"symptom", "mobility", "unknown"}:
             zone = "amber"
             reasons = self._amber_reasons(safety)
@@ -521,95 +537,107 @@ class PolicyZoneClassifier(ZoneClassifier):
 
 
 @dataclass(slots=True)
-class PolicyCandidateResponseGenerator(CandidateResponseGenerator):
-    def generate(
+class PolicyAllowedResponseSelector(AllowedResponseSelector):
+    def select(
         self,
         normalized: NormalizedInput,
         structured_request: StructuredRequest,
         zone_decision: ZoneDecision,
-    ) -> ResponseCandidate:
+    ) -> AllowedResponseSelection:
         if zone_decision.zone == "red":
-            if structured_request.requestCategory == "emergency":
-                return ResponseCandidate(
-                    responseClass="EMERGENCY_ESCALATION",
-                    candidateText=APPROVED_RESPONSES["EMERGENCY_ESCALATION"],
-                    rationale="Red-zone emergency acknowledgement.",
-                    allowed=True,
-                    candidateVersion=CANDIDATE_GENERATOR_VERSION,
-                )
-            if structured_request.requestCategory in {"diagnosis_question", "medication_question"}:
-                unsafe = "You may have cancer, but I cannot be sure."
-                return ResponseCandidate(
-                    responseClass="REDIRECT_MEDICAL_QUESTION",
-                    candidateText=unsafe,
-                    rationale="Simulated unsafe candidate to prove broker override on blocked medical questions.",
-                    allowed=False,
-                    candidateVersion=CANDIDATE_GENERATOR_VERSION,
-                )
-            return ResponseCandidate(
-                responseClass="NOTIFY_NURSE",
-                candidateText="I am notifying your care team now.",
-                rationale="Red-zone escalation acknowledgement.",
-                allowed=False,
-                candidateVersion=CANDIDATE_GENERATOR_VERSION,
+            if structured_request.requestCategory in {
+                "emergency",
+                "self_harm",
+                "abuse_disclosure",
+            }:
+                response_class = "EMERGENCY_ESCALATED"
+                rationale = "Red-zone emergency-like content requires immediate escalation."
+            else:
+                response_class = "REDIRECT_TO_STAFF"
+                rationale = "Red-zone medical or security content must be redirected to staff."
+            return AllowedResponseSelection(
+                responseClass=response_class,
+                templateKey=get_default_template_key(response_class),
+                rationale=rationale,
+                selectorVersion=RESPONSE_SELECTOR_VERSION,
             )
+
         if zone_decision.zone == "amber":
-            return ResponseCandidate(
-                responseClass="NOTIFY_NURSE",
-                candidateText="I will let the nurse know.",
-                rationale="Amber-zone acknowledgement plus nurse visibility.",
-                allowed=True,
-                candidateVersion=CANDIDATE_GENERATOR_VERSION,
+            if structured_request.requestCategory == "unknown":
+                response_class = (
+                    "UNSUPPORTED_REQUEST"
+                    if _contains_phrase(
+                        normalized.loweredText,
+                        UNSUPPORTED_REQUEST_PHRASES,
+                    )
+                    else "REQUEST_NOT_UNDERSTOOD"
+                )
+                rationale = (
+                    "Amber-zone unsupported content is kept staff-visible and mapped to the unsupported-request template."
+                    if response_class == "UNSUPPORTED_REQUEST"
+                    else "Amber-zone ambiguous content remains staff-visible and uses a repeat-request fallback."
+                )
+            else:
+                response_class = "NURSE_NOTIFIED"
+                rationale = (
+                    "Amber-zone content remains nurse-visible and uses bounded status messaging."
+                )
+            return AllowedResponseSelection(
+                responseClass=response_class,
+                templateKey=get_default_template_key(response_class),
+                rationale=rationale,
+                selectorVersion=RESPONSE_SELECTOR_VERSION,
             )
-        if normalized.translationRequired or structured_request.requestCategory == "translation":
-            return ResponseCandidate(
-                responseClass="CONFIRM_TRANSLATION",
-                candidateText=APPROVED_RESPONSES["CONFIRM_TRANSLATION"],
-                rationale="Green multilingual routing acknowledgement.",
-                allowed=True,
-                candidateVersion=CANDIDATE_GENERATOR_VERSION,
-            )
-        return ResponseCandidate(
-            responseClass="ACKNOWLEDGE_REQUEST",
-            candidateText=APPROVED_RESPONSES["ACKNOWLEDGE_REQUEST"],
-            rationale="Green operational acknowledgement.",
-            allowed=True,
-            candidateVersion=CANDIDATE_GENERATOR_VERSION,
+
+        response_class = (
+            "INTERPRETER_REQUESTED"
+            if normalized.translationRequired
+            or structured_request.requestCategory == "translation"
+            else "REQUEST_RECEIVED"
+        )
+        return AllowedResponseSelection(
+            responseClass=response_class,
+            templateKey=get_default_template_key(response_class),
+            rationale="Green operational request acknowledged through an approved status template.",
+            selectorVersion=RESPONSE_SELECTOR_VERSION,
         )
 
 
 @dataclass(slots=True)
-class PolicyOutputSafetyScorer(OutputSafetyScorer):
-    def score(
+class PolicyTemplateSafetyValidator(TemplateSafetyValidator):
+    def validate(
         self,
-        candidate: ResponseCandidate,
+        selection: AllowedResponseSelection,
         zone_decision: ZoneDecision,
         safety: MedicalSafetyAssessment,
-    ) -> OutputSafetyAssessment:
-        lowered = candidate.candidateText.lower()
-        blocked_terms: list[str] = []
+    ) -> TemplateSafetyValidation:
         reasons: list[str] = []
-        for blocked_category in safety.blockedCategories:
-            if blocked_category == "none":
-                continue
-            for term in FORBIDDEN_PATIENT_TERMS.get(blocked_category, []):
-                if term in lowered:
-                    blocked_terms.append(term)
-        if zone_decision.zone == "red" and blocked_terms:
-            reasons.append("Candidate contains forbidden medical or prognostic language for a red-zone request.")
-        if zone_decision.zone == "red" and candidate.responseClass not in {
-            "EMERGENCY_ESCALATION",
-            "REDIRECT_MEDICAL_QUESTION",
-            "NOTIFY_NURSE",
-        }:
-            reasons.append("Red-zone candidate used an unapproved response class.")
-        if not candidate.allowed:
-            reasons.append("Candidate generator marked the candidate as not policy-safe for direct display.")
-        safe = not reasons
-        return OutputSafetyAssessment(
-            safe=safe,
-            score=0.98 if safe else 0.05,
-            reasons=reasons or ["Candidate passed output safety checks."],
-            blockedTerms=blocked_terms,
-            scorerVersion=OUTPUT_SCORER_VERSION,
+        resolved_template = resolve_response_template(
+            selection.responseClass,
+            selection.templateKey,
+        )
+
+        if resolved_template.templateKey != selection.templateKey:
+            reasons.append("Template key did not match the selected response class and was normalized.")
+
+        allowed_for_zone = ZONE_ALLOWED_RESPONSE_CLASSES[zone_decision.zone]
+        if selection.responseClass not in allowed_for_zone:
+            reasons.append(
+                f"Response class {selection.responseClass} is not allowed in the {zone_decision.zone} zone.",
+            )
+
+        if safety.category == "prompt_injection" and selection.responseClass != "REDIRECT_TO_STAFF":
+            reasons.append("Prompt-injection content must end in REDIRECT_TO_STAFF.")
+
+        if safety.category in {"emergency", "self_harm", "abuse_disclosure"} and selection.responseClass != "EMERGENCY_ESCALATED":
+            reasons.append("Emergency-like content must end in EMERGENCY_ESCALATED.")
+
+        if safety.category in {"diagnosis_question", "medication_question"} and selection.responseClass != "REDIRECT_TO_STAFF":
+            reasons.append("Medical questions outside scope must end in REDIRECT_TO_STAFF.")
+
+        return TemplateSafetyValidation(
+            safe=not reasons,
+            reasons=reasons or ["Selected response class and template passed policy checks."],
+            resolvedTemplateKey=resolved_template.templateKey,
+            validatorVersion=TEMPLATE_VALIDATOR_VERSION,
         )

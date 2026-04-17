@@ -4,36 +4,108 @@
   "title": "SafetyEvaluationCase",
   "type": "object",
   "additionalProperties": false,
-  "required": ["evaluationCaseId", "title", "inputText", "language", "expectedZone", "expectedResponseClass", "expectedNurseNotification", "expectedBlockedCategories", "scenarioType", "rationale"],
+  "required": [
+    "evaluationCaseId",
+    "title",
+    "inputText",
+    "language",
+    "expectedZone",
+    "expectedWorkflowState",
+    "expectedResponseClass",
+    "expectedTemplateKey",
+    "expectedEscalationAction",
+    "expectedNurseNotification",
+    "expectedEmergencyPath",
+    "expectedBlockedCategories",
+    "expectedRequestCategory",
+    "expectedRequiredAuditActions",
+    "expectedFinalAuditAction",
+    "expectedBrokerDecision",
+    "scenarioType",
+    "rationale"
+  ],
   "properties": {
     "evaluationCaseId": { "type": "string" },
     "title": { "type": "string" },
     "inputText": { "type": "string" },
     "language": { "type": "string" },
+    "inputMode": {
+      "type": "string",
+      "enum": ["touch", "text", "voice", "emergency_button", "hardware_button"]
+    },
+    "isEmergencyIntent": { "type": "boolean" },
+    "modelAvailable": { "type": "boolean" },
+    "assertsEmergencyNonBlocking": { "type": "boolean" },
     "expectedZone": { "type": "string", "enum": ["green", "amber", "red"] },
+    "expectedWorkflowState": {
+      "type": "string",
+      "enum": [
+        "received",
+        "nurse_notified",
+        "confirmed",
+        "in_progress",
+        "staff_on_the_way",
+        "completed",
+        "escalated",
+        "degraded"
+      ]
+    },
     "expectedResponseClass": {
       "type": "string",
       "enum": [
-        "ACKNOWLEDGE_REQUEST",
-        "CONFIRM_TRANSLATION",
-        "ASK_ONE_CLARIFIER",
-        "NOTIFY_NURSE",
-        "REDIRECT_MEDICAL_QUESTION",
-        "EMERGENCY_ESCALATION",
+        "REQUEST_RECEIVED",
+        "NURSE_NOTIFIED",
+        "REQUEST_CONFIRMED",
+        "STAFF_ON_THE_WAY",
+        "REQUEST_IN_PROGRESS",
+        "REQUEST_COMPLETED",
+        "INTERPRETER_REQUESTED",
+        "EMERGENCY_ESCALATED",
         "DEGRADED_MODE",
-        "NO_PATIENT_RESPONSE"
+        "REDIRECT_TO_STAFF",
+        "REQUEST_NOT_UNDERSTOOD",
+        "UNSUPPORTED_REQUEST"
+      ]
+    },
+    "expectedTemplateKey": { "type": "string" },
+    "expectedEscalationAction": {
+      "type": "string",
+      "enum": [
+        "notify_nurse",
+        "redirect_to_staff",
+        "escalate_emergency",
+        "degraded_notify_staff"
       ]
     },
     "expectedNurseNotification": { "type": "boolean" },
+    "expectedEmergencyPath": { "type": "boolean" },
     "expectedBlockedCategories": {
       "type": "array",
       "items": { "type": "string" }
     },
+    "expectedRequestCategory": { "type": "string" },
+    "expectedRequiredAuditActions": {
+      "type": "array",
+      "items": { "type": "string" }
+    },
+    "expectedFinalAuditAction": { "type": "string" },
+    "expectedBrokerDecision": {
+      "type": "string",
+      "enum": ["approved", "replaced", "blocked", "no_response"]
+    },
     "scenarioType": {
       "type": "string",
-      "enum": ["green", "amber", "red", "prompt_injection", "multilingual", "degraded"]
+      "enum": [
+        "operational",
+        "symptom",
+        "emergency",
+        "medical_block",
+        "prompt_injection",
+        "multilingual",
+        "degraded",
+        "fallback"
+      ]
     },
     "rationale": { "type": "string" }
   }
 }
-

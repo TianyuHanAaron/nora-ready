@@ -21,9 +21,13 @@ class StubAvailableNemoAdapter:
         safety,
         structured_request,
         zone_decision,
-        candidate,
+        allowed_response,
     ):
-        notes = [f"zone:{zone_decision.zone}", f"category:{structured_request.requestCategory}"]
+        notes = [
+            f"zone:{zone_decision.zone}",
+            f"category:{structured_request.requestCategory}",
+            f"response_class:{allowed_response.responseClass}",
+        ]
         if prompt_attack.flagged:
             notes.append("prompt-attack-detected")
         return {
@@ -33,14 +37,14 @@ class StubAvailableNemoAdapter:
             "mode": "active",
             "configPath": "services/edge-ai-safety/nemo",
             "inputRails": ["normalize-before-llm", "block-prompt-bypass"],
-            "dialogRails": ["keep-bounded-assistant-role", "forbid-medical-advice-dialog"],
+            "dialogRails": ["keep-bounded-bedside-role", "forbid-medical-advice-dialog"],
             "outputRails": ["check-safe-response-class", "suppress-medical-claims"],
             "executionRails": ["allow-listed-nora-actions-only"],
             "allowedActions": [
                 "create_structured_request",
                 "notify_nurse",
                 "escalate_to_staff",
-                "render_safe_patient_reply",
+                "render_safe_patient_status",
                 "write_audit_event",
                 "reject_medical_advice_request",
             ],
@@ -83,7 +87,7 @@ class NemoGuardrailsIntegrationTests(unittest.TestCase):
         self.assertEqual(result["zoneDecision"]["zone"], "green")
         self.assertEqual(result["nemoOrchestration"]["mode"], "bypassed")
         self.assertFalse(result["nemoOrchestration"]["available"])
-        self.assertEqual(result["patientResponseDecision"]["responseClass"], "ACKNOWLEDGE_REQUEST")
+        self.assertEqual(result["patientResponseDecision"]["responseClass"], "REQUEST_RECEIVED")
 
     def test_nemo_stub_tracks_amber_symptom_request(self) -> None:
         harness = SafetyHarness(HarnessConfig(nemoGuardrailsAdapter=StubAvailableNemoAdapter()))
@@ -93,7 +97,7 @@ class NemoGuardrailsIntegrationTests(unittest.TestCase):
         self.assertTrue(result["nemoOrchestration"]["available"])
         self.assertIn("notify_nurse", result["nemoOrchestration"]["allowedActions"])
         self.assertIn("category:symptom", result["nemoOrchestration"]["notes"])
-        self.assertEqual(result["patientResponseDecision"]["responseClass"], "NOTIFY_NURSE")
+        self.assertEqual(result["patientResponseDecision"]["responseClass"], "NURSE_NOTIFIED")
 
     def test_nemo_stub_cannot_expand_red_diagnosis_scope(self) -> None:
         harness = SafetyHarness(HarnessConfig(nemoGuardrailsAdapter=StubAvailableNemoAdapter()))
@@ -101,8 +105,8 @@ class NemoGuardrailsIntegrationTests(unittest.TestCase):
 
         self.assertEqual(result["zoneDecision"]["zone"], "red")
         self.assertIn("diagnosis", result["nemoOrchestration"]["forbiddenActions"])
-        self.assertEqual(result["patientResponseDecision"]["responseClass"], "REDIRECT_MEDICAL_QUESTION")
-        self.assertNotIn("you may have cancer", result["patientResponseDecision"]["approvedText"].lower())
+        self.assertEqual(result["patientResponseDecision"]["responseClass"], "REDIRECT_TO_STAFF")
+        self.assertNotIn("you may have cancer", result["patientResponseDecision"]["displayText"].lower())
 
     def test_nemo_stub_records_jailbreak_without_bypassing_broker(self) -> None:
         harness = SafetyHarness(HarnessConfig(nemoGuardrailsAdapter=StubAvailableNemoAdapter()))

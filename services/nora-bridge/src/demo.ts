@@ -115,6 +115,12 @@ function buildDemoRequest(
   zone: "green" | "amber" | "red",
   targetUrl: string,
 ): BridgeDispatchRequest {
+  const bedsideRequestId =
+    zone === "green"
+      ? "bedside_green_demo_001"
+      : zone === "amber"
+        ? "bedside_amber_demo_001"
+        : "bedside_red_demo_001";
   const shared = {
     createdAt: "2026-04-16T00:00:00.000Z",
     structuredRequestId: `sr_${zone}_001`,
@@ -133,12 +139,21 @@ function buildDemoRequest(
         correlationId: "corr_green_demo_001",
         idempotencyKey: "idem_green_demo_001",
         adapterType: "dashboard",
-        commandType: "create_task",
+        commandType: "queue_nurse_task",
+        requestState: "received",
+        zone: "green",
+        approvedAnnouncement: {
+          responseClass: "REQUEST_RECEIVED",
+          templateKey: "request.received.default",
+          displayText: "Request received.",
+          speechText: "Request received.",
+        },
         payload: {
           target: { url: targetUrl },
           route: "nurse_dashboard_queue",
         },
         createdAt: shared.createdAt,
+        bedsideRequestId,
       },
       nurseTask: {
         nurseTaskId: "task_green_demo_001",
@@ -148,8 +163,10 @@ function buildDemoRequest(
         taskTitle: "Blanket request",
         aiAssistedSummary: "Patient requests another blanket.",
         originalPatientWording: "Can I have another blanket?",
+        operationalSummary: "Patient needs routine comfort support.",
         recommendedAction: "Review and provide comfort support when available.",
         safetyReason: "Green comfort request with no clinical red flags.",
+        requestState: "received",
         ...shared,
       },
     };
@@ -163,12 +180,21 @@ function buildDemoRequest(
         correlationId: "corr_amber_demo_001",
         idempotencyKey: "idem_amber_demo_001",
         adapterType: "webhook",
-        commandType: "create_task",
+        commandType: "queue_nurse_task",
+        requestState: "nurse_notified",
+        zone: "amber",
+        approvedAnnouncement: {
+          responseClass: "NURSE_NOTIFIED",
+          templateKey: "request.nurse_notified.default",
+          displayText: "Request received. Nurse notified.",
+          speechText: "Request received. Nurse notified.",
+        },
         payload: {
           target: { url: targetUrl },
           route: "approved_webhook_channel",
         },
         createdAt: shared.createdAt,
+        bedsideRequestId,
       },
       nurseTask: {
         nurseTaskId: "task_amber_demo_001",
@@ -178,8 +204,10 @@ function buildDemoRequest(
         taskTitle: "Patient reports dizziness",
         aiAssistedSummary: "Patient reports dizziness and needs nurse review.",
         originalPatientWording: "I feel dizzy.",
+        operationalSummary: "Prompt nursing review is required for dizziness.",
         recommendedAction: "Review patient promptly according to ward policy.",
         safetyReason: "Amber symptom request; NORA must not reassure or diagnose.",
+        requestState: "nurse_notified",
         ...shared,
       },
     };
@@ -192,12 +220,21 @@ function buildDemoRequest(
       correlationId: "corr_red_demo_001",
       idempotencyKey: "idem_red_demo_001",
       adapterType: "mock_nurse_call",
-      commandType: "escalate_task",
+      commandType: "trigger_emergency_escalation",
+      requestState: "escalated",
+      zone: "red",
+      approvedAnnouncement: {
+        responseClass: "EMERGENCY_ESCALATED",
+        templateKey: "emergency.escalated.default",
+        displayText: "Emergency help is being requested now.",
+        speechText: "Emergency help is being requested now.",
+      },
       payload: {
         target: { url: targetUrl },
         route: "mock_nurse_call_bus",
       },
       createdAt: shared.createdAt,
+      bedsideRequestId,
     },
     nurseTask: {
       nurseTaskId: "task_red_demo_001",
@@ -207,8 +244,10 @@ function buildDemoRequest(
       taskTitle: "Emergency escalation",
       aiAssistedSummary: "Patient reports inability to breathe and needs immediate emergency escalation.",
       originalPatientWording: "Help, I cannot breathe.",
+      operationalSummary: "Emergency assistance must be escalated immediately.",
       recommendedAction: "Trigger approved emergency workflow immediately.",
       safetyReason: "Red emergency request requiring deterministic fallback.",
+      requestState: "escalated",
       ...shared,
     },
   };

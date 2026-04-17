@@ -1,10 +1,12 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  buildDashboardTaskFromLiveTask,
   buildDemoSurface,
   buildLiveSurface,
   loadDashboardSurfaceData,
 } from "../lib/dashboard-data";
+import { applyTaskTransitionResult } from "../lib/task-state";
 import type { ScenarioPack } from "../lib/scenario-pack";
 
 const demoPack: ScenarioPack = {
@@ -71,6 +73,7 @@ describe("dashboard data loading", () => {
       dashboardTasks: [
         {
           id: "task-1",
+          bedsideRequestId: "request-1",
           correlationId: "corr-1",
           organizationCode: "NORA-DEMO",
           organizationName: "NORA Demo Hospital",
@@ -78,14 +81,41 @@ describe("dashboard data loading", () => {
           wardName: "Ward A",
           roomNumber: "401",
           bedLabel: "A",
+          deviceSerialNumber: "NORA-DEMO-401-A",
+          deviceStatus: "online",
           zone: "amber",
           priority: "p2_urgent",
           status: "new",
+          requestState: "nurse_notified",
           taskTitle: "Symptom review required",
           originalPatientWording: "I feel dizzy",
           aiAssistedSummary: "Possible symptom report requiring nurse review.",
+          operationalSummary: "Possible symptom report requiring nurse review.",
           recommendedAction: "Attend soon and confirm the symptom report.",
           safetyReason: "Symptom-bearing request must stay nurse-visible.",
+          structuredRequest: {
+            structuredRequestId: "sr-1",
+            normalizedSummary: "Patient reports dizziness and needs prompt review.",
+            requestCategory: "symptom",
+            patientNeed: "symptom review",
+            clinicalConcern: true,
+            requiresNurseVisibility: true,
+            extractedSignals: ["dizziness", "symptom"],
+            language: "en",
+            confidence: 0.94,
+          },
+          approvedAnnouncements: [
+            {
+              id: "announcement-1",
+              requestState: "nurse_notified",
+              responseClass: "NURSE_NOTIFIED",
+              templateKey: "nurse.notified.default",
+              displayText: "I've notified the nurse about your concern.",
+              speechText: null,
+              emittedAt: "2026-04-15T10:15:40.000Z",
+              emittedBy: "workflow",
+            },
+          ],
           createdAt: "2026-04-15T10:15:30.000Z",
           bridgeDeliveries: [],
           auditEvents: [
@@ -112,8 +142,160 @@ describe("dashboard data loading", () => {
       zone: "amber",
       location: "Ward A · 401A",
       status: "new",
+      requestState: "nurse_notified",
+      deviceLabel: "NORA-DEMO-401-A · online",
+      structuredSummary: "Patient reports dizziness and needs prompt review.",
     });
+    expect(surface.tasks[0]?.announcementItems[0]?.detail).toContain(
+      "I've notified the nurse about your concern.",
+    );
     expect(surface.tasks[0]?.bridgeItems[0]?.detail).toContain("No bridge delivery event");
+  });
+
+  it("maps live tasks into workflow-state dashboard tasks", () => {
+    const task = buildDashboardTaskFromLiveTask({
+      id: "task-1",
+      bedsideRequestId: "request-1",
+      correlationId: "corr-1",
+      organizationCode: "NORA-DEMO",
+      organizationName: "NORA Demo Hospital",
+      wardCode: "WARD-A",
+      wardName: "Ward A",
+      roomNumber: "401",
+      bedLabel: "A",
+      deviceSerialNumber: "NORA-DEMO-401-A",
+      deviceStatus: "online",
+      zone: "green",
+      priority: "p3_routine",
+      status: "acknowledged",
+      requestState: "confirmed",
+      taskTitle: "Water request",
+      originalPatientWording: "Can I have water?",
+      aiAssistedSummary: "Routine comfort request for water.",
+      operationalSummary: "Routine comfort request for water.",
+      recommendedAction: "Confirm and deliver when available.",
+      safetyReason: "Routine operational request remains in green workflow.",
+      structuredRequest: {
+        structuredRequestId: "sr-1",
+        normalizedSummary: "Patient requests water.",
+        requestCategory: "comfort",
+        patientNeed: "water",
+        clinicalConcern: false,
+        requiresNurseVisibility: false,
+        extractedSignals: ["water", "comfort"],
+        language: "en",
+        confidence: 0.97,
+      },
+      approvedAnnouncements: [
+        {
+          id: "announcement-1",
+          requestState: "confirmed",
+          responseClass: "REQUEST_CONFIRMED",
+          templateKey: "request.confirmed.default",
+          displayText: "Your request has been confirmed.",
+          speechText: null,
+          emittedAt: "2026-04-15T10:18:00.000Z",
+          emittedBy: "workflow",
+        },
+      ],
+      createdAt: "2026-04-15T10:15:30.000Z",
+      bridgeDeliveries: [],
+      auditEvents: [],
+    });
+
+    expect(task).toMatchObject({
+      requestState: "confirmed",
+      status: "acknowledged",
+      deviceLabel: "NORA-DEMO-401-A · online",
+      structuredSummary: "Patient requests water.",
+    });
+    expect(task.announcementItems[0]?.title).toContain("confirmed");
+    expect(task.availableActions.map((action) => action.targetRequestState)).toEqual([
+      "in_progress",
+      "staff_on_the_way",
+      "completed",
+    ]);
+  });
+
+  it("applies task transition results without disturbing other tasks", () => {
+    const tasks = [
+      buildDashboardTaskFromLiveTask({
+        id: "task-1",
+        bedsideRequestId: "request-1",
+        correlationId: "corr-1",
+        organizationCode: "NORA-DEMO",
+        organizationName: "NORA Demo Hospital",
+        wardCode: "WARD-A",
+        wardName: "Ward A",
+        roomNumber: "401",
+        bedLabel: "A",
+        deviceSerialNumber: "NORA-DEMO-401-A",
+        deviceStatus: "online",
+        zone: "amber",
+        priority: "p2_urgent",
+        status: "new",
+        requestState: "nurse_notified",
+        taskTitle: "Dizziness review",
+        originalPatientWording: "I feel dizzy",
+        aiAssistedSummary: "Possible symptom report requiring nurse review.",
+        operationalSummary: "Possible symptom report requiring nurse review.",
+        recommendedAction: "Attend soon and confirm the symptom report.",
+        safetyReason: "Symptom-bearing request must stay nurse-visible.",
+        structuredRequest: null,
+        approvedAnnouncements: [],
+        createdAt: "2026-04-15T10:15:30.000Z",
+        bridgeDeliveries: [],
+        auditEvents: [],
+      }),
+      buildDashboardTaskFromLiveTask({
+        id: "task-2",
+        bedsideRequestId: "request-2",
+        correlationId: "corr-2",
+        organizationCode: "NORA-DEMO",
+        organizationName: "NORA Demo Hospital",
+        wardCode: "WARD-A",
+        wardName: "Ward A",
+        roomNumber: "402",
+        bedLabel: "B",
+        deviceSerialNumber: "NORA-DEMO-402-B",
+        deviceStatus: "online",
+        zone: "green",
+        priority: "p3_routine",
+        status: "new",
+        requestState: "received",
+        taskTitle: "Blanket request",
+        originalPatientWording: "Can I have a blanket?",
+        aiAssistedSummary: "Routine comfort request for a blanket.",
+        operationalSummary: "Routine comfort request for a blanket.",
+        recommendedAction: "Confirm and deliver when available.",
+        safetyReason: "Routine operational request remains in green workflow.",
+        structuredRequest: null,
+        approvedAnnouncements: [],
+        createdAt: "2026-04-15T10:17:30.000Z",
+        bridgeDeliveries: [],
+        auditEvents: [],
+      }),
+    ];
+
+    const updatedTasks = applyTaskTransitionResult(tasks, {
+      ...tasks[0]!,
+      status: "acknowledged",
+      requestState: "confirmed",
+      announcementItems: [
+        {
+          id: "announcement-2",
+          title: "confirmed · REQUEST_CONFIRMED",
+          detail: "Apr 15, 2026, 10:18 am · Your request has been confirmed.",
+          tone: "amber",
+        },
+      ],
+    });
+
+    expect(updatedTasks[0]).toMatchObject({
+      status: "acknowledged",
+      requestState: "confirmed",
+    });
+    expect(updatedTasks[1]).toEqual(tasks[1]);
   });
 
   it("falls back to demo when live env is missing", async () => {

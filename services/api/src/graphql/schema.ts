@@ -8,6 +8,7 @@ import type {
   NurseTaskFilters,
   NurseTaskStatus,
   OperatorActor,
+  TransitionNurseTaskInput,
   UpdatePolicyBoundaryInput,
   UpsertIntegrationAdapterInput,
   UpsertPilotBedConfigInput,
@@ -92,6 +93,52 @@ export const typeDefs = `#graphql
     policyVersion: String
   }
 
+  type StructuredRequestSummary {
+    structuredRequestId: ID!
+    normalizedSummary: String!
+    requestCategory: String!
+    patientNeed: String!
+    clinicalConcern: Boolean!
+    requiresNurseVisibility: Boolean!
+    extractedSignals: [String!]!
+    language: String!
+    confidence: Float!
+  }
+
+  type ApprovedAnnouncement {
+    id: ID!
+    requestState: String!
+    responseClass: String!
+    templateKey: String!
+    displayText: String!
+    speechText: String
+    emittedAt: String!
+    emittedBy: String!
+  }
+
+  type ResponseClassGovernance {
+    responseClass: String!
+    defaultTemplateKey: String!
+    description: String!
+    required: Boolean!
+  }
+
+  type MessageTemplate {
+    locale: String!
+    responseClass: String!
+    templateKey: String!
+    displayText: String!
+    speechText: String
+  }
+
+  type MessageCatalogSnapshot {
+    messageCatalogVersion: String!
+    responseClassCatalogVersion: String!
+    supportedLocales: [String!]!
+    responseClasses: [ResponseClassGovernance!]!
+    templates: [MessageTemplate!]!
+  }
+
   type ViewerAccess {
     actorId: String!
     actorType: String!
@@ -103,6 +150,7 @@ export const typeDefs = `#graphql
 
   type NurseTask {
     id: ID!
+    bedsideRequestId: ID!
     correlationId: ID!
     organizationCode: String!
     organizationName: String!
@@ -110,19 +158,26 @@ export const typeDefs = `#graphql
     wardName: String!
     roomNumber: String!
     bedLabel: String!
+    deviceSerialNumber: String
+    deviceStatus: String!
     zone: String!
     priority: String!
     status: String!
+    requestState: String!
     taskTitle: String!
     originalPatientWording: String!
     aiAssistedSummary: String!
+    operationalSummary: String!
     recommendedAction: String!
     safetyReason: String!
+    structuredRequest: StructuredRequestSummary
+    approvedAnnouncements: [ApprovedAnnouncement!]!
     createdAt: String!
   }
 
   type DashboardTask {
     id: ID!
+    bedsideRequestId: ID!
     correlationId: ID!
     organizationCode: String!
     organizationName: String!
@@ -130,15 +185,21 @@ export const typeDefs = `#graphql
     wardName: String!
     roomNumber: String!
     bedLabel: String!
+    deviceSerialNumber: String
+    deviceStatus: String!
     zone: String!
     priority: String!
     status: String!
+    requestState: String!
     taskTitle: String!
     originalPatientWording: String!
     aiAssistedSummary: String!
+    operationalSummary: String!
     recommendedAction: String!
     safetyReason: String!
+    structuredRequest: StructuredRequestSummary
     createdAt: String!
+    approvedAnnouncements: [ApprovedAnnouncement!]!
     bridgeDeliveries: [BridgeDelivery!]!
     auditEvents: [AuditEvent!]!
   }
@@ -178,6 +239,10 @@ export const typeDefs = `#graphql
     translationEnabled: Boolean!
     voiceInputEnabled: Boolean!
     clarifierLimit: Int!
+    enabledLocales: [String!]!
+    enabledResponseClasses: [String!]!
+    messageCatalogVersion: String!
+    responseClassCatalogVersion: String!
     escalationMode: String!
     integrationFallbackMode: String!
     policyVersion: String!
@@ -197,6 +262,7 @@ export const typeDefs = `#graphql
     facilities: [AdminFacilityRow!]!
     integrations: [IntegrationAdapterConfig!]!
     policyBoundary: PolicyBoundaryConfig
+    messageCatalog: MessageCatalogSnapshot!
     recentConfigChanges: [AuditEvent!]!
     roleCapabilities: [RoleCapability!]!
   }
@@ -230,7 +296,21 @@ export const typeDefs = `#graphql
     translationEnabled: Boolean!
     voiceInputEnabled: Boolean!
     clarifierLimit: Int!
+    enabledLocales: [String!]!
+    enabledResponseClasses: [String!]!
     integrationFallbackMode: String!
+  }
+
+  enum NurseTaskTransitionState {
+    confirmed
+    in_progress
+    staff_on_the_way
+    completed
+  }
+
+  input NurseTaskTransitionInput {
+    nurseTaskId: ID!
+    targetRequestState: NurseTaskTransitionState!
   }
 
   type Query {
@@ -245,6 +325,7 @@ export const typeDefs = `#graphql
   }
 
   type Mutation {
+    transitionNurseTask(input: NurseTaskTransitionInput!): DashboardTask!
     upsertPilotBedConfig(input: PilotBedConfigInput!): AdminFacilityRow!
     upsertIntegrationAdapter(input: IntegrationAdapterInput!): IntegrationAdapterConfig!
     updatePolicyBoundary(input: PolicyBoundaryInput!): PolicyBoundaryConfig!
@@ -389,6 +470,24 @@ export const resolvers = {
     },
   },
   Mutation: {
+    transitionNurseTask: async (
+      _parent: unknown,
+      args: {
+        input: TransitionNurseTaskInput;
+      },
+      context: GraphqlContext,
+    ) => {
+      const operator = requireOperatorRole(context, [
+        "nurse",
+        "ward_manager",
+        "ops_admin",
+      ]);
+      const database = requireDatabase(context);
+      return database.transitionNurseTask(args.input, operator, {
+        policyVersion: context.services.config.policyVersion,
+        brokerVersion: context.services.config.brokerVersion,
+      });
+    },
     upsertPilotBedConfig: async (
       _parent: unknown,
       args: {
@@ -490,6 +589,46 @@ export const resolvers = {
           voiceInputEnabled: row.voiceInputEnabled,
           clarifierLimit: row.clarifierLimit,
           integrationFallbackMode: row.integrationFallbackMode,
+          enabledLocales: row.enabledLocales,
+          enabledResponseClasses: row.enabledResponseClasses,
+        },
+        policyVersion: row.policyVersion,
+      });
+
+      await database.appendAuditEvent({
+        correlationId: randomUUID(),
+        occurredAt: new Date().toISOString(),
+        actorType: operator.actorType,
+        actorId: operator.actorId,
+        action: "admin_message_catalog_boundary_updated",
+        outcome: "success",
+        summary: `Operator updated message catalog governance for ${row.organizationCode}.`,
+        safetyImpact: "amber",
+        resourceType: "message_catalog",
+        resourceId: row.organizationCode,
+        payload: {
+          organizationCode: row.organizationCode,
+          enabledLocales: row.enabledLocales,
+          messageCatalogVersion: row.messageCatalogVersion,
+        },
+        policyVersion: row.policyVersion,
+      });
+
+      await database.appendAuditEvent({
+        correlationId: randomUUID(),
+        occurredAt: new Date().toISOString(),
+        actorType: operator.actorType,
+        actorId: operator.actorId,
+        action: "admin_response_class_boundary_updated",
+        outcome: "success",
+        summary: `Operator updated response class enablement for ${row.organizationCode}.`,
+        safetyImpact: "amber",
+        resourceType: "response_class_boundary",
+        resourceId: row.organizationCode,
+        payload: {
+          organizationCode: row.organizationCode,
+          enabledResponseClasses: row.enabledResponseClasses,
+          responseClassCatalogVersion: row.responseClassCatalogVersion,
         },
         policyVersion: row.policyVersion,
       });

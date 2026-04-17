@@ -20,8 +20,20 @@ describe("integration simulator", () => {
       method: "POST",
       url: "/sim/webhook",
       payload: {
+        bedsideRequestId: "bedside_demo_001",
         correlationId: "corr_demo_001",
         bridgeCommandId: "bridge_demo_001",
+        commandType: "queue_nurse_task",
+        requestState: "received",
+        zone: "green",
+        approvedAnnouncement: {
+          responseClass: "REQUEST_RECEIVED",
+          templateKey: "request.received.default",
+          displayText: "Request received.",
+        },
+        payload: {
+          route: "nurse_dashboard_queue",
+        },
       },
     });
 

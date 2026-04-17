@@ -51,12 +51,39 @@ export type PolicyBoundaryConfig = {
   translationEnabled: boolean;
   voiceInputEnabled: boolean;
   clarifierLimit: number;
+  enabledLocales: string[];
+  enabledResponseClasses: string[];
+  messageCatalogVersion: string;
+  responseClassCatalogVersion: string;
   escalationMode: string;
   integrationFallbackMode: string;
   policyVersion: string;
   brokerVersion: string;
   updatedAt: string;
   updatedByActorId: string | null;
+};
+
+export type ResponseClassGovernance = {
+  responseClass: string;
+  defaultTemplateKey: string;
+  description: string;
+  required: boolean;
+};
+
+export type MessageTemplate = {
+  locale: string;
+  responseClass: string;
+  templateKey: string;
+  displayText: string;
+  speechText: string | null;
+};
+
+export type MessageCatalogSnapshot = {
+  messageCatalogVersion: string;
+  responseClassCatalogVersion: string;
+  supportedLocales: string[];
+  responseClasses: ResponseClassGovernance[];
+  templates: MessageTemplate[];
 };
 
 export type AuditEvent = {
@@ -84,6 +111,7 @@ export type AdminConsoleSnapshot = {
   facilities: AdminFacilityRow[];
   integrations: IntegrationAdapterConfig[];
   policyBoundary: PolicyBoundaryConfig | null;
+  messageCatalog: MessageCatalogSnapshot;
   recentConfigChanges: AuditEvent[];
   roleCapabilities: RoleCapability[];
 };

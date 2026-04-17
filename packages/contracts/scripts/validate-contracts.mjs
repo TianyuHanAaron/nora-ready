@@ -6,17 +6,24 @@ const schemasDir = join(root, "schemas");
 const examplesDir = join(root, "examples");
 
 const schemaByExampleKey = {
-  bedsideInputEvent: "bedside-input-event.schema.json",
-  patientUtterance: "patient-utterance.schema.json",
-  structuredRequest: "structured-request.schema.json",
-  zoneDecision: "zone-decision.schema.json",
-  patientResponseDecision: "patient-response-decision.schema.json",
-  nurseTask: "nurse-task.schema.json",
-  bridgeCommand: "bridge-command.schema.json",
-  bridgeDeliveryResult: "bridge-delivery-result.schema.json",
-  deviceHealthEvent: "device-health-event.schema.json",
-  auditEvent: "audit-event.schema.json",
-  safetyEvaluationCase: "safety-evaluation-case.schema.json"
+  bedsideInputEvent: { schemaFile: "bedside-input-event.schema.json", required: true },
+  bedsideRequestCreated: { schemaFile: "bedside-request-created.schema.json", required: false },
+  patientUtterance: { schemaFile: "patient-utterance.schema.json", required: true },
+  structuredRequest: { schemaFile: "structured-request.schema.json", required: true },
+  zoneDecision: { schemaFile: "zone-decision.schema.json", required: true },
+  safetyDecisionRecorded: { schemaFile: "safety-decision-recorded.schema.json", required: false },
+  patientResponseDecision: { schemaFile: "patient-response-decision.schema.json", required: true },
+  nurseTask: { schemaFile: "nurse-task.schema.json", required: true },
+  nurseTaskCreated: { schemaFile: "nurse-task-created.schema.json", required: false },
+  nurseTaskStatusUpdated: { schemaFile: "nurse-task-status-updated.schema.json", required: false },
+  patientAnnouncementEmitted: { schemaFile: "patient-announcement-emitted.schema.json", required: false },
+  emergencyEscalationTriggered: { schemaFile: "emergency-escalation-triggered.schema.json", required: false },
+  deviceDegradedModeEntered: { schemaFile: "device-degraded-mode-entered.schema.json", required: false },
+  bridgeCommand: { schemaFile: "bridge-command.schema.json", required: true },
+  bridgeDeliveryResult: { schemaFile: "bridge-delivery-result.schema.json", required: true },
+  deviceHealthEvent: { schemaFile: "device-health-event.schema.json", required: true },
+  auditEvent: { schemaFile: "audit-event.schema.json", required: true },
+  safetyEvaluationCase: { schemaFile: "safety-evaluation-case.schema.json", required: true }
 };
 
 function readJson(path) {
@@ -103,7 +110,7 @@ for (const file of readdirSync(schemasDir)) {
 
 const failures = [];
 
-for (const [exampleKey, schemaFile] of Object.entries(schemaByExampleKey)) {
+for (const [exampleKey, { schemaFile }] of Object.entries(schemaByExampleKey)) {
   if (!schemas.has(schemaFile)) {
     failures.push(`Missing schema for ${exampleKey}: ${schemaFile}`);
   }
@@ -111,9 +118,11 @@ for (const [exampleKey, schemaFile] of Object.entries(schemaByExampleKey)) {
 
 for (const exampleFile of walkJsonFiles(examplesDir)) {
   const example = readJson(exampleFile);
-  for (const [exampleKey, schemaFile] of Object.entries(schemaByExampleKey)) {
+  for (const [exampleKey, { schemaFile, required }] of Object.entries(schemaByExampleKey)) {
     if (!Object.prototype.hasOwnProperty.call(example, exampleKey)) {
-      failures.push(`${exampleFile}: missing ${exampleKey}`);
+      if (required) {
+        failures.push(`${exampleFile}: missing ${exampleKey}`);
+      }
       continue;
     }
     const schema = schemas.get(schemaFile);
@@ -131,4 +140,3 @@ if (failures.length > 0) {
 }
 
 console.log(`Contract validation passed for ${schemas.size} schemas and ${walkJsonFiles(examplesDir).length} example flow files.`);
-

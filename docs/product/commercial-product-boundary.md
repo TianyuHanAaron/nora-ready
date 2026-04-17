@@ -14,7 +14,9 @@ The safest commercial claim for v1 is:
 NORA augments existing nurse-call workflows by converting vague bedside calls into structured, multilingual, safety-gated, actionable nurse tasks while preserving existing emergency escalation paths.
 ```
 
-NORA should not be positioned as a generic healthcare chatbot. The core product is not "chat with AI." The core product is structured communication, safety-gated routing, nurse workflow support, and auditability.
+NORA should not be positioned as a generic healthcare bedside-AI product. The core product is not "chat with AI." The core product is structured communication, safety-gated routing, nurse workflow support, and auditability.
+
+NORA uses AI to understand bedside requests, but final patient-facing behavior is limited to approved request and status responses.
 
 ## Why The Boundary Matters
 
@@ -47,6 +49,7 @@ NORA's commercial wedge is to improve communication and routing around existing 
 8. NORA does not write directly into the EHR as an autonomous clinical actor. (EHR integration should be controlled and approved.)
 9. NORA does not guarantee universal compatibility with every nurse-call vendor. (Integration must be adapter-based and validated per site.)
 10. NORA does not let raw LLM text reach patients. (Patient-facing output must pass policy and deterministic safety control.)
+11. NORA does not act as an open-ended bedside dialogue agent. (That would expand the risk surface and weaken hospital trust.)
 
 ## Commercial v1 Scope
 
@@ -57,7 +60,7 @@ Commercial v1 should include:
 - Edge AI safety harness.
 - Green, amber, and red communication zones.
 - Two-pass structured AI pipeline.
-- Deterministic final broker for patient-facing responses.
+- Deterministic policy and workflow control for approved bedside status messaging.
 - NORA Bridge integration simulator and adapter interface.
 - Device health and degraded-mode design.
 - Audit trail for all AI-assisted decisions.
@@ -88,7 +91,7 @@ bedside input
   -> bridge simulator
   -> nurse dashboard task
   -> audit trail
-  -> safe patient response
+  -> approved bedside status message
 ```
 
 The MVP must include:
@@ -154,4 +157,3 @@ The product is defensible because it combines:
 - Audit evidence.
 
 The product is commercially realistic because it avoids the hardest initial obstacle: replacing certified nurse-call infrastructure.
-

@@ -167,11 +167,26 @@ textarea {
   padding: 1rem;
 }
 
+.helper-copy {
+  margin: 0.45rem 0 0;
+  color: var(--muted);
+  line-height: 1.5;
+}
+
 .panel-head {
   display: flex;
   justify-content: space-between;
   gap: 1rem;
   align-items: center;
+}
+
+.notice-panel {
+  margin-top: 0.9rem;
+  padding: 0.85rem 1rem;
+  border-radius: 1rem;
+  border: 1px solid rgba(183, 107, 24, 0.14);
+  background: rgba(183, 107, 24, 0.08);
+  line-height: 1.5;
 }
 
 .form-grid {
@@ -188,6 +203,46 @@ textarea {
 
 .compact-grid {
   grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.governance-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.8rem;
+}
+
+.governance-card,
+.catalog-card {
+  border: 1px solid var(--line);
+  border-radius: 1rem;
+  background: rgba(255, 255, 255, 0.72);
+  padding: 0.9rem;
+}
+
+.governance-card h4,
+.catalog-card strong {
+  margin: 0;
+  font-family: "Iowan Old Style", "Palatino Linotype", "Book Antiqua", Georgia, serif;
+}
+
+.checkbox-stack {
+  display: grid;
+  gap: 0.65rem;
+  margin-top: 0.9rem;
+}
+
+.checkbox-row {
+  display: flex;
+  gap: 0.65rem;
+  align-items: flex-start;
+}
+
+.checkbox-row input {
+  margin-top: 0.18rem;
+}
+
+.checkbox-row span {
+  line-height: 1.4;
 }
 
 .field {
@@ -257,6 +312,12 @@ table {
   border-collapse: collapse;
 }
 
+caption {
+  padding: 0.75rem 0 0.55rem;
+  text-align: left;
+  font-weight: 700;
+}
+
 th,
 td {
   padding: 0.75rem 0.6rem;
@@ -279,6 +340,13 @@ th {
   margin-top: 0.9rem;
 }
 
+.catalog-summary-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.75rem;
+  margin: 1rem 0;
+}
+
 .detail-card {
   padding: 0.85rem;
 }
@@ -290,6 +358,21 @@ th {
   letter-spacing: 0.08em;
   text-transform: uppercase;
   color: var(--muted);
+}
+
+.catalog-card span {
+  display: block;
+  margin-bottom: 0.28rem;
+  font-size: 0.74rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.catalog-card p {
+  margin: 0.5rem 0 0;
+  color: var(--muted);
+  line-height: 1.45;
 }
 
 .audit-list {
@@ -327,7 +410,9 @@ th {
 
   .field-grid,
   .compact-grid,
-  .detail-grid {
+  .detail-grid,
+  .governance-grid,
+  .catalog-summary-grid {
     grid-template-columns: 1fr;
   }
 }

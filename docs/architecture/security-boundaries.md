@@ -234,7 +234,7 @@ Default stance:
 Minimize:
 
 - Raw audio storage.
-- Long free-form conversation history.
+- Long free-form bedside dialogue history.
 - Full patient identifiers.
 - Clinical context copied from external systems.
 - Debug logs containing patient wording.
@@ -333,4 +333,3 @@ Before live pilot:
 - What network segmentation will the pilot site require?
 - Are model artifacts approved to run on hospital-controlled edge hardware?
 - Who can modify escalation policy?
-

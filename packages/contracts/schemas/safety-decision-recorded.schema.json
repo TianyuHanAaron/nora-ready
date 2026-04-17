@@ -1,0 +1,76 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://nora.local/schemas/safety-decision-recorded.schema.json",
+  "title": "SafetyDecisionRecorded",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "eventId",
+    "schemaVersion",
+    "correlationId",
+    "occurredAt",
+    "bedsideRequestId",
+    "structuredRequestId",
+    "zoneDecisionId",
+    "requestState",
+    "zone",
+    "blockedCategories",
+    "safetyDisposition"
+  ],
+  "properties": {
+    "eventId": { "type": "string" },
+    "schemaVersion": { "type": "string" },
+    "correlationId": { "type": "string" },
+    "occurredAt": { "type": "string" },
+    "bedsideRequestId": { "type": "string" },
+    "structuredRequestId": { "type": "string" },
+    "zoneDecisionId": { "type": "string" },
+    "requestState": {
+      "type": "string",
+      "enum": [
+        "received",
+        "nurse_notified",
+        "confirmed",
+        "in_progress",
+        "staff_on_the_way",
+        "completed",
+        "escalated",
+        "degraded"
+      ]
+    },
+    "zone": { "type": "string", "enum": ["green", "amber", "red"] },
+    "blockedCategories": {
+      "type": "array",
+      "items": { "type": "string" }
+    },
+    "safetyDisposition": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "escalationAction",
+        "nurseVisibilityRequired",
+        "brokerDecision",
+        "degradedMode"
+      ],
+      "properties": {
+        "escalationAction": {
+          "type": "string",
+          "enum": [
+            "notify_nurse",
+            "redirect_to_staff",
+            "escalate_emergency",
+            "degraded_notify_staff"
+          ]
+        },
+        "nurseVisibilityRequired": { "type": "boolean" },
+        "brokerDecision": {
+          "type": "string",
+          "enum": ["approved", "replaced", "blocked", "no_response"]
+        },
+        "degradedMode": { "type": "boolean" },
+        "blockedResponseClass": { "type": "string" },
+        "blockedTemplateKey": { "type": "string" }
+      }
+    }
+  }
+}

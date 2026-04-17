@@ -8,6 +8,7 @@ Purpose:
 - Maintain explicit device identity and ward/room/bed mapping.
 - Buffer bedside events locally when upstream services are unavailable.
 - Trigger emergency fallback immediately without waiting for AI or backend completion.
+- Render or play only approved bedside output resolved from shared response classes and message catalog templates.
 
 Implemented now:
 - Device identity registration API.
@@ -16,6 +17,17 @@ Implemented now:
 - Retry/replay flow through an injectable transport.
 - Degraded-mode state and device health event generation.
 - Manual reset hook for latched local emergency fallback after operator acknowledgement.
+- Approved patient announcement events with shared `responseClass`, `templateKey`, and LED/audio feedback hints.
+
+Physical-device interaction model:
+- Short press: begin capture or arm the bedside microphone path.
+- Second short press: end capture and submit.
+- Long press emergency: latch local emergency fallback immediately.
+
+Local feedback intent:
+- Request received: green acknowledgement cue.
+- Degraded or offline buffering: amber degraded cue.
+- Emergency fallback: red latched emergency cue and alarm path.
 
 Key files:
 - `src/agent.ts`: core agent state machine.

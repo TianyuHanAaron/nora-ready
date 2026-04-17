@@ -1,0 +1,32 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://nora.local/schemas/device-degraded-mode-entered.schema.json",
+  "title": "DeviceDegradedModeEntered",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "eventId",
+    "schemaVersion",
+    "correlationId",
+    "occurredAt",
+    "deviceId",
+    "requestState",
+    "reason"
+  ],
+  "properties": {
+    "eventId": { "type": "string" },
+    "schemaVersion": { "type": "string" },
+    "correlationId": { "type": "string" },
+    "occurredAt": { "type": "string" },
+    "deviceId": { "type": "string" },
+    "bedsideRequestId": { "type": "string" },
+    "requestState": {
+      "type": "string",
+      "enum": ["degraded"]
+    },
+    "reason": { "type": "string" },
+    "offlineBufferSize": { "type": "number" },
+    "bridgeConnectivity": { "type": "string" },
+    "aiConnectivity": { "type": "string" }
+  }
+}

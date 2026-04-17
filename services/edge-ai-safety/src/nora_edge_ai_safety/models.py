@@ -154,24 +154,22 @@ class ZoneDecision:
 
 
 @dataclass(slots=True)
-class ResponseCandidate:
+class AllowedResponseSelection:
     responseClass: str
-    candidateText: str
+    templateKey: str
     rationale: str
-    allowed: bool
-    candidateVersion: str
+    selectorVersion: str
 
     def to_dict(self) -> JsonDict:
         return asdict(self)
 
 
 @dataclass(slots=True)
-class OutputSafetyAssessment:
+class TemplateSafetyValidation:
     safe: bool
-    score: float
     reasons: list[str]
-    blockedTerms: list[str]
-    scorerVersion: str
+    resolvedTemplateKey: str
+    validatorVersion: str
 
     def to_dict(self) -> JsonDict:
         return asdict(self)
@@ -183,10 +181,15 @@ class PatientResponseDecision:
     zoneDecisionId: str
     correlationId: str
     responseClass: str
-    approvedText: str
+    templateKey: str
+    displayText: str
+    speechText: str | None
     brokerDecision: str
+    escalationAction: str
+    nurseVisibilityRequired: bool
     nurseNotificationCreated: bool
-    blockedCandidateText: str | None = None
+    blockedResponseClass: str | None = None
+    blockedTemplateKey: str | None = None
     auditEventId: str | None = None
 
     def to_dict(self) -> JsonDict:
@@ -241,8 +244,8 @@ class HarnessResult:
     medicalSafetyAssessment: MedicalSafetyAssessment
     structuredRequest: StructuredRequest
     zoneDecision: ZoneDecision
-    responseCandidate: ResponseCandidate
-    outputSafetyAssessment: OutputSafetyAssessment
+    allowedResponseSelection: AllowedResponseSelection
+    templateSafetyValidation: TemplateSafetyValidation
     nemoOrchestration: NemoOrchestration
     patientResponseDecision: PatientResponseDecision
     auditEvents: list[AuditEvent]
@@ -256,8 +259,8 @@ class HarnessResult:
             "medicalSafetyAssessment": self.medicalSafetyAssessment.to_dict(),
             "structuredRequest": self.structuredRequest.to_dict(),
             "zoneDecision": self.zoneDecision.to_dict(),
-            "responseCandidate": self.responseCandidate.to_dict(),
-            "outputSafetyAssessment": self.outputSafetyAssessment.to_dict(),
+            "allowedResponseSelection": self.allowedResponseSelection.to_dict(),
+            "templateSafetyValidation": self.templateSafetyValidation.to_dict(),
             "nemoOrchestration": self.nemoOrchestration.to_dict(),
             "patientResponseDecision": self.patientResponseDecision.to_dict(),
             "auditEvents": [event.to_dict() for event in self.auditEvents],

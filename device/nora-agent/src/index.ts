@@ -2,6 +2,7 @@ export { createNoraDeviceAgent } from "./agent.js";
 export { InMemoryBufferedEventStore } from "./event-store.js";
 export { createScriptedTransport } from "./transports.js";
 export type {
+  ApprovedPatientAnnouncement,
   AuditEvent,
   BedsideInputEvent,
   BufferedEnvelope,
@@ -9,6 +10,7 @@ export type {
   CaptureAudioPlaceholderInput,
   CaptureTextInput,
   DeliveryAttempt,
+  DeviceFeedbackHint,
   DeviceAssignment,
   DeviceHealthEvent,
   DeviceSnapshot,
@@ -19,5 +21,6 @@ export type {
   HardwareButtonInput,
   NoraDeviceAgent,
   NoraDeviceAgentOptions,
+  PatientAnnouncementState,
   SubmissionResult,
 } from "./types.js";

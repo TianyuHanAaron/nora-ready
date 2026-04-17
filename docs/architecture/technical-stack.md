@@ -74,7 +74,7 @@ Chosen:
 Design constraints:
 
 - Bedside UI must be simple, large-target, accessible, and safe under stress.
-- Nurse dashboard must be operational workflow software, not a chatbot interface.
+- Nurse dashboard must be operational workflow software, not a free-form chat interface.
 - Patient-facing text must come from `packages/safety-policy` and broker-approved response decisions.
 - Nurse-facing AI-generated text must be labeled AI-assisted.
 
@@ -88,7 +88,7 @@ Not chosen:
 
 - React Native for v1. It can come later if nurse handheld deployment becomes critical.
 - Native iOS/Android apps. Too slow for the first commercial pilot.
-- A generic chatbot UI framework. Wrong product shape.
+- A generic free-form chat UI framework. Wrong product shape.
 
 ## TypeScript Service Stack
 
@@ -409,4 +409,3 @@ Deferring these prevents architecture bloat:
 - vLLM structured outputs docs: https://docs.vllm.ai/en/latest/features/structured_outputs/
 - Google ShieldGemma docs: https://ai.google.dev/gemma/docs/shieldgemma
 - Meta Llama Prompt Guard 2 model card: https://huggingface.co/meta-llama/Llama-Prompt-Guard-2-22M
-

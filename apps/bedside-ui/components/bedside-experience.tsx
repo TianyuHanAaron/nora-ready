@@ -1,8 +1,13 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import { resolveMessageTemplate } from "@nora/message-catalog";
 
-import { approvedResponseClasses } from "../lib/bedside-machine";
+import {
+  approvedResponseClasses,
+  bedsideInteractionStates,
+  bedsidePhysicalControls,
+} from "../lib/bedside-machine";
 import type {
   BedsideLiveModel,
   BedsideSubmissionInput,
@@ -70,7 +75,14 @@ function toneForInteraction(state: InteractionState) {
     return "amber";
   }
 
-  if (state === "acknowledged" || state === "nurse_notified") {
+  if (
+    state === "request_received" ||
+    state === "nurse_notified" ||
+    state === "confirmed" ||
+    state === "staff_on_the_way" ||
+    state === "in_progress" ||
+    state === "request_completed"
+  ) {
     return "green";
   }
 
@@ -126,7 +138,7 @@ export function BedsideExperience({ model }: BedsideExperienceProps) {
       return;
     }
 
-    setInteractionState(value.trim().length > 0 ? "capture_pending" : "idle");
+    setInteractionState(value.trim().length > 0 ? "listening" : "idle");
     if (value.trim().length === 0) {
       setSelectedActionId(null);
     }
@@ -135,7 +147,7 @@ export function BedsideExperience({ model }: BedsideExperienceProps) {
   function applyQuickAction(action: QuickAction) {
     setSelectedActionId(action.id);
     setDraft(action.prompt);
-    setInteractionState("capture_pending");
+    setInteractionState("listening");
   }
 
   async function submitInput(input: BedsideSubmissionInput) {
@@ -170,6 +182,15 @@ export function BedsideExperience({ model }: BedsideExperienceProps) {
         setSelectedActionId(null);
       }
     } catch {
+      const fallbackMessage = resolveMessageTemplate({
+        responseClass: input.isEmergencyIntent
+          ? "EMERGENCY_ESCALATED"
+          : "DEGRADED_MODE",
+        templateKey: input.isEmergencyIntent
+          ? "emergency.escalated.default"
+          : "system.degraded.buffering",
+        locale,
+      });
       setResult({
         source: "local_fallback",
         interactionState: input.isEmergencyIntent
@@ -178,12 +199,12 @@ export function BedsideExperience({ model }: BedsideExperienceProps) {
         deviceMode: input.isEmergencyIntent
           ? "emergency_local_fallback"
           : "offline_buffering",
-        patientResponseClass: input.isEmergencyIntent
-          ? "EMERGENCY_ESCALATION"
+        responseClass: input.isEmergencyIntent
+          ? "EMERGENCY_ESCALATED"
           : "DEGRADED_MODE",
-        patientMessage: input.isEmergencyIntent
-          ? "Emergency help is being escalated now."
-          : "Connection is limited. Your request is being buffered safely and emergency actions still work.",
+        templateKey: fallbackMessage.templateKey,
+        displayText: fallbackMessage.displayText,
+        speechText: fallbackMessage.speechText ?? null,
         zone: input.isEmergencyIntent ? "red" : "amber",
         priority: input.isEmergencyIntent ? "p1_critical" : "p2_urgent",
         note: "The local bedside runtime fell back to explicit degraded behavior.",
@@ -394,15 +415,23 @@ export function BedsideExperience({ model }: BedsideExperienceProps) {
                 </button>
               </div>
 
-              <div className="message-stack">
-                <div className="bubble patient">
-                  <span className="bubble-label">Patient Request</span>
-                  {lastRequest || "No request submitted yet."}
+              <div className="status-stack">
+                <div className="status-record">
+                  <span className="record-label">Current request record</span>
+                  <div className="record-value">
+                    {lastRequest || "No request submitted yet."}
+                  </div>
                 </div>
-                <div className="bubble nora">
-                  <span className="bubble-label">Approved NORA Response</span>
-                  {result?.patientMessage ??
-                    "NORA will acknowledge, route, escalate, or enter degraded mode, but it will not diagnose or provide treatment advice."}
+                <div className="status-record status-record-approved">
+                  <span className="record-label">Approved bedside announcement</span>
+                  <div className="record-value">
+                    {result?.displayText ??
+                      "NORA will acknowledge, route, escalate, or enter degraded mode, but it will not diagnose or provide treatment advice."}
+                  </div>
+                  <div className="record-meta">
+                    <span>{result?.responseClass ?? "Awaiting workflow state"}</span>
+                    <span>{result?.templateKey ?? "Message catalog pending"}</span>
+                  </div>
                 </div>
               </div>
             </section>
@@ -412,16 +441,7 @@ export function BedsideExperience({ model }: BedsideExperienceProps) {
                 <p className="eyebrow">State Machine</p>
                 <h4>Explicit patient interaction states</h4>
                 <div className="timeline-list">
-                  {[
-                    "idle",
-                    "capture_pending",
-                    "submitting",
-                    "acknowledged",
-                    "nurse_notified",
-                    "emergency_escalated",
-                    "offline_buffered",
-                    "degraded_mode",
-                  ].map((state) => (
+                  {bedsideInteractionStates.map((state) => (
                     <div className="timeline-item" key={state}>
                       <h5>{humanize(state)}</h5>
                     </div>
@@ -435,13 +455,19 @@ export function BedsideExperience({ model }: BedsideExperienceProps) {
                   <div className="detail-item">
                     <span className="detail-label">Response class</span>
                     <div className="detail-value">
-                      {result?.patientResponseClass ?? "No response yet"}
+                      {result?.responseClass ?? "No response yet"}
                     </div>
                   </div>
                   <div className="detail-item">
                     <span className="detail-label">Zone and priority</span>
                     <div className="detail-value">
                       {result ? `${result.zone} · ${result.priority}` : "Pending"}
+                    </div>
+                  </div>
+                  <div className="detail-item">
+                    <span className="detail-label">Runtime state</span>
+                    <div className="detail-value">
+                      {humanize(interactionState)} · {humanize(deviceMode)}
                     </div>
                   </div>
                   <div className="detail-item">
@@ -467,6 +493,22 @@ export function BedsideExperience({ model }: BedsideExperienceProps) {
                   <div className="timeline-item">
                     <h5>Degraded or offline states stay visible instead of hidden</h5>
                   </div>
+                </div>
+              </section>
+
+              <section className="card detail-card">
+                <p className="eyebrow">Physical Device Mapping</p>
+                <h4>Button-first bedside interaction</h4>
+                <div className="timeline-list">
+                  {bedsidePhysicalControls.map((control) => (
+                    <div className="timeline-item" key={control.control}>
+                      <h5>{control.control}</h5>
+                      <p>{control.behavior}</p>
+                      <p>
+                        LED {control.ledTone} · Audio {control.audioCue}
+                      </p>
+                    </div>
+                  ))}
                 </div>
               </section>
             </aside>

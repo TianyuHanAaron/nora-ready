@@ -12,12 +12,16 @@
   },
   "scripts": {
     "dev": "tsx watch src/sim-main.ts",
+    "prebuild": "pnpm --dir ../../packages/message-catalog build",
     "build": "tsc -p tsconfig.json",
     "start": "node dist/src/sim-main.js",
+    "pretest": "pnpm --dir ../../packages/message-catalog build",
     "test": "vitest run",
+    "pretypecheck": "pnpm --dir ../../packages/message-catalog build",
     "typecheck": "tsc -p tsconfig.json --noEmit"
   },
   "dependencies": {
+    "@nora/message-catalog": "workspace:*",
     "zod": "^4.3.6"
   },
   "devDependencies": {

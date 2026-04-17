@@ -12,7 +12,7 @@ The sequence is optimized for safety review, investor diligence, hospital pilot 
 
 ## Sequence Rules
 
-- Do not build patient-facing conversational behavior before safety policy and deterministic broker rules exist.
+- Do not build open-ended patient-facing bedside dialogue before safety policy and deterministic broker rules exist.
 - Do not build polished UI before contracts, workflow, and audit boundaries exist.
 - Do not add live hospital integration claims before the simulator and adapter boundaries work.
 - Do not make emergency behavior depend on LLM completion.

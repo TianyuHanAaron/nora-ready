@@ -4,7 +4,7 @@
   "title": "NurseTask",
   "type": "object",
   "additionalProperties": false,
-  "required": ["nurseTaskId", "structuredRequestId", "zoneDecisionId", "correlationId", "wardId", "roomId", "bedId", "priority", "zone", "status", "taskTitle", "aiAssistedSummary", "originalPatientWording", "recommendedAction", "safetyReason", "createdAt"],
+  "required": ["nurseTaskId", "structuredRequestId", "zoneDecisionId", "correlationId", "wardId", "roomId", "bedId", "priority", "zone", "status", "requestState", "taskTitle", "aiAssistedSummary", "originalPatientWording", "operationalSummary", "recommendedAction", "safetyReason", "createdAt"],
   "properties": {
     "nurseTaskId": { "type": "string" },
     "structuredRequestId": { "type": "string" },
@@ -22,12 +22,25 @@
       "type": "string",
       "enum": ["new", "acknowledged", "in_progress", "escalated", "completed", "cancelled"]
     },
+    "requestState": {
+      "type": "string",
+      "enum": [
+        "received",
+        "nurse_notified",
+        "confirmed",
+        "in_progress",
+        "staff_on_the_way",
+        "completed",
+        "escalated",
+        "degraded"
+      ]
+    },
     "taskTitle": { "type": "string" },
     "aiAssistedSummary": { "type": "string" },
     "originalPatientWording": { "type": "string" },
+    "operationalSummary": { "type": "string" },
     "recommendedAction": { "type": "string" },
     "safetyReason": { "type": "string" },
     "createdAt": { "type": "string" }
   }
 }
-

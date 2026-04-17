@@ -1,0 +1,56 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://nora.local/schemas/bedside-request-created.schema.json",
+  "title": "BedsideRequestCreated",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "eventId",
+    "schemaVersion",
+    "correlationId",
+    "occurredAt",
+    "bedsideRequestId",
+    "requestState",
+    "source",
+    "device",
+    "originalPatientWording",
+    "structuredRequest"
+  ],
+  "properties": {
+    "eventId": { "type": "string" },
+    "schemaVersion": { "type": "string" },
+    "correlationId": { "type": "string" },
+    "occurredAt": { "type": "string" },
+    "bedsideRequestId": { "type": "string" },
+    "requestState": {
+      "type": "string",
+      "enum": [
+        "received",
+        "nurse_notified",
+        "confirmed",
+        "in_progress",
+        "staff_on_the_way",
+        "completed",
+        "escalated",
+        "degraded"
+      ]
+    },
+    "source": { "type": "string" },
+    "device": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["deviceSerialNumber", "wardId", "roomId", "bedId"],
+      "properties": {
+        "deviceSerialNumber": { "type": "string" },
+        "wardId": { "type": "string" },
+        "roomId": { "type": "string" },
+        "bedId": { "type": "string" }
+      }
+    },
+    "originalPatientWording": { "type": "string" },
+    "structuredRequest": {
+      "type": "object",
+      "additionalProperties": true
+    }
+  }
+}

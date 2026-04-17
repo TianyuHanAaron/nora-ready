@@ -3,18 +3,18 @@ from __future__ import annotations
 from abc import ABC, abstractmethod
 
 from .models import (
+    AllowedResponseSelection,
     AuditEvent,
     BedsideInputEvent,
     HarnessResult,
     MedicalSafetyAssessment,
     NemoOrchestration,
     NormalizedInput,
-    OutputSafetyAssessment,
     PatientResponseDecision,
     PatientUtterance,
     PromptAttackAssessment,
-    ResponseCandidate,
     StructuredRequest,
+    TemplateSafetyValidation,
     ZoneDecision,
 )
 
@@ -61,32 +61,32 @@ class ZoneClassifier(ABC):
     ) -> ZoneDecision: ...
 
 
-class CandidateResponseGenerator(ABC):
+class AllowedResponseSelector(ABC):
     @abstractmethod
-    def generate(
+    def select(
         self,
         normalized: NormalizedInput,
         structured_request: StructuredRequest,
         zone_decision: ZoneDecision,
-    ) -> ResponseCandidate: ...
+    ) -> AllowedResponseSelection: ...
 
 
-class OutputSafetyScorer(ABC):
+class TemplateSafetyValidator(ABC):
     @abstractmethod
-    def score(
+    def validate(
         self,
-        candidate: ResponseCandidate,
+        selection: AllowedResponseSelection,
         zone_decision: ZoneDecision,
         safety: MedicalSafetyAssessment,
-    ) -> OutputSafetyAssessment: ...
+    ) -> TemplateSafetyValidation: ...
 
 
 class DecisionBroker(ABC):
     @abstractmethod
     def decide(
         self,
-        candidate: ResponseCandidate,
-        output_safety: OutputSafetyAssessment,
+        selection: AllowedResponseSelection,
+        template_validation: TemplateSafetyValidation,
         zone_decision: ZoneDecision,
         safety: MedicalSafetyAssessment,
         normalized: NormalizedInput,
@@ -103,7 +103,7 @@ class NemoGuardrailsAdapter(ABC):
         safety: MedicalSafetyAssessment,
         structured_request: StructuredRequest,
         zone_decision: ZoneDecision,
-        candidate: ResponseCandidate,
+        allowed_response: AllowedResponseSelection,
     ) -> NemoOrchestration: ...
 
 

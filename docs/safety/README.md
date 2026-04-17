@@ -2,6 +2,13 @@
 
 Safety evidence and AI behavior boundaries.
 
+Safety lock:
+
+- No raw model output reaches the patient.
+- Workflow state and policy constrain every bedside announcement.
+- Response classes and template keys must resolve through the shared message catalog.
+- The deterministic broker is the final authority over bedside output.
+
 Current documents:
 
 - `safety-case.md`

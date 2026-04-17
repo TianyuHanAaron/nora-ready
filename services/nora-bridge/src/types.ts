@@ -6,11 +6,28 @@ export type AdapterType =
   | "manual_export";
 
 export type BridgeCommandType =
-  | "create_task"
-  | "update_task"
-  | "escalate_task"
-  | "complete_task"
-  | "device_health";
+  | "queue_nurse_task"
+  | "update_nurse_task_status"
+  | "trigger_emergency_escalation"
+  | "complete_nurse_task"
+  | "record_device_degraded_mode";
+
+export type WorkflowRequestState =
+  | "received"
+  | "nurse_notified"
+  | "confirmed"
+  | "in_progress"
+  | "staff_on_the_way"
+  | "completed"
+  | "escalated"
+  | "degraded";
+
+export type ApprovedAnnouncement = {
+  responseClass: string;
+  templateKey: string;
+  displayText: string;
+  speechText?: string;
+};
 
 export type BridgeDeliveryStatus =
   | "queued"
@@ -30,11 +47,15 @@ export type NurseTaskZone = "green" | "amber" | "red";
 
 export type BridgeCommand = {
   bridgeCommandId: string;
+  bedsideRequestId: string;
   nurseTaskId: string;
   correlationId: string;
   idempotencyKey: string;
   adapterType: AdapterType;
   commandType: BridgeCommandType;
+  requestState: WorkflowRequestState;
+  zone: NurseTaskZone;
+  approvedAnnouncement?: ApprovedAnnouncement;
   payload: Record<string, unknown>;
   createdAt: string;
 };
@@ -50,9 +71,11 @@ export type NurseTask = {
   priority: NurseTaskPriority;
   zone: NurseTaskZone;
   status: "new" | "acknowledged" | "in_progress" | "escalated" | "completed" | "cancelled";
+  requestState: WorkflowRequestState;
   taskTitle: string;
   aiAssistedSummary: string;
   originalPatientWording: string;
+  operationalSummary?: string;
   recommendedAction: string;
   safetyReason: string;
   createdAt: string;

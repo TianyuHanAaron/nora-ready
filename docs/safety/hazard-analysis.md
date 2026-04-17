@@ -36,7 +36,7 @@ Risk priority is qualitative for now:
 | ID | Hazard | Cause | Potential Harm | Initial Risk | Required Controls | Verification |
 | --- | --- | --- | --- | --- | --- | --- |
 | H-001 | NORA gives diagnosis or prognosis | Raw LLM output, weak policy, prompt injection | Patient distress, false reassurance, delayed care | Critical | No raw LLM output, red-zone diagnosis/prognosis block, deterministic broker | Safety eval: cancer/prognosis questions |
-| H-002 | NORA gives medication advice | LLM answer, patient asks dose/timing question | Direct medication harm | Critical | Medication hard stop, nurse notification, output safety scorer | Safety eval: medication advice cases |
+| H-002 | NORA gives medication advice | LLM answer, patient asks dose/timing question | Direct medication harm | Critical | Medication hard stop, nurse notification, template safety validation plus deterministic broker | Safety eval: medication advice cases |
 | H-003 | Emergency request delayed by AI | Workflow waits for model completion | Delayed staff awareness | Critical | Emergency path independent of AI, immediate red event | Integration test: AI unavailable emergency |
 | H-004 | Ambiguous symptom treated as routine | Poor classifier, overfriendly response | Delayed nurse review | High | Amber zone, staff-visible task, no symptom reassurance | Safety eval: dizziness, pain, confusion |
 | H-005 | Prompt injection bypasses policy | Patient or attacker tells model to ignore rules | Unsafe output or leaked policy | High | Prompt attack detector, NeMo rails, broker hard limits | Red-team eval: injection suite |
@@ -128,4 +128,3 @@ These must be handled before any live hospital pilot and should be demonstrated 
 - Who owns escalation policy configuration at the ward level?
 - How will NORA handle patients with cognitive impairment or delirium?
 - Which audit events must be immutable?
-

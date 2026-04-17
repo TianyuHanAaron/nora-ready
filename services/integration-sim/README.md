@@ -8,6 +8,7 @@ Responsibilities:
 - Record a timeline for demo playback and verification.
 - Simulate transient or terminal delivery failures.
 - Provide deterministic evidence before any real hospital channel is used.
+- Validate a workflow-shaped bridge envelope including `commandType`, `requestState`, `zone`, and optional approved announcement payloads.
 
 Useful commands:
 

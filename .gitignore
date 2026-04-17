@@ -42,6 +42,8 @@ logs/
 # Generated artifacts
 output/
 reports/generated/
+evals/red-team/reports/
+evals/multilingual/reports/
 
 # IDE
 .idea/
