@@ -1,0 +1,91 @@
+<mxfile host="app.diagrams.net" modified="2026-04-20T12:20:00Z" agent="Codex" version="24.7.17">
+  <diagram id="deployment-and-device-path" name="Deployment And Device Path">
+    <mxGraphModel dx="2000" dy="1200" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="3200" pageHeight="1800" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+
+        <mxCell id="title" value="&lt;font style=&quot;font-size:26px;&quot;&gt;&lt;b&gt;Deployment And Device Path&lt;/b&gt;&lt;/font&gt;&lt;br&gt;Current software deployment reality versus future bedside-device runtime direction" style="text;html=1;strokeColor=none;fillColor=none;align=left;whiteSpace=wrap;" vertex="1" parent="1">
+          <mxGeometry x="40" y="20" width="1700" height="60" as="geometry" />
+        </mxCell>
+
+        <mxCell id="current-band" value="&lt;b&gt;Current software prototype&lt;/b&gt;" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#f5f5f5;strokeColor=#666666;fontSize=20;fontStyle=1;" vertex="1" parent="1">
+          <mxGeometry x="60" y="130" width="3000" height="70" as="geometry" />
+        </mxCell>
+        <mxCell id="future-band" value="&lt;b&gt;Future device / edge path&lt;/b&gt;" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;fontSize=20;fontStyle=1;" vertex="1" parent="1">
+          <mxGeometry x="60" y="950" width="3000" height="70" as="geometry" />
+        </mxCell>
+
+        <mxCell id="surfaces" value="&lt;b&gt;Web surfaces&lt;/b&gt;&lt;br&gt;apps/bedside-ui&lt;br&gt;apps/nurse-dashboard&lt;br&gt;apps/admin-console" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontSize=18;" vertex="1" parent="1">
+          <mxGeometry x="130" y="330" width="380" height="200" as="geometry" />
+        </mxCell>
+        <mxCell id="api" value="&lt;b&gt;API&lt;/b&gt;&lt;br&gt;services/api" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=18;" vertex="1" parent="1">
+          <mxGeometry x="660" y="360" width="260" height="140" as="geometry" />
+        </mxCell>
+        <mxCell id="workflow" value="&lt;b&gt;Workflow&lt;/b&gt;&lt;br&gt;services/workflow" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=18;" vertex="1" parent="1">
+          <mxGeometry x="1060" y="360" width="260" height="140" as="geometry" />
+        </mxCell>
+        <mxCell id="safety" value="&lt;b&gt;Edge AI safety&lt;/b&gt;&lt;br&gt;services/edge-ai-safety" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=18;" vertex="1" parent="1">
+          <mxGeometry x="1460" y="360" width="300" height="140" as="geometry" />
+        </mxCell>
+        <mxCell id="db" value="&lt;b&gt;PostgreSQL&lt;/b&gt;&lt;br&gt;Persistent state and audit" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f8cecc;strokeColor=#b85450;fontSize=18;" vertex="1" parent="1">
+          <mxGeometry x="1980" y="290" width="270" height="140" as="geometry" />
+        </mxCell>
+        <mxCell id="redis" value="&lt;b&gt;Redis&lt;/b&gt;&lt;br&gt;Coordination and support state" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f8cecc;strokeColor=#b85450;fontSize=18;" vertex="1" parent="1">
+          <mxGeometry x="1980" y="470" width="270" height="140" as="geometry" />
+        </mxCell>
+        <mxCell id="infra" value="&lt;b&gt;Deployment assets&lt;/b&gt;&lt;br&gt;infra/docker&lt;br&gt;infra/deployment" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f8cecc;strokeColor=#b85450;fontSize=18;" vertex="1" parent="1">
+          <mxGeometry x="2440" y="360" width="340" height="150" as="geometry" />
+        </mxCell>
+
+        <mxCell id="kiosk" value="&lt;b&gt;Device kiosk&lt;/b&gt;&lt;br&gt;device/kiosk" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;fontSize=18;" vertex="1" parent="1">
+          <mxGeometry x="320" y="1130" width="260" height="140" as="geometry" />
+        </mxCell>
+        <mxCell id="agent" value="&lt;b&gt;NORA agent&lt;/b&gt;&lt;br&gt;device/nora-agent" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;fontSize=18;" vertex="1" parent="1">
+          <mxGeometry x="900" y="1130" width="300" height="140" as="geometry" />
+        </mxCell>
+        <mxCell id="watchdog" value="&lt;b&gt;Watchdog&lt;/b&gt;&lt;br&gt;device/watchdog" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;fontSize=18;" vertex="1" parent="1">
+          <mxGeometry x="1510" y="1130" width="300" height="140" as="geometry" />
+        </mxCell>
+        <mxCell id="edge-appliance" value="&lt;b&gt;Edge appliance direction&lt;/b&gt;&lt;br&gt;infra/edge-appliance" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;fontSize=18;" vertex="1" parent="1">
+          <mxGeometry x="2120" y="1130" width="360" height="140" as="geometry" />
+        </mxCell>
+        <mxCell id="future-note" value="&lt;b&gt;Important boundary&lt;/b&gt;&lt;br&gt;The upper band reflects current software reality.&lt;br&gt;The lower band is a future deployment direction, not current production state." style="rounded=1;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;fontSize=17;" vertex="1" parent="1">
+          <mxGeometry x="2460" y="1110" width="500" height="180" as="geometry" />
+        </mxCell>
+
+        <mxCell id="edge-surfaces-api" value="web requests" style="edgeStyle=orthogonalEdgeStyle;html=1;endArrow=block;endFill=1;strokeWidth=2;" edge="1" parent="1" source="surfaces" target="api">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="edge-api-workflow" value="lifecycle control" style="edgeStyle=orthogonalEdgeStyle;html=1;endArrow=block;endFill=1;strokeWidth=2;" edge="1" parent="1" source="api" target="workflow">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="edge-workflow-safety" value="safety handoff" style="edgeStyle=orthogonalEdgeStyle;html=1;endArrow=block;endFill=1;strokeWidth=2;" edge="1" parent="1" source="workflow" target="safety">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="edge-services-db" value="state + audit" style="edgeStyle=orthogonalEdgeStyle;html=1;endArrow=block;endFill=1;strokeWidth=2;" edge="1" parent="1" source="workflow" target="db">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="edge-services-redis" value="coordination" style="edgeStyle=orthogonalEdgeStyle;html=1;endArrow=block;endFill=1;strokeWidth=2;" edge="1" parent="1" source="safety" target="redis">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="edge-db-infra" value="deployment host and runtime support" style="edgeStyle=orthogonalEdgeStyle;html=1;endArrow=block;endFill=1;strokeWidth=2;" edge="1" parent="1" source="db" target="infra">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+
+        <mxCell id="edge-kiosk-agent" value="bedside runtime" style="edgeStyle=orthogonalEdgeStyle;html=1;endArrow=block;endFill=1;strokeWidth=2;" edge="1" parent="1" source="kiosk" target="agent">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="edge-agent-watchdog" value="health and recovery" style="edgeStyle=orthogonalEdgeStyle;html=1;endArrow=block;endFill=1;strokeWidth=2;" edge="1" parent="1" source="agent" target="watchdog">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="edge-watchdog-edge" value="packaged edge deployment path" style="edgeStyle=orthogonalEdgeStyle;html=1;endArrow=block;endFill=1;strokeWidth=2;" edge="1" parent="1" source="watchdog" target="edge-appliance">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="edge-current-future" value="future bedside-device direction" style="edgeStyle=orthogonalEdgeStyle;dashed=1;html=1;endArrow=block;endFill=1;strokeWidth=2;strokeColor=#d6b656;" edge="1" parent="1" source="surfaces" target="kiosk">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

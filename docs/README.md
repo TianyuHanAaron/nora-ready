@@ -1,31 +1,43 @@
 # Documentation
 
-Documentation is treated as product evidence, not decoration.
+Documentation in this repo is product evidence, not decoration.
 
-Primary owner: Shared ownership by domain leads with Architecture maintaining cross-document consistency
+## Start Here
 
-Owned areas:
+- Beginner setup and local run guide: `BEGINNER-GUIDE.md`
+- Contributor setup: `../DEVELOPER-SETUP.md`
+- Repo map: `../REPO-GUIDE.md`
 
-- `product/`: intended use, product boundary, users, scope, and exclusions.
-- `architecture/`: system design, deployment, contracts, data flow, and security boundaries.
-- `safety/`: safety case, hazard analysis, patient response policy, and eval plans.
-- `compliance/`: regulatory position, privacy, cybersecurity, and governance notes.
-- `integration/`: NORA Bridge, retrofit strategy, and vendor boundaries.
-- `device/`: bedside device, offline behavior, watchdog, and hardware prototype notes.
-- `commercial/`: audience-specific guides for technical teammates, business/marketing teammates, and investor presentation.
-- `demo/`: global demo script, scenarios, and technical talking points.
+## Main Areas
 
-Every claim made in a pitch should eventually map to a document or test here.
+- `product/`
+  Intended use, product boundary, users, scope, and exclusions.
+- `architecture/`
+  System design, deployment, contracts, data flow, and security boundaries.
+- `safety/`
+  Safety case, hazard analysis, bedside response policy, and evaluation plans.
+- `compliance/`
+  Governance, access, audit, privacy, and related compliance notes.
+- `integration/`
+  Bridge, retrofit strategy, and vendor boundary docs.
+- `device/`
+  Bedside device, watchdog, offline behavior, and hardware notes.
+- `commercial/`
+  A single investor-facing brief that explains the problem, product boundary, prototype proof, and near-term milestones.
+- `demo/`
+  Demo scripts, runbooks, scenarios, and technical talking points.
 
-Architecture lock:
+## Documentation Rules
+
+- Every pitch claim should trace back to product, safety, architecture, or demo evidence here.
+- Keep commercial wording aligned with `product/`, `safety/`, and `architecture/`.
+- Keep software-demo readiness, live-stack readiness, pilot readiness, and device readiness distinct.
+- Treat stale docs as defects.
+- Keep one-off planning artifacts out of `docs/`; only durable product and engineering guidance should remain here.
+
+## Architecture Lock
 
 - AI is used for understanding and classification.
 - Workflow owns bedside request state.
 - The shared message catalog owns approved patient-facing wording.
 - The deterministic broker is the final authority over bedside output.
-
-Next steps:
-
-- Keep product, safety, and architecture evidence aligned before making commercial or technical claims in code or demos.
-- Keep the software-demo versus pilot-readiness distinction explicit in all outward-facing docs.
-- Treat stale docs as defects because they can invalidate safety review and pilot credibility.

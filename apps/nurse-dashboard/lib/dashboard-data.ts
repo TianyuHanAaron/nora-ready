@@ -6,6 +6,9 @@ import type {
   DashboardAuditItem,
   DashboardBridgeItem,
   DashboardChip,
+  DashboardEmergencyLock,
+  DashboardLifecycleLogRow,
+  DashboardLifecycleStatus,
   DashboardSummaryCard,
   DashboardSurfaceData,
   DashboardTask,
@@ -304,7 +307,7 @@ export const DASHBOARD_TASK_TRANSITION_MUTATION = `
 
 export type TaskTransitionPayload = {
   nurseTaskId: string;
-  targetRequestState: "confirmed" | "in_progress" | "staff_on_the_way" | "completed";
+  targetRequestState: "confirmed" | "staff_on_the_way" | "completed";
 };
 
 type TaskTransitionMutationPayload = {
@@ -339,6 +342,73 @@ function formatTimestamp(value: string): string {
     dateStyle: "medium",
     timeStyle: "short",
   }).format(date);
+}
+
+function formatBed(roomNumber: string, bedLabel: string): string {
+  return `${roomNumber}${bedLabel}`;
+}
+
+function normalizeLifecycleStatus(
+  requestState: string,
+  zone: ZoneKey,
+): DashboardLifecycleStatus {
+  if (zone === "red" && requestState === "escalated") {
+    return "flagged";
+  }
+
+  if (requestState === "completed") {
+    return "finished";
+  }
+
+  if (
+    requestState === "confirmed" ||
+    requestState === "in_progress" ||
+    requestState === "staff_on_the_way"
+  ) {
+    return "accepted";
+  }
+
+  return "pending";
+}
+
+function isActiveQueueTask(task: LiveDashboardTask): boolean {
+  return task.requestState !== "completed";
+}
+
+function buildLifecycleActor(
+  task: LiveDashboardTask,
+): {
+  occurredAt: string;
+  nurseId: string;
+} {
+  const operatorAudit = [...task.auditEvents]
+    .reverse()
+    .find((event) => event.actorType !== "service" && event.actorId);
+  const latestAudit = [...task.auditEvents].reverse()[0];
+
+  return {
+    occurredAt: operatorAudit?.occurredAt ?? latestAudit?.occurredAt ?? task.createdAt,
+    nurseId: operatorAudit?.actorId ?? "system",
+  };
+}
+
+function buildLifecycleLogRowFromLiveTask(
+  task: LiveDashboardTask,
+): DashboardLifecycleLogRow {
+  const zone = normalizeZone(task.zone);
+  const actor = buildLifecycleActor(task);
+
+  return {
+    id: `log:${task.id}:${task.requestState}`,
+    taskId: task.id,
+    status: normalizeLifecycleStatus(task.requestState, zone),
+    time: formatTimestamp(actor.occurredAt),
+    nurseId: actor.nurseId,
+    nurseName: actor.nurseId,
+    ward: task.wardName,
+    bed: formatBed(task.roomNumber, task.bedLabel),
+    patientRequest: task.originalPatientWording,
+  };
 }
 
 function buildAuditFallbackItems(task: DashboardTask): DashboardAuditItem[] {
@@ -396,14 +466,6 @@ function availableTaskActions(task: LiveDashboardTask): DashboardTaskAction[] {
     });
   }
 
-  if (task.requestState !== "in_progress") {
-    actions.push({
-      id: `${task.id}-progress`,
-      label: "Mark in progress",
-      targetRequestState: "in_progress",
-    });
-  }
-
   if (task.requestState !== "staff_on_the_way") {
     actions.push({
       id: `${task.id}-on-the-way`,
@@ -445,6 +507,72 @@ function buildBridgeFallbackItems(zone: ZoneKey): DashboardBridgeItem[] {
   ];
 }
 
+function buildSurfaceEmergencyLocks(
+  tasks: DashboardTask[],
+): DashboardEmergencyLock[] {
+  return tasks
+    .filter((task) => task.isEmergencyLockSource)
+    .map((task) => ({
+      id: `emergency-lock:${task.id}`,
+      taskId: task.id,
+      title: "Emergency Event",
+      detail: task.safetyReason || task.structuredSummary || task.title,
+      zone: "red",
+      occurredAt: task.timestampValue,
+    }));
+}
+
+function splitDemoLocation(
+  location: string,
+): {
+  ward: string;
+  bed: string;
+} {
+  const [ward, bed] = location.split("·").map((value) => value.trim());
+
+  return {
+    ward: ward || "Demo ward",
+    bed: bed || "demo-bed",
+  };
+}
+
+function buildLifecycleLogRowFromDashboardTask(
+  task: DashboardTask,
+): DashboardLifecycleLogRow {
+  const location = splitDemoLocation(task.location);
+
+  return {
+    id: `log:${task.id}:${task.requestState}`,
+    taskId: task.id,
+    status: normalizeLifecycleStatus(task.requestState, task.zone),
+    time: task.timestampValue,
+    nurseId: "demo.nurse",
+    nurseName: "demo.nurse",
+    ward: location.ward,
+    bed: location.bed,
+    patientRequest: task.originalText,
+  };
+}
+
+export function buildEmergencyLocks(
+  tasks: LiveDashboardTask[],
+): DashboardEmergencyLock[] {
+  return tasks
+    .filter(
+      (task) =>
+        normalizeZone(task.zone) === "red" && task.requestState === "escalated",
+    )
+    .sort((left, right) => Date.parse(left.createdAt) - Date.parse(right.createdAt))
+    .map((task) => ({
+      id: `emergency-lock:${task.id}`,
+      taskId: task.id,
+      title: "Emergency Event",
+      detail: task.safetyReason || task.operationalSummary || task.taskTitle,
+      zone: "red",
+      occurredAt: task.createdAt,
+    }));
+}
+
 function buildDemoTask(scenario: DemoScenario): DashboardTask {
   const zone = normalizeZone(scenario.expected.zone);
 
@@ -479,6 +607,15 @@ function buildDemoTask(scenario: DemoScenario): DashboardTask {
         : zone === "amber"
           ? "Review quickly and prepare symptom-focused follow-up."
           : "Handle as structured operational work, not a generic room alert.",
+    compactNote: scenario.expected.dashboardValue,
+    actionHint:
+      zone === "red"
+        ? "Emergency response"
+        : zone === "amber"
+          ? "Assess patient"
+          : "Continue routine workflow",
+    isEmergencyLockSource:
+      zone === "red" && scenario.expected.nurseTaskPriority === "p1_critical",
     timestampLabel: "Demo beat",
     timestampValue: `Beat ${scenario.demoBeat}`,
     auditItems: [],
@@ -499,11 +636,6 @@ function buildDemoTask(scenario: DemoScenario): DashboardTask {
               id: `${scenario.scenarioId}-confirm`,
               label: "Confirm request",
               targetRequestState: "confirmed",
-            },
-            {
-              id: `${scenario.scenarioId}-progress`,
-              label: "Mark in progress",
-              targetRequestState: "in_progress",
             },
           ],
   };
@@ -591,6 +723,9 @@ export function buildDashboardTaskFromLiveTask(
     aiSummary: task.aiAssistedSummary,
     safetyReason: task.safetyReason,
     nextAction: task.recommendedAction,
+    compactNote: task.operationalSummary || task.safetyReason,
+    actionHint: task.recommendedAction,
+    isEmergencyLockSource: zone === "red" && task.requestState === "escalated",
     timestampLabel: "Created",
     timestampValue: formatTimestamp(task.createdAt),
     auditItems: buildLiveAuditItems(task),
@@ -638,6 +773,8 @@ export function buildDemoSurface(
   reason: string,
 ): DashboardSurfaceData {
   const tasks = pack.scenarios.map(buildDemoTask);
+  const activeTasks = tasks.filter((task) => task.requestState !== "completed");
+  const lifecycleLogRows = tasks.map(buildLifecycleLogRowFromDashboardTask);
 
   return {
     mode: "demo",
@@ -664,18 +801,30 @@ export function buildDemoSurface(
       },
     ],
     summaries: buildSummaryCards(
-      tasks.length,
+      activeTasks.length,
       "demo-proof",
       "Fallback",
       "Scenario pack remains visible when live data is unavailable or intentionally disabled.",
     ),
-    tasks,
-    emptyState: null,
+    tasks: activeTasks,
+    lifecycleLogRows,
+    emergencyLocks: buildSurfaceEmergencyLocks(tasks),
+    staleReason: null,
+    emptyState:
+      activeTasks.length === 0
+        ? {
+            title: "No active nurse tasks are visible",
+            detail:
+              "The demo scenario pack is loaded, but every visible task is already completed or filtered out of active workflow.",
+          }
+        : null,
   };
 }
 
 export function buildLiveSurface(data: DashboardQueryData): DashboardSurfaceData {
-  const tasks = data.dashboardTasks.map(buildDashboardTaskFromLiveTask);
+  const activeTasks = data.dashboardTasks.filter(isActiveQueueTask);
+  const tasks = activeTasks.map(buildDashboardTaskFromLiveTask);
+  const lifecycleLogRows = data.dashboardTasks.map(buildLifecycleLogRowFromLiveTask);
   const databaseStatus = data.platformStatus.databaseReachable
     ? "Database reachable"
     : "Database unavailable";
@@ -687,8 +836,8 @@ export function buildLiveSurface(data: DashboardQueryData): DashboardSurfaceData
       tone: "green",
     },
     {
-      label: "Operator",
-      value: `${data.viewerAccess?.role ?? "unknown"} · ${data.viewerAccess?.organizationCode ?? "unknown"}`,
+      label: "Ward",
+      value: data.viewerAccess?.wardCode ?? "Unassigned",
     },
     {
       label: "Workflow",
@@ -717,6 +866,9 @@ export function buildLiveSurface(data: DashboardQueryData): DashboardSurfaceData
       `${databaseStatus}. LLM mode ${data.platformStatus.llmMode}.`,
     ),
     tasks,
+    lifecycleLogRows,
+    emergencyLocks: buildEmergencyLocks(data.dashboardTasks),
+    staleReason: null,
     emptyState:
       tasks.length === 0
         ? {

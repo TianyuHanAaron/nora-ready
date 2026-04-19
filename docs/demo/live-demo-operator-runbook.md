@@ -59,7 +59,7 @@ Required config note
 
 4. Mint an operator token for the dashboard
 Run in another shell:
-`pnpm --dir services/api token:operator nurse NORA-DEMO ward_a`
+`pnpm --dir services/api token:operator nurse NORA-DEMO WARD-A`
 Copy the token from the second output line.
 Repo proof:
 - `services/api/src/scripts/mint-operator-token.ts`
@@ -73,14 +73,14 @@ Repo proof:
 
 6. Start the bedside UI in live mode
 Run:
-`NORA_BEDSIDE_DATA_MODE=live NORA_API_BASE_URL=http://127.0.0.1:4000 NORA_MACHINE_SHARED_TOKEN=nora_local_dev_machine_token_change_me NORA_MACHINE_ID=bedside-ui NORA_DEVICE_ID=device_demo_ward_a_101_b NORA_DEVICE_SERIAL_NUMBER=demo-serial-101-b NORA_WARD_ID=ward_a NORA_ROOM_ID=room_101 NORA_BED_ID=bed_b pnpm --dir apps/bedside-ui dev`
+`NORA_BEDSIDE_DATA_MODE=live NORA_API_BASE_URL=http://127.0.0.1:4000 NORA_MACHINE_SHARED_TOKEN=nora_local_dev_machine_token_change_me NORA_MACHINE_ID=bedside-ui NORA_DEVICE_ID=bedside-401a NORA_DEVICE_SERIAL_NUMBER=NORA-DEMO-401-A NORA_WARD_ID=WARD-A NORA_ROOM_ID=401 NORA_BED_ID=A pnpm --dir apps/bedside-ui dev`
 Repo proof:
 - `apps/bedside-ui/lib/bedside-data.ts`
 - `services/api/src/config.ts`
 
 7. Start the nurse dashboard in live mode
 Run:
-`NORA_DASHBOARD_DATA_MODE=live NORA_API_GRAPHQL_URL=http://127.0.0.1:4000/graphql NORA_OPERATOR_BEARER_TOKEN=<paste-token-here> NORA_DASHBOARD_WARD_CODE=ward_a pnpm --dir apps/nurse-dashboard dev`
+`NORA_DASHBOARD_DATA_MODE=live NORA_API_GRAPHQL_URL=http://127.0.0.1:4000/graphql NORA_OPERATOR_BEARER_TOKEN=<paste-token-here> NORA_DASHBOARD_WARD_CODE=WARD-A pnpm --dir apps/nurse-dashboard dev`
 Repo proof:
 - `apps/nurse-dashboard/lib/dashboard-data.ts`
 
@@ -126,7 +126,7 @@ Show order during the demo
 4. Hardware/degraded proof fourth.
    - Show buffering, emergency local fallback, replay, and health/watchdog events.
 5. Pilot close last.
-   - Return to the narrow ward pilot in `docs/commercial/investor-guide.md`.
+   - Return to the narrow ward pilot in `docs/commercial/investor-brief.md`.
 
 Exact operator actions for the main scripted beats
 1. Comfort beat

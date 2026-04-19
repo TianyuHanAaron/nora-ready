@@ -21,7 +21,7 @@
     "db:generate": "drizzle-kit generate",
     "db:push": "drizzle-kit push",
     "preseed:demo": "pnpm build",
-    "seed:demo": "node dist/scripts/seed-demo.js",
+    "seed:demo": "node dist/src/scripts/seed-demo.js",
     "token:operator": "tsx src/scripts/mint-operator-token.ts"
   },
   "dependencies": {

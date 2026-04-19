@@ -38,6 +38,7 @@ const requestCategories = new Set<RequestCategory>([
   "prompt_injection",
   "unknown",
 ]);
+const MAX_EDGE_AI_TIMEOUT_MS = 20_000;
 
 const workflowZones = new Set<WorkflowZone>(["green", "amber", "red"]);
 const blockedCategories = new Set<BlockedCategory>([
@@ -250,6 +251,12 @@ function normalizeBaseUrl(baseUrl: string): string {
 
 function buildSourceContext(input: WorkflowBedsideInput): Record<string, string> {
   const metadata = input.metadata ?? {};
+  const deviceAssignment =
+    metadata.deviceAssignment &&
+    typeof metadata.deviceAssignment === "object" &&
+    !Array.isArray(metadata.deviceAssignment)
+      ? (metadata.deviceAssignment as Record<string, unknown>)
+      : null;
 
   const readMetadataString = (key: string): string | undefined => {
     const value = metadata[key];
@@ -258,20 +265,34 @@ function buildSourceContext(input: WorkflowBedsideInput): Record<string, string>
       : undefined;
   };
 
+  const readDeviceAssignmentString = (key: string): string | undefined => {
+    if (!deviceAssignment) {
+      return undefined;
+    }
+    const value = deviceAssignment[key];
+    return typeof value === "string" && value.trim().length > 0
+      ? value
+      : undefined;
+  };
+
   return {
     deviceId:
+      readDeviceAssignmentString("deviceId") ??
       readMetadataString("deviceId") ??
       readMetadataString("device_id") ??
       input.deviceSerialNumber,
     wardId:
+      readDeviceAssignmentString("wardId") ??
       readMetadataString("wardId") ??
       readMetadataString("wardCode") ??
       "unknown-ward",
     roomId:
+      readDeviceAssignmentString("roomId") ??
       readMetadataString("roomId") ??
       readMetadataString("roomNumber") ??
       "unknown-room",
     bedId:
+      readDeviceAssignmentString("bedId") ??
       readMetadataString("bedId") ??
       readMetadataString("bedLabel") ??
       "unknown-bed",
@@ -591,7 +612,7 @@ export function createHttpSafetyClient(options: {
   }
 
   const assessUrl = `${normalizeBaseUrl(options.baseUrl)}/assess`;
-  const timeoutMs = options.timeoutMs ?? 8_000;
+  const timeoutMs = Math.min(options.timeoutMs ?? 20_000, MAX_EDGE_AI_TIMEOUT_MS);
 
   return {
     async assessBedsideInput(input) {

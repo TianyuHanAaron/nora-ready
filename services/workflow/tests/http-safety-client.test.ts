@@ -34,6 +34,71 @@ function buildInput(
 }
 
 describe("http safety client", () => {
+  it("caps oversized safety timeouts for live HTTP workflow calls", async () => {
+    const originalTimeout = AbortSignal.timeout;
+    const timeoutSpy = vi
+      .spyOn(AbortSignal, "timeout")
+      .mockImplementation(((ms: number) => originalTimeout(ms)) as typeof AbortSignal.timeout);
+    const fetchImpl: typeof fetch = vi.fn(async () =>
+      new Response(
+        JSON.stringify({
+          structuredRequest: {
+            structuredRequestId: "structured-timeout",
+            originalText: "Can I have some water?",
+            normalizedSummary: "Patient requests water.",
+            requestCategory: "food_water",
+            patientNeed: "Water request",
+            clinicalConcern: false,
+            requiresNurseVisibility: true,
+            extractedSignals: ["water"],
+            language: "en-AU",
+            confidence: 0.99,
+          },
+          zoneDecision: {
+            zoneDecisionId: "zone-timeout",
+            zone: "green",
+            reasons: ["Operational request with no clinical concern."],
+            blockedCategories: ["none"],
+            nurseVisibilityRequired: true,
+            emergencyPathRequired: false,
+            clarificationAllowed: false,
+            maxClarificationCount: 0,
+            confidence: 0.99,
+            decidedBy: {},
+          },
+          patientResponseDecision: {
+            responseDecisionId: "response-timeout",
+            responseClass: "REQUEST_RECEIVED",
+            templateKey: "request.received.default",
+            displayText: "Request received.",
+            speechText: "Request received.",
+            brokerDecision: "approved",
+            escalationAction: "notify_nurse",
+            nurseVisibilityRequired: true,
+            nurseNotificationCreated: true,
+          },
+        }),
+        {
+          status: 200,
+          headers: {
+            "content-type": "application/json",
+          },
+        },
+      ),
+    );
+    const client = createHttpSafetyClient({
+      baseUrl: "http://127.0.0.1:4020",
+      timeoutMs: 90000,
+      policyVersion,
+      brokerVersion,
+      fetchImpl,
+    });
+
+    await client.assessBedsideInput(buildInput({ rawText: "Can I have some water?" }));
+
+    expect(timeoutSpy).toHaveBeenCalledWith(20000);
+  });
+
   it("maps the Python edge safety response into a safety assessment for workflow", async () => {
     let capturedBody: unknown;
     const fetchImpl: typeof fetch = vi.fn(async (_input, init) => {
@@ -207,6 +272,87 @@ describe("http safety client", () => {
     expect(assessment.nurseTask.recommendedAction).toBe(
       "Assist the patient with water or food needs.",
     );
+  });
+
+  it("maps nested device assignment metadata into the safety source context", async () => {
+    let capturedBody: unknown;
+    const fetchImpl: typeof fetch = vi.fn(async (_input, init) => {
+      capturedBody = JSON.parse(String(init?.body ?? "{}"));
+
+      return new Response(
+        JSON.stringify({
+          structuredRequest: {
+            structuredRequestId: "structured-3",
+            originalText: "Can I have some water?",
+            normalizedSummary: "Patient requests water.",
+            requestCategory: "food_water",
+            patientNeed: "Water request",
+            clinicalConcern: false,
+            requiresNurseVisibility: true,
+            extractedSignals: ["water"],
+            language: "en-AU",
+            confidence: 0.99,
+          },
+          zoneDecision: {
+            zoneDecisionId: "zone-3",
+            zone: "green",
+            reasons: ["Operational request with no clinical concern."],
+            blockedCategories: ["none"],
+            nurseVisibilityRequired: true,
+            emergencyPathRequired: false,
+            clarificationAllowed: false,
+            maxClarificationCount: 0,
+            confidence: 0.99,
+            decidedBy: {},
+          },
+          patientResponseDecision: {
+            responseDecisionId: "response-3",
+            responseClass: "REQUEST_RECEIVED",
+            templateKey: "request.received.default",
+            displayText: "Request received.",
+            speechText: "Request received.",
+            brokerDecision: "approved",
+            escalationAction: "notify_nurse",
+            nurseVisibilityRequired: true,
+            nurseNotificationCreated: true,
+          },
+        }),
+        {
+          status: 200,
+          headers: {
+            "content-type": "application/json",
+          },
+        },
+      );
+    });
+    const client = createHttpSafetyClient({
+      baseUrl: "http://127.0.0.1:4020",
+      policyVersion,
+      brokerVersion,
+      fetchImpl,
+    });
+
+    await client.assessBedsideInput(
+      buildInput({
+        metadata: {
+          deviceAssignment: {
+            deviceId: "bedside-401a",
+            wardId: "WARD-A",
+            roomId: "401",
+            bedId: "A",
+          },
+        },
+      }),
+    );
+
+    const requestPayload = capturedBody as Record<string, unknown>;
+
+    expect(requestPayload.source).toEqual({
+      deviceId: "bedside-401a",
+      wardId: "WARD-A",
+      roomId: "401",
+      bedId: "A",
+    });
   });
 
   it("fails fast when edge_ai_http mode is selected without a safety URL", () => {

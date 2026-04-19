@@ -3,6 +3,7 @@ import type { ResponseClass, TemplateKey } from "@nora/message-catalog";
 import type { ScenarioPack } from "./scenario-pack";
 
 export type ApprovedResponseClass = ResponseClass;
+export type BedsideTranslationStatus = "ready" | "pending" | "unavailable";
 
 export type InteractionState =
   | "idle"
@@ -37,6 +38,9 @@ export type BedsideAssignment = {
 
 export type BedsideSubmissionInput = {
   rawText: string;
+  translatedEnglishText?: string;
+  sourceLanguage?: string;
+  translationStatus?: BedsideTranslationStatus;
   locale: string;
   inputMode: "touch" | "text" | "voice" | "hardware_button" | "emergency_button";
   isEmergencyIntent: boolean;

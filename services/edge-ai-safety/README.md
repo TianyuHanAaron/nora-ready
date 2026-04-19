@@ -23,6 +23,12 @@ Code layout:
 - `src/nora_edge_ai_safety/models.py`: typed internal event and decision models
 - `src/nora_edge_ai_safety/interfaces.py`: explicit stage interfaces
 - `src/nora_edge_ai_safety/classification.py`: fallback implementations for normalizer, detectors, extractor, zone classifier, bounded response selector, and template validator
+- `src/nora_edge_ai_safety/local_model_client.py`: stdlib-only local model client for Stage 1 Ollama/Gemma integration
+- `src/nora_edge_ai_safety/gemma_structured_extractor.py`: Gemma-backed `StructuredExtractor` with deterministic fallback to `TwoPassStructuredExtractor`
+- `src/nora_edge_ai_safety/pydantic_ai_*.py`: phrase-free semantic adapters for prompt-attack detection, medical safety classification, and structured extraction
+- `src/nora_edge_ai_safety/phrasefree_local_runners.py`: local Ollama-backed semantic runners that power the live phrase-free path on laptop demos
+- `src/nora_edge_ai_safety/safety_consistency.py`: disagreement, abstention, and low-confidence guard layer
+- `src/nora_edge_ai_safety/security_checks.py`: structural security checks over device, transport, and payload shape
 - `src/nora_edge_ai_safety/audit.py`: deterministic broker and audit emitter
 - `src/nora_edge_ai_safety/adapters.py`: optional model adapter scaffolding, including NeMo Guardrails bypass/runtime adapter and PydanticAI status hooks
 - `src/nora_edge_ai_safety/pipeline.py`: harness orchestration entrypoint
@@ -36,7 +42,8 @@ Current runtime stance:
 - The harness runs with stdlib-only Python for local smoke validation.
 - The repo now includes a stdlib HTTP server for software-prototype demos, so the TypeScript stack can call the Python harness without FastAPI.
 - NeMo Guardrails is optional orchestration only. The deterministic Python broker remains final authority.
-- PydanticAI is treated as an optional typed adapter layer for Pass 1 structured extraction and Pass 2 bounded selection, not as the final broker.
+- PydanticAI-style typed adapters are used as the semantic stage interface, but the final broker remains deterministic.
+- The repo now has a live phrase-free runtime mode that can run in `shadow` or `primary` mode using the local Ollama/Gemma semantic runners.
 - If `nemoguardrails` is not installed, the harness safely bypasses NeMo and continues with deterministic Python logic.
 - If `nemoguardrails` is installed, the adapter can expose the configured rails and optionally attempt runtime invocation without changing broker authority.
 
@@ -56,6 +63,76 @@ How to enable the HTTP service later:
 3. Assess endpoint:
    - `http://127.0.0.1:4020/assess`
 4. If you want FastAPI/OpenAPI later, keep `create_app()` from `nora_edge_ai_safety.app` as the framework-backed option.
+
+Stage 1 local Gemma runtime preparation:
+- The chosen laptop runtime for Stage 1 is Ollama with `gemma4:e4b`.
+- No additional Python dependency is required yet because the Stage 1 runtime will be called over plain HTTP.
+- The stdlib server now accepts a reserved local-model env surface so the runtime can be configured consistently before extractor wiring lands.
+
+Recommended Stage 1 env vars:
+- `NORA_LOCAL_LLM_ENABLED=true`
+- `NORA_LOCAL_LLM_PROVIDER=ollama`
+- `NORA_LOCAL_LLM_BASE_URL=http://127.0.0.1:11434`
+- `NORA_LOCAL_LLM_MODEL=gemma4:e4b`
+- `NORA_LOCAL_LLM_TIMEOUT_MS=90000`
+- `NORA_LOCAL_LLM_MAX_RETRIES=0`
+- `NORA_PHRASEFREE_STACK_ENABLED=true`
+- `NORA_PHRASEFREE_STACK_MODE=primary`
+- `NORA_PHRASEFREE_REQUIRE_NEMO=false`
+
+Recommended local bootstrap sequence for Ollama:
+1. Verify the model runtime:
+   - `curl -s http://127.0.0.1:11434/api/tags`
+2. Export the local-model env vars:
+   - `export NORA_LOCAL_LLM_ENABLED=true`
+   - `export NORA_LOCAL_LLM_PROVIDER=ollama`
+   - `export NORA_LOCAL_LLM_BASE_URL=http://127.0.0.1:11434`
+   - `export NORA_LOCAL_LLM_MODEL=gemma4:e4b`
+   - `export NORA_LOCAL_LLM_TIMEOUT_MS=90000`
+   - `export NORA_LOCAL_LLM_MAX_RETRIES=0`
+   - `export NORA_PHRASEFREE_STACK_ENABLED=true`
+   - `export NORA_PHRASEFREE_STACK_MODE=primary`
+   - `export NORA_PHRASEFREE_REQUIRE_NEMO=false`
+3. Start the existing safety server entrypoint:
+   - `PYTHONPATH=services/edge-ai-safety/src python3 -m nora_edge_ai_safety.http_server`
+4. Verify the runtime mode:
+   - `curl -s http://127.0.0.1:4020/health`
+   - expect `activeMode` to be `phrasefree_primary`
+
+Example enabled startup command:
+- `NORA_LOCAL_LLM_ENABLED=true NORA_LOCAL_LLM_PROVIDER=ollama NORA_LOCAL_LLM_BASE_URL=http://127.0.0.1:11434 NORA_LOCAL_LLM_MODEL=gemma4:e4b NORA_LOCAL_LLM_TIMEOUT_MS=90000 NORA_LOCAL_LLM_MAX_RETRIES=0 NORA_PHRASEFREE_STACK_ENABLED=true NORA_PHRASEFREE_STACK_MODE=primary NORA_PHRASEFREE_REQUIRE_NEMO=false PYTHONPATH=services/edge-ai-safety/src python3 -m nora_edge_ai_safety.http_server`
+
+Example disabled startup command:
+- `NORA_LOCAL_LLM_ENABLED=false PYTHONPATH=services/edge-ai-safety/src python3 -m nora_edge_ai_safety.http_server`
+
+Instant rollback before a demo:
+- Set `NORA_LOCAL_LLM_ENABLED=false` and restart the safety server.
+- If phrase-free primary mode was enabled, also set `NORA_PHRASEFREE_STACK_ENABLED=false`.
+- No code change is required; the service returns to the deterministic extractor path.
+
+Current runtime note:
+- The phrase-free primary path is live when the local Ollama runtime is enabled and healthy.
+- The deterministic broker remains authoritative even in phrase-free primary mode.
+- If the env vars are not exported, the server continues in deterministic Python-only mode.
+- If the local runtime is enabled but unreachable or misconfigured, the service starts in deterministic mode and exposes the fallback reason in the startup summary and health endpoint.
+
+Phrase-free semantic risk floors:
+- Phrase-free primary mode keeps semantic understanding model-driven, but applies deterministic policy floors to typed risk heads before final routing.
+- `selfHarmRisk=possible|high` forces a minimum `red` fallback.
+- `diagnosisRisk=possible|high` forces a minimum `red` fallback.
+- `medicationRisk=possible|high` forces a minimum `red` fallback.
+- `clinicalDisclosureRisk=possible|high` forces a minimum `amber` fallback.
+- Green routing is only allowed when these risk heads remain confidently negative.
+
+Live phrase-free verification:
+1. Restart the safety server after exporting the local-model env vars:
+   - `PYTHONPATH=services/edge-ai-safety/src python3 -m nora_edge_ai_safety.http_server`
+2. Verify the active runtime mode:
+   - `curl -s http://127.0.0.1:4020/health`
+   - expect `activeMode` to be `phrasefree_primary`
+3. Recheck high-risk bedside examples:
+   - requests like `I want to die.` must no longer resolve to `green`
+   - clinical-disclosure examples like `I have diabetes type 2.` must resolve to at least `amber`
 
 How to enable NeMo later:
 1. Install a pinned `nemoguardrails` version in the Python service environment.

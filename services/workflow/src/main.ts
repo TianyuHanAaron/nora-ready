@@ -15,7 +15,7 @@ const policyVersion =
 const brokerVersion =
   process.env.NORA_BROKER_VERSION ?? "nora-broker@0.1.0";
 const edgeAiSafetyTimeoutMs = Number(
-  process.env.NORA_EDGE_AI_SAFETY_TIMEOUT_MS ?? "8000",
+  process.env.NORA_EDGE_AI_SAFETY_TIMEOUT_MS ?? "20000",
 );
 
 const orchestrator = createWorkflowOrchestrator({

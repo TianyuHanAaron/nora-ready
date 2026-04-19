@@ -51,7 +51,7 @@ The service exposes explicit interfaces for:
 - `DecisionBroker`
 - `AuditEmitter`
 
-These are implemented today with deterministic fallback components and can later be replaced by model-backed adapters without changing the control plane.
+These are implemented today with deterministic fallback components and can later be replaced by model-backed adapters without changing the control plane. The repo now also includes an opt-in phrase-free runtime path that can run in shadow or primary mode while keeping the deterministic broker authoritative.
 
 NeMo Guardrails role
 NeMo is optional orchestration for input rails, dialog rails, output rails, and execution rails. It is not the final safety authority.
@@ -61,7 +61,7 @@ Current implementation stance:
 - The Python broker remains the final authority for patient-facing request/status output, escalation, and degraded-mode behavior.
 - If `nemoguardrails` is not installed or runtime invocation fails, the harness records a bypassed or failed NeMo trace and continues safely.
 - The current starter adapter surfaces the configured rails and allow-listed actions for auditability and future runtime binding.
-- PydanticAI is an optional typed-adapter path for Pass 1 and Pass 2 only; it does not replace deterministic brokering.
+- PydanticAI is now wired as an optional phrase-free semantic path for prompt attack detection, medical safety classification, and structured extraction. It does not replace deterministic brokering.
 
 See also:
 - `docs/safety/nemo-guardrails-design.md`
@@ -193,6 +193,7 @@ Run command:
 Current limitations
 - No FastAPI dependency is installed yet in the repo Python environment, so the HTTP wrapper remains optional.
 - No Pydantic models or OpenAPI schema binding yet.
+- Phrase-free runtime mode is implemented as an opt-in path and still expects optional `pydantic_ai` and `nemoguardrails` dependencies to be installed before primary cutover.
 - No direct nurse-task or bridge-command emission from Python yet; that remains the workflow integration boundary.
 - No pinned NeMo runtime dependency is installed yet; the current adapter is optional and bypasses safely when `nemoguardrails` is absent.
 - The committed NeMo files are a readable starter configuration, not a production-tuned runtime deployment.

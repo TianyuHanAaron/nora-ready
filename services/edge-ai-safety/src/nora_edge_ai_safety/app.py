@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from .pipeline import HarnessConfig, SafetyHarness
+from .runtime_switching import build_harness_from_env
 
 
 def create_app() -> object:
@@ -12,11 +12,17 @@ def create_app() -> object:
         ) from exc
 
     app = FastAPI(title="NORA Edge AI Safety", version="0.1.0")
-    harness = SafetyHarness(HarnessConfig())
+    harness_build = build_harness_from_env()
+    harness = harness_build.harness
 
     @app.get("/health")
     def health() -> dict[str, str]:
-        return {"status": "ok"}
+        return {
+            "status": "ok",
+            "service": "edge-ai-safety",
+            "activeMode": harness_build.activeMode,
+            "startupSummary": harness_build.startupSummary,
+        }
 
     @app.post("/assess")
     def assess(payload: dict) -> dict:

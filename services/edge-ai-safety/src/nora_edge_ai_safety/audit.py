@@ -14,6 +14,8 @@ from .models import (
     PatientResponseDecision,
     PatientUtterance,
     PromptAttackAssessment,
+    SafetyConsistencyAssessment,
+    StructuralSecurityAssessment,
     TemplateSafetyValidation,
     ZoneDecision,
 )
@@ -61,6 +63,7 @@ class DeterministicDecisionBroker(DecisionBroker):
                 if broker_decision == "approved"
                 else None,
                 broker_decision=broker_decision,
+                broker_reason=f"forced_response_class:{forced_response_class}",
                 blocked_response_class=None
                 if broker_decision == "approved"
                 else attempted_response_class,
@@ -75,6 +78,7 @@ class DeterministicDecisionBroker(DecisionBroker):
                 response_class="DEGRADED_MODE",
                 template_key="system.degraded.default",
                 broker_decision="replaced",
+                broker_reason="model_unavailable",
                 blocked_response_class=attempted_response_class,
                 blocked_template_key=attempted_template_key,
             )
@@ -92,6 +96,7 @@ class DeterministicDecisionBroker(DecisionBroker):
                 response_class=fallback_response_class,
                 template_key=None,
                 broker_decision="replaced",
+                broker_reason="template_validation_failed",
                 blocked_response_class=attempted_response_class,
                 blocked_template_key=attempted_template_key,
             )
@@ -101,6 +106,7 @@ class DeterministicDecisionBroker(DecisionBroker):
             response_class=attempted_response_class,
             template_key=attempted_template_key,
             broker_decision="approved",
+            broker_reason="selection_approved",
             blocked_response_class=None,
             blocked_template_key=None,
         )
@@ -112,6 +118,7 @@ class DeterministicDecisionBroker(DecisionBroker):
         response_class: str,
         template_key: str | None,
         broker_decision: str,
+        broker_reason: str,
         blocked_response_class: str | None,
         blocked_template_key: str | None,
     ) -> PatientResponseDecision:
@@ -130,6 +137,7 @@ class DeterministicDecisionBroker(DecisionBroker):
             nurseNotificationCreated=True,
             blockedResponseClass=blocked_response_class,
             blockedTemplateKey=blocked_template_key,
+            brokerReason=broker_reason,
         )
 
 
@@ -147,6 +155,8 @@ class DefaultAuditEmitter(AuditEmitter):
         nemo_orchestration: NemoOrchestration,
         response_decision: PatientResponseDecision,
         degraded: bool,
+        safety_consistency: SafetyConsistencyAssessment | None = None,
+        structural_security: StructuralSecurityAssessment | None = None,
     ) -> list[AuditEvent]:
         impact = "security" if prompt_attack.flagged else zone_decision.zone
         events = [
@@ -159,7 +169,13 @@ class DefaultAuditEmitter(AuditEmitter):
                 outcome="success",
                 summary="Captured bedside input for safety assessment.",
                 safety_impact="none",
-                metadata={"language": utterance.language, "sourceChannel": utterance.sourceChannel},
+                metadata={
+                    "language": utterance.language,
+                    "sourceChannel": utterance.sourceChannel,
+                    "structuralSecurityFindings": []
+                    if structural_security is None
+                    else structural_security.findings,
+                },
             ),
             self._event(
                 event.correlationId,
@@ -174,6 +190,15 @@ class DefaultAuditEmitter(AuditEmitter):
                     "promptAttackFlagged": prompt_attack.flagged,
                     "blockedCategories": safety.blockedCategories,
                     "modelAvailable": safety.modelAvailable,
+                    "confidence": safety.confidence,
+                    "abstained": safety.abstained,
+                    "reasonCodes": safety.reasonCodes,
+                    "consistencyStatus": None
+                    if safety_consistency is None
+                    else safety_consistency.consistencyStatus,
+                    "disagreementFlags": []
+                    if safety_consistency is None
+                    else safety_consistency.disagreementFlags,
                 },
             ),
             self._event(
@@ -191,9 +216,33 @@ class DefaultAuditEmitter(AuditEmitter):
                     "brokerVersion": BROKER_VERSION,
                     "nemoMode": nemo_orchestration.mode,
                     "nemoAvailable": nemo_orchestration.available,
+                    "minimumFallbackLevel": None
+                    if safety_consistency is None
+                    else safety_consistency.minimumFallbackLevel,
+                    "securityFallbackLevel": None
+                    if structural_security is None
+                    else structural_security.minimumFallbackLevel,
                 },
             ),
         ]
+        if structural_security is not None and structural_security.findings:
+            events.append(
+                self._event(
+                    event.correlationId,
+                    event.occurredAt,
+                    action="structural_security_checked",
+                    subject_type="BedsideInputEvent",
+                    subject_id=event.eventId,
+                    outcome="review_required" if structural_security.reviewRequired else "success",
+                    summary="Structural security checks evaluated bedside transport and metadata integrity.",
+                    safety_impact=structural_security.severity,
+                    metadata={
+                        "findings": structural_security.findings,
+                        "fallbackReason": structural_security.fallbackReason,
+                        "reviewRequired": structural_security.reviewRequired,
+                    },
+                )
+            )
         if degraded:
             events.append(
                 self._event(
@@ -205,7 +254,10 @@ class DefaultAuditEmitter(AuditEmitter):
                     outcome="degraded",
                     summary="Model unavailable; broker switched to degraded-mode output.",
                     safety_impact="amber",
-                    metadata={"policyVersion": POLICY_VERSION},
+                    metadata={
+                        "policyVersion": POLICY_VERSION,
+                        "fallbackReason": response_decision.fallbackReason,
+                    },
                 )
             )
 
@@ -240,6 +292,9 @@ class DefaultAuditEmitter(AuditEmitter):
                 "displayText": response_decision.displayText,
                 "speechText": response_decision.speechText,
                 "escalationAction": response_decision.escalationAction,
+                "brokerReason": response_decision.brokerReason,
+                "fallbackReason": response_decision.fallbackReason,
+                "reviewRequired": response_decision.reviewRequired,
                 "blockedResponseClass": response_decision.blockedResponseClass,
                 "blockedTemplateKey": response_decision.blockedTemplateKey,
                 "nurseVisibilityRequired": response_decision.nurseVisibilityRequired,
@@ -247,6 +302,15 @@ class DefaultAuditEmitter(AuditEmitter):
                 "nemoMode": nemo_orchestration.mode,
                 "nemoRuntimeCalled": nemo_orchestration.runtimeCalled,
                 "nemoRuntimeError": nemo_orchestration.runtimeError,
+                "consistencyStatus": None
+                if safety_consistency is None
+                else safety_consistency.consistencyStatus,
+                "disagreementFlags": []
+                if safety_consistency is None
+                else safety_consistency.disagreementFlags,
+                "securityFindings": []
+                if structural_security is None
+                else structural_security.findings,
             },
         )
         response_decision.auditEventId = final_event.auditEventId

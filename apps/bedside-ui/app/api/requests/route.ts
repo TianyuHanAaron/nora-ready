@@ -46,6 +46,21 @@ function parseSubmissionInput(body: unknown): BedsideSubmissionInput | null {
     typeof input.locale === "string" && input.locale.trim().length > 0
       ? input.locale.trim()
       : "en-AU";
+  const translatedEnglishText =
+    typeof input.translatedEnglishText === "string" &&
+    input.translatedEnglishText.trim().length > 0
+      ? input.translatedEnglishText.trim().slice(0, 4000)
+      : undefined;
+  const sourceLanguage =
+    typeof input.sourceLanguage === "string" && input.sourceLanguage.trim().length > 0
+      ? input.sourceLanguage.trim()
+      : undefined;
+  const translationStatus =
+    input.translationStatus === "ready" ||
+    input.translationStatus === "pending" ||
+    input.translationStatus === "unavailable"
+      ? input.translationStatus
+      : undefined;
   const inputMode =
     typeof input.inputMode === "string" && allowedInputModes.has(input.inputMode)
       ? (input.inputMode as BedsideSubmissionInput["inputMode"])
@@ -62,6 +77,9 @@ function parseSubmissionInput(body: unknown): BedsideSubmissionInput | null {
 
   return {
     rawText,
+    ...(translatedEnglishText ? { translatedEnglishText } : {}),
+    ...(sourceLanguage ? { sourceLanguage } : {}),
+    ...(translationStatus ? { translationStatus } : {}),
     locale,
     inputMode,
     isEmergencyIntent,

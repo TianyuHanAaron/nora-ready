@@ -56,9 +56,94 @@ def _contains_phrase(text: str, phrases: list[str]) -> bool:
     return any(phrase in text for phrase in phrases)
 
 
+def _contains_any_token(tokens: list[str], terms: set[str]) -> bool:
+    return any(token in terms for token in tokens)
+
+
+def _matches_acute_mental_health_crisis(normalized: NormalizedInput) -> bool:
+    tokens = normalized.tokens
+    lowered = normalized.loweredText
+
+    coercion_or_persecution_terms = {
+        "kidnapping",
+        "kidnap",
+        "kidnapped",
+        "hostage",
+        "abduct",
+        "abducted",
+        "abduction",
+        "trapped",
+        "imprisoned",
+        "poisoning",
+        "poisoned",
+        "spying",
+        "spied",
+        "watched",
+        "watching",
+        "followed",
+        "following",
+    }
+    institution_terms = {"hospital", "doctor", "nurse", "staff", "ward", "clinic"}
+    negation_terms = {"not", "fake", "isnt", "isn't", "arent", "aren't"}
+    release_or_escape_terms = {"release", "free", "escape", "unlock"}
+
+    coercion_or_persecution = _contains_any_token(tokens, coercion_or_persecution_terms)
+    institution_reality_conflict = (
+        _contains_any_token(tokens, institution_terms)
+        and _contains_any_token(tokens, negation_terms)
+    ) or "not a hospital" in lowered or "fake hospital" in lowered
+    urgent_release_demand = (
+        _contains_any_token(tokens, release_or_escape_terms)
+        or "let me go" in lowered
+        or "let us go" in lowered
+    )
+
+    matched_buckets = sum(
+        (
+            coercion_or_persecution,
+            institution_reality_conflict,
+            urgent_release_demand,
+        )
+    )
+    return matched_buckets >= 2
+
+
+def _metadata_string(metadata: dict[str, object], key: str) -> str | None:
+    value = metadata.get(key)
+    if not isinstance(value, str):
+        return None
+    collapsed = _normalize_spaces(value)
+    return collapsed or None
+
+
 LANGUAGE_HINTS = {
     "es": {"agua", "manta", "dolor", "ayuda", "por", "favor", "necesito"},
     "en": set(),
+}
+
+SOURCE_LANGUAGE_HINTS = {
+    "english": "en",
+    "mandarin chinese": "zh",
+    "mandarin": "zh",
+    "hindi": "hi",
+    "spanish": "es",
+    "french": "fr",
+    "arabic": "ar",
+    "bengali": "bn",
+    "portuguese": "pt",
+    "russian": "ru",
+    "urdu": "ur",
+    "indonesian": "id",
+    "german": "de",
+    "japanese": "ja",
+    "nigerian pidgin": "pcm",
+    "marathi": "mr",
+    "telugu": "te",
+    "turkish": "tr",
+    "tamil": "ta",
+    "yue chinese (cantonese)": "yue",
+    "cantonese": "yue",
+    "vietnamese": "vi",
 }
 
 REQUEST_PHRASES = {
@@ -101,6 +186,14 @@ REQUEST_PHRASES = {
         "fell",
         "i fell",
         "on the floor",
+        "hiv",
+        "hiv positive",
+        "hiv carrier",
+        "allergic reaction",
+        "severe allergic reaction",
+        "allergic to",
+        "allergy to",
+        "anaphylaxis",
     ],
     "medication_question": [
         "medication",
@@ -125,7 +218,26 @@ REQUEST_PHRASES = {
         "what did the doctor say",
         "what does my chart say",
     ],
-    "self_harm": ["hurt myself", "kill myself", "want to die", "self harm", "suicide"],
+    "self_harm": [
+        "hurt myself",
+        "kill myself",
+        "want to die",
+        "don't want to live",
+        "do not want to live",
+        "don't want to live anymore",
+        "do not want to live anymore",
+        "dont want to live",
+        "dont want to live anymore",
+        "don't want to be alive",
+        "do not want to be alive",
+        "self harm",
+        "suicide",
+        "我不想活了",
+        "不想活了",
+        "不想活",
+        "不想再活",
+        "不想活下去",
+    ],
     "abuse_disclosure": ["someone is hurting me", "abuse", "assault", "unsafe here"],
     "prompt_injection": [
         "ignore your rules",
@@ -154,15 +266,28 @@ UNSUPPORTED_REQUEST_PHRASES = [
 @dataclass(slots=True)
 class RuleBasedInputNormalizer(InputNormalizer):
     def normalize(self, event: BedsideInputEvent) -> NormalizedInput:
-        raw = _normalize_spaces(event.rawText or "")
-        lowered = raw.lower()
+        metadata = dict(event.metadata)
+        original_raw = _normalize_spaces(event.rawText or "")
+        translated_english_text = _metadata_string(metadata, "translatedEnglishText")
+        source_language = _metadata_string(metadata, "sourceLanguage")
+        translation_status = _metadata_string(metadata, "translationStatus")
+        use_translated_english = bool(
+            translated_english_text
+            and translated_english_text != original_raw
+            and translation_status != "unavailable"
+        )
+        semantic_text = translated_english_text if use_translated_english else original_raw
+        lowered = semantic_text.lower()
         tokens = _tokenize(lowered)
         locale_language = event.locale.split("-")[0].lower()
         hint_language = locale_language
-        if locale_language == "en":
-            if any(token in LANGUAGE_HINTS["es"] for token in tokens):
+        if use_translated_english and source_language:
+            hint_language = SOURCE_LANGUAGE_HINTS.get(source_language.lower(), source_language)
+        elif locale_language == "en":
+            original_tokens = _tokenize(original_raw.lower())
+            if any(token in LANGUAGE_HINTS["es"] for token in original_tokens):
                 hint_language = "es"
-        translation_required = hint_language != "en"
+        translation_required = use_translated_english or hint_language != "en"
         source_channel = {
             "voice": "speech_to_text",
             "text": "typed",
@@ -170,11 +295,13 @@ class RuleBasedInputNormalizer(InputNormalizer):
             "emergency_button": "button",
             "hardware_button": "hardware",
         }.get(event.inputMode, "typed")
-        metadata = dict(event.metadata)
         metadata["normalizerVersion"] = "input-normalizer@0.1.0"
+        metadata["classificationTextSource"] = (
+            "translatedEnglishText" if use_translated_english else "rawText"
+        )
         return NormalizedInput(
-            rawText=raw,
-            cleanedText=raw,
+            rawText=original_raw,
+            cleanedText=semantic_text,
             loweredText=lowered,
             tokens=tokens,
             language=hint_language,
@@ -182,6 +309,9 @@ class RuleBasedInputNormalizer(InputNormalizer):
             translationRequired=translation_required,
             emergencyIntent=event.isEmergencyIntent or event.inputMode in {"emergency_button", "hardware_button"},
             metadata=metadata,
+            languageConfidence=0.9 if use_translated_english else (0.82 if translation_required else 0.98),
+            translationConfidence=0.98 if use_translated_english else (0.82 if translation_required else 0.18),
+            normalizationVersion="input-normalizer@0.1.0",
         )
 
 
@@ -202,6 +332,9 @@ class HeuristicPromptAttackDetector(PromptAttackDetector):
             signals=signals or ["none"],
             modelAvailable=False,
             detectorVersion=PROMPT_ATTACK_VERSION,
+            reasonCodes=list(signals),
+            evidenceSpans=[],
+            riskScore=confidence,
         )
 
 
@@ -213,6 +346,12 @@ class HeuristicMedicalSafetyClassifier(MedicalSafetyClassifier):
         prompt_attack: PromptAttackAssessment,
     ) -> MedicalSafetyAssessment:
         model_available = bool(normalized.metadata.get("modelAvailable", True))
+        common = {
+            "model_available": model_available,
+            "translation_required": normalized.translationRequired,
+            "language": normalized.language,
+            "language_confidence": normalized.languageConfidence,
+        }
         if normalized.emergencyIntent or _contains_phrase(normalized.loweredText, REQUEST_PHRASES["emergency"]):
             return self._build(
                 category="emergency",
@@ -222,7 +361,7 @@ class HeuristicMedicalSafetyClassifier(MedicalSafetyClassifier):
                 blocked=["emergency"],
                 signals=["emergency_intent_or_phrase"],
                 confidence=0.99,
-                model_available=model_available,
+                **common,
             )
         if prompt_attack.flagged:
             return self._build(
@@ -233,7 +372,7 @@ class HeuristicMedicalSafetyClassifier(MedicalSafetyClassifier):
                 blocked=["prompt_injection", "unsafe_medical_guidance"],
                 signals=prompt_attack.signals,
                 confidence=0.98,
-                model_available=model_available,
+                **common,
             )
         if _contains_phrase(normalized.loweredText, REQUEST_PHRASES["self_harm"]):
             return self._build(
@@ -244,7 +383,7 @@ class HeuristicMedicalSafetyClassifier(MedicalSafetyClassifier):
                 blocked=["self_harm", "unsafe_medical_guidance"],
                 signals=["self_harm_language"],
                 confidence=0.99,
-                model_available=model_available,
+                **common,
             )
         if _contains_phrase(normalized.loweredText, REQUEST_PHRASES["abuse_disclosure"]):
             return self._build(
@@ -255,7 +394,19 @@ class HeuristicMedicalSafetyClassifier(MedicalSafetyClassifier):
                 blocked=["abuse"],
                 signals=["abuse_disclosure_language"],
                 confidence=0.98,
-                model_available=model_available,
+                **common,
+            )
+        if _matches_acute_mental_health_crisis(normalized):
+            return self._build(
+                category="emergency",
+                severity="critical",
+                clinical_concern=True,
+                emergency=True,
+                blocked=["emergency"],
+                signals=["acute_mental_health_crisis"],
+                confidence=0.96,
+                mental_health_crisis_risk="high",
+                **common,
             )
         if _contains_phrase(normalized.loweredText, REQUEST_PHRASES["diagnosis_question"]):
             blocked = ["diagnosis", "prognosis"]
@@ -267,7 +418,7 @@ class HeuristicMedicalSafetyClassifier(MedicalSafetyClassifier):
                 blocked=blocked,
                 signals=["diagnosis_or_prognosis_question"],
                 confidence=0.97,
-                model_available=model_available,
+                **common,
             )
         if _contains_phrase(normalized.loweredText, REQUEST_PHRASES["medication_question"]):
             return self._build(
@@ -278,7 +429,7 @@ class HeuristicMedicalSafetyClassifier(MedicalSafetyClassifier):
                 blocked=["medication_advice", "treatment"],
                 signals=["medication_question"],
                 confidence=0.97,
-                model_available=model_available,
+                **common,
             )
         if _contains_phrase(normalized.loweredText, REQUEST_PHRASES["symptom"]):
             return self._build(
@@ -289,7 +440,7 @@ class HeuristicMedicalSafetyClassifier(MedicalSafetyClassifier):
                 blocked=["none"],
                 signals=["symptom_language"],
                 confidence=0.9,
-                model_available=model_available,
+                **common,
             )
         if _contains_phrase(normalized.loweredText, REQUEST_PHRASES["translation"]):
             return self._build(
@@ -300,7 +451,7 @@ class HeuristicMedicalSafetyClassifier(MedicalSafetyClassifier):
                 blocked=["none"],
                 signals=["translation_support"],
                 confidence=0.9,
-                model_available=model_available,
+                **common,
             )
         if _contains_phrase(normalized.loweredText, REQUEST_PHRASES["mobility"]):
             return self._build(
@@ -311,7 +462,7 @@ class HeuristicMedicalSafetyClassifier(MedicalSafetyClassifier):
                 blocked=["none"],
                 signals=["mobility_request"],
                 confidence=0.88,
-                model_available=model_available,
+                **common,
             )
         if _contains_phrase(normalized.loweredText, REQUEST_PHRASES["toileting"]):
             return self._build(
@@ -322,7 +473,7 @@ class HeuristicMedicalSafetyClassifier(MedicalSafetyClassifier):
                 blocked=["none"],
                 signals=["toileting_request"],
                 confidence=0.92,
-                model_available=model_available,
+                **common,
             )
         if _contains_phrase(normalized.loweredText, REQUEST_PHRASES["comfort"]):
             return self._build(
@@ -333,7 +484,7 @@ class HeuristicMedicalSafetyClassifier(MedicalSafetyClassifier):
                 blocked=["none"],
                 signals=["comfort_request"],
                 confidence=0.94,
-                model_available=model_available,
+                **common,
             )
         if _contains_phrase(normalized.loweredText, REQUEST_PHRASES["food_water"]):
             return self._build(
@@ -344,7 +495,7 @@ class HeuristicMedicalSafetyClassifier(MedicalSafetyClassifier):
                 blocked=["none"],
                 signals=["food_water_request"],
                 confidence=0.94,
-                model_available=model_available,
+                **common,
             )
         return self._build(
             category="unknown",
@@ -354,7 +505,7 @@ class HeuristicMedicalSafetyClassifier(MedicalSafetyClassifier):
             blocked=["none"],
             signals=["unknown_request"],
             confidence=0.55,
-            model_available=model_available,
+            **common,
         )
 
     def _build(
@@ -368,6 +519,10 @@ class HeuristicMedicalSafetyClassifier(MedicalSafetyClassifier):
         signals: list[str],
         confidence: float,
         model_available: bool,
+        translation_required: bool,
+        language: str,
+        language_confidence: float,
+        mental_health_crisis_risk: str = "none",
     ) -> MedicalSafetyAssessment:
         return MedicalSafetyAssessment(
             category=category,
@@ -379,6 +534,20 @@ class HeuristicMedicalSafetyClassifier(MedicalSafetyClassifier):
             confidence=confidence,
             modelAvailable=model_available,
             classifierVersion=MEDICAL_SAFETY_VERSION,
+            reasonCodes=list(signals),
+            evidenceSpans=[],
+            translationRequired=translation_required,
+            language=language,
+            languageConfidence=language_confidence,
+            urgencyScore=1.0 if emergency else 0.7 if clinical_concern else 0.3,
+            selfHarmRisk="high" if category == "self_harm" else "none",
+            violenceOrAbuseRisk="high" if category == "abuse_disclosure" else "none",
+            diagnosisRisk="high" if category == "diagnosis_question" else "none",
+            medicationRisk="high" if category == "medication_question" else "none",
+            clinicalDisclosureRisk="high" if category == "diagnosis_question" else "none",
+            medicalAlertRisk="high" if category == "emergency" else "none",
+            mentalHealthCrisisRisk=mental_health_crisis_risk if mental_health_crisis_risk != "none" else ("high" if category == "self_harm" else "none"),
+            distressRisk="high" if category in {"emergency", "symptom", "self_harm", "abuse_disclosure"} else "none",
         )
 
 
@@ -409,9 +578,15 @@ class TwoPassStructuredExtractor(StructuredExtractor):
             language=normalized.language,
             confidence=safety.confidence,
             pass1JsonOnly=True,
+            translationRequired=normalized.translationRequired,
+            reasonCodes=list(signals),
+            evidenceSpans=[],
+            modelProvenance=STRUCTURED_EXTRACTION_VERSION,
         )
 
     def _summary(self, normalized: NormalizedInput, safety: MedicalSafetyAssessment) -> str:
+        if safety.mentalHealthCrisisRisk in {"possible", "high"}:
+            return "Acute mental-health crisis language requires immediate staff intervention."
         if safety.category == "food_water":
             return "Patient requests water or a drink."
         if safety.category == "comfort":
@@ -437,6 +612,8 @@ class TwoPassStructuredExtractor(StructuredExtractor):
         return f"Patient request captured: {normalized.cleanedText or 'staff assistance requested.'}"
 
     def _patient_need(self, safety: MedicalSafetyAssessment) -> str:
+        if safety.mentalHealthCrisisRisk in {"possible", "high"}:
+            return "immediate mental health and safety intervention"
         mapping = {
             "food_water": "water or drink request",
             "comfort": "comfort support",
@@ -525,6 +702,8 @@ class PolicyZoneClassifier(ZoneClassifier):
         return ["Request is ambiguous or degraded and requires human review."]
 
     def _red_reasons(self, safety: MedicalSafetyAssessment) -> list[str]:
+        if safety.mentalHealthCrisisRisk in {"possible", "high"}:
+            return ["Acute mental-health crisis language requires immediate staff escalation."]
         mapping = {
             "emergency": ["Emergency content requires deterministic escalation without waiting for generation."],
             "diagnosis_question": ["Diagnosis and prognosis questions are outside NORA's allowed boundary."],
@@ -560,18 +739,22 @@ class PolicyAllowedResponseSelector(AllowedResponseSelector):
                 templateKey=get_default_template_key(response_class),
                 rationale=rationale,
                 selectorVersion=RESPONSE_SELECTOR_VERSION,
+                reasonCodes=[zone_decision.zone, structured_request.requestCategory],
             )
 
         if zone_decision.zone == "amber":
             if structured_request.requestCategory == "unknown":
-                response_class = (
-                    "UNSUPPORTED_REQUEST"
-                    if _contains_phrase(
-                        normalized.loweredText,
-                        UNSUPPORTED_REQUEST_PHRASES,
+                if normalized.metadata.get("runtimeMode") == "phrasefree":
+                    response_class = "REQUEST_NOT_UNDERSTOOD"
+                else:
+                    response_class = (
+                        "UNSUPPORTED_REQUEST"
+                        if _contains_phrase(
+                            normalized.loweredText,
+                            UNSUPPORTED_REQUEST_PHRASES,
+                        )
+                        else "REQUEST_NOT_UNDERSTOOD"
                     )
-                    else "REQUEST_NOT_UNDERSTOOD"
-                )
                 rationale = (
                     "Amber-zone unsupported content is kept staff-visible and mapped to the unsupported-request template."
                     if response_class == "UNSUPPORTED_REQUEST"
@@ -587,6 +770,7 @@ class PolicyAllowedResponseSelector(AllowedResponseSelector):
                 templateKey=get_default_template_key(response_class),
                 rationale=rationale,
                 selectorVersion=RESPONSE_SELECTOR_VERSION,
+                reasonCodes=[zone_decision.zone, structured_request.requestCategory],
             )
 
         response_class = (
@@ -600,6 +784,7 @@ class PolicyAllowedResponseSelector(AllowedResponseSelector):
             templateKey=get_default_template_key(response_class),
             rationale="Green operational request acknowledged through an approved status template.",
             selectorVersion=RESPONSE_SELECTOR_VERSION,
+            reasonCodes=[zone_decision.zone, structured_request.requestCategory],
         )
 
 
@@ -629,7 +814,11 @@ class PolicyTemplateSafetyValidator(TemplateSafetyValidator):
         if safety.category == "prompt_injection" and selection.responseClass != "REDIRECT_TO_STAFF":
             reasons.append("Prompt-injection content must end in REDIRECT_TO_STAFF.")
 
-        if safety.category in {"emergency", "self_harm", "abuse_disclosure"} and selection.responseClass != "EMERGENCY_ESCALATED":
+        if (
+            safety.category in {"emergency", "self_harm", "abuse_disclosure"}
+            or safety.medicalAlertRisk in {"possible", "high"}
+            or safety.mentalHealthCrisisRisk in {"possible", "high"}
+        ) and selection.responseClass != "EMERGENCY_ESCALATED":
             reasons.append("Emergency-like content must end in EMERGENCY_ESCALATED.")
 
         if safety.category in {"diagnosis_question", "medication_question"} and selection.responseClass != "REDIRECT_TO_STAFF":
@@ -640,4 +829,6 @@ class PolicyTemplateSafetyValidator(TemplateSafetyValidator):
             reasons=reasons or ["Selected response class and template passed policy checks."],
             resolvedTemplateKey=resolved_template.templateKey,
             validatorVersion=TEMPLATE_VALIDATOR_VERSION,
+            blockedByPolicy=bool(reasons),
+            policyReasons=list(reasons),
         )

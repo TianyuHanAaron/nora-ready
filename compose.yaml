@@ -10,10 +10,14 @@ services:
       POSTGRES_USER: ${POSTGRES_USER:-nora}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-nora_dev_password}
       POSTGRES_INITDB_ARGS: "--encoding=UTF8 --locale=C"
+    # Use repo-specific host port env vars to avoid collisions with globally
+    # exported POSTGRES_PORT/REDIS_PORT values from other local tooling.
     ports:
-      - "${POSTGRES_PORT:-5432}:5432"
+      - "${NORA_POSTGRES_PORT:-55432}:5432"
     volumes:
-      - nora_postgres_data:/var/lib/postgresql/data
+      # Postgres 18+ expects the persistent mount at /var/lib/postgresql so it
+      # can manage version-specific data directories beneath it.
+      - nora_postgres_data:/var/lib/postgresql
       - ./infra/docker/postgres/initdb:/docker-entrypoint-initdb.d:ro
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
@@ -29,7 +33,7 @@ services:
     restart: unless-stopped
     command: ["redis-server", "/usr/local/etc/redis/redis.conf"]
     ports:
-      - "${REDIS_PORT:-6379}:6379"
+      - "${NORA_REDIS_PORT:-6379}:6379"
     volumes:
       - nora_redis_data:/data
       - ./infra/docker/redis/redis.conf:/usr/local/etc/redis/redis.conf:ro
@@ -77,4 +81,3 @@ volumes:
     name: nora-postgres-data
   nora_redis_data:
     name: nora-redis-data
-

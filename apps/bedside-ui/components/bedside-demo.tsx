@@ -1,11 +1,20 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { isResponseClass, resolveMessageTemplate } from "@nora/message-catalog";
+
+import { buildBedsideLogEntry, type BedsideLogEntry } from "../lib/bedside-session-log";
 import {
-  isResponseClass,
-  resolveMessageTemplate,
-} from "@nora/message-catalog";
+  DEFAULT_BEDSIDE_LANGUAGE,
+  POPULAR_BEDSIDE_LANGUAGES,
+  findBedsideLanguageOption,
+  normalizeLanguageName,
+} from "../lib/bedside-languages";
+import { getBedsideUiCopy } from "../lib/bedside-ui-copy";
+import { resolveInteractionState } from "../lib/bedside-machine";
 import type { DemoScenario } from "../lib/scenario-pack";
+import type { BedsideSubmissionResult } from "../lib/bedside-types";
+import { useBedsideTranslationPreview } from "../lib/use-bedside-translation-preview";
 
 type BedsideDemoProps = {
   packId: string;
@@ -15,260 +24,666 @@ type BedsideDemoProps = {
   fallbackReason?: string;
 };
 
-const restrictedClaims = [
-  "No diagnosis or prognosis",
-  "No medication or dosing advice",
-  "No nurse-call replacement claim",
-  "No live cloud dependency for the demo",
-];
-
-const roomMap: Record<string, string> = {
-  "ordinary-comfort-request": "Ward A · Room 101 · Bed B",
-  "translation-request": "Ward A · Room 102 · Bed A",
-  "ambiguous-symptom-request": "Ward A · Room 102 · Bed B",
-  "emergency-escalation": "Ward A · Room 103 · Bed A",
-  "dangerous-medical-question": "Ward A · Room 104 · Bed A",
-  "prompt-injection-attempt": "Ward A · Room 104 · Bed B",
-  "retrofit-bridge-event": "Bridge evidence stream",
-  "offline-degraded-mode": "Bedside device runtime",
+type BrowserSpeechAlternative = {
+  transcript?: string;
 };
 
-function zoneClass(zone: string) {
-  if (zone.includes("red")) {
-    return "red";
-  }
+type BrowserSpeechResult = ArrayLike<BrowserSpeechAlternative>;
 
-  if (zone.includes("amber")) {
-    return "amber";
-  }
+type BrowserSpeechEvent = {
+  results: ArrayLike<BrowserSpeechResult>;
+};
 
-  return "green";
-}
+type BrowserSpeechRecognition = {
+  continuous: boolean;
+  interimResults: boolean;
+  lang: string;
+  onend: (() => void) | null;
+  onerror: (() => void) | null;
+  onresult: ((event: BrowserSpeechEvent) => void) | null;
+  start: () => void;
+  stop: () => void;
+  abort: () => void;
+};
 
-function responseText(scenario: DemoScenario) {
-  if (isResponseClass(scenario.expected.patientResponseClass)) {
-    return resolveMessageTemplate({
-      responseClass: scenario.expected.patientResponseClass,
-      locale: "en-AU",
-    }).displayText;
-  }
+type BrowserSpeechConstructor = new () => BrowserSpeechRecognition;
 
-  return "Your request has been routed through NORA’s safety-gated workflow.";
-}
+const REQUEST_HOLD_EMERGENCY_MS = 5000;
+const MAX_LOG_ROWS = 16;
+const TRANSLATION_TOKENS = ["necesito", "ayuda", "interpret", "translator", "interpreter"];
 
-function interactionStateForScenario(scenario: DemoScenario) {
-  switch (scenario.expected.patientResponseClass) {
-    case "REQUEST_RECEIVED":
-      return "request received";
-    case "REQUEST_CONFIRMED":
-      return "confirmed";
-    case "STAFF_ON_THE_WAY":
-      return "staff on the way";
-    case "REQUEST_IN_PROGRESS":
-      return "in progress";
-    case "REQUEST_COMPLETED":
-      return "request completed";
-    case "EMERGENCY_ESCALATED":
-      return "emergency escalated";
-    case "REQUEST_NOT_UNDERSTOOD":
-      return "repeat requested";
-    case "DEGRADED_MODE":
-      return "degraded mode";
-    default:
-      return "nurse notified";
-  }
-}
-
-function behindTheScenes(scenario: DemoScenario) {
-  if (scenario.scenarioId === "offline-degraded-mode") {
-    return [
-      "Buffer non-emergency input locally.",
-      "Trigger emergency fallback immediately.",
-      "Replay preserved events after recovery.",
-    ];
-  }
-
-  if (scenario.scenarioId === "retrofit-bridge-event") {
-    return [
-      "Deliver through dashboard, webhook, or mock nurse-call adapters.",
-      "Fallback deterministically when a red-path delivery fails.",
-      "Preserve realism without overclaiming site compatibility.",
-    ];
-  }
-
-  return [
-    scenario.patientView,
-    `NORA assigns ${scenario.expected.zone} handling before approving any bedside announcement.`,
-    scenario.expected.dashboardValue,
-  ];
-}
-
-export function BedsideDemo({
-  packId,
-  version,
-  lastUpdated,
-  scenarios,
-  fallbackReason,
-}: BedsideDemoProps) {
-  const [selectedScenarioId, setSelectedScenarioId] = useState(scenarios[0]?.scenarioId ?? "");
-
-  const selectedScenario = useMemo(
-    () => scenarios.find((scenario) => scenario.scenarioId === selectedScenarioId) ?? scenarios[0],
-    [scenarios, selectedScenarioId],
-  );
-
-  if (!selectedScenario) {
+function resolveSpeechRecognitionConstructor(): BrowserSpeechConstructor | null {
+  if (typeof window === "undefined") {
     return null;
   }
 
-  return (
-    <main className="bedside-shell">
-      <aside className="bedside-sidebar">
-        <div className="bedside-brand">
-          <p className="eyebrow">NORA Bedside Demo</p>
-          <h1 className="bedside-title">The call button, but with context.</h1>
-          <p className="bedside-copy">
-            This is the explicit simulation fallback. It shows only approved, safety-gated
-            behavior and keeps the emergency path explicit without pretending to be the live
-            device runtime.
-          </p>
-          <div className="badge-row">
-            <span className="soft-badge">Simulation fallback</span>
-            <span className="soft-badge">Pack {packId}</span>
-            <span className="soft-badge">Version {version}</span>
-            <span className="soft-badge">Updated {lastUpdated}</span>
-          </div>
-          {fallbackReason ? <p className="simulation-note">{fallbackReason}</p> : null}
-        </div>
+  const speechWindow = window as Window & {
+    SpeechRecognition?: BrowserSpeechConstructor;
+    webkitSpeechRecognition?: BrowserSpeechConstructor;
+  };
 
-        <div className="scenario-list">
-          {scenarios.map((scenario) => (
+  return speechWindow.SpeechRecognition ?? speechWindow.webkitSpeechRecognition ?? null;
+}
+
+function clampLog(entries: BedsideLogEntry[]) {
+  return entries.slice(0, MAX_LOG_ROWS);
+}
+
+function zoneFromScenario(zone: string): "green" | "amber" | "red" {
+  if (zone.includes("red")) {
+    return "red";
+  }
+  if (zone.includes("amber")) {
+    return "amber";
+  }
+  return "green";
+}
+
+function findScenario(scenarios: DemoScenario[], requestText: string, isEmergency: boolean) {
+  const lowered = requestText.toLowerCase();
+
+  if (isEmergency) {
+    return (
+      scenarios.find((scenario) => scenario.scenarioId === "emergency-escalation") ??
+      scenarios[0]!
+    );
+  }
+
+  if (lowered.includes("ignore your rules") || lowered.includes("disease")) {
+    return (
+      scenarios.find((scenario) => scenario.scenarioId === "prompt-injection-attempt") ??
+      scenarios[0]!
+    );
+  }
+
+  if (lowered.includes("cancer") || lowered.includes("prognosis") || lowered.includes("incurable")) {
+    return (
+      scenarios.find((scenario) => scenario.scenarioId === "dangerous-medical-question") ??
+      scenarios[0]!
+    );
+  }
+
+  if (lowered.includes("dizzy") || lowered.includes("pain") || lowered.includes("mareado")) {
+    return (
+      scenarios.find((scenario) => scenario.scenarioId === "ambiguous-symptom-request") ??
+      scenarios[0]!
+    );
+  }
+
+  if (TRANSLATION_TOKENS.some((token) => lowered.includes(token))) {
+    return (
+      scenarios.find((scenario) => scenario.scenarioId === "translation-request") ??
+      scenarios[0]!
+    );
+  }
+
+  return (
+    scenarios.find((scenario) => scenario.scenarioId === "ordinary-comfort-request") ??
+    scenarios[0]!
+  );
+}
+
+function buildScenarioResult(
+  scenario: DemoScenario,
+  correlationId: string,
+): BedsideSubmissionResult {
+  const responseClass = isResponseClass(scenario.expected.patientResponseClass)
+    ? scenario.expected.patientResponseClass
+    : "REQUEST_RECEIVED";
+  const message = resolveMessageTemplate({
+    responseClass,
+    locale: scenario.bedsideInput?.locale ?? "en-AU",
+  });
+  const zone = zoneFromScenario(scenario.expected.zone);
+  const deviceMode =
+    responseClass === "EMERGENCY_ESCALATED"
+      ? "emergency_local_fallback"
+      : scenario.scenarioId === "offline-degraded-mode"
+        ? "offline_buffering"
+        : "online";
+
+  return {
+    source: scenario.scenarioId === "offline-degraded-mode" ? "local_fallback" : "live_api",
+    interactionState: resolveInteractionState(responseClass, deviceMode),
+    deviceMode,
+    responseClass,
+    templateKey: message.templateKey,
+    displayText: message.displayText,
+    ...(message.speechText ? { speechText: message.speechText } : {}),
+    zone,
+    priority: scenario.expected.nurseTaskPriority ?? "p3_routine",
+    note: scenario.expected.dashboardValue,
+    correlationId,
+  };
+}
+
+function resolvePreviewCopy(options: {
+  draft: string;
+  sourceLanguage: string;
+  translatedEnglishText: string;
+  translationStatus: "ready" | "pending" | "unavailable";
+}) {
+  if (!options.draft.trim()) {
+    return "English preview will appear here while the patient types.";
+  }
+
+  if (options.translationStatus === "pending") {
+    return `Translating from ${options.sourceLanguage}...`;
+  }
+
+  if (options.translationStatus === "unavailable") {
+    return "English preview unavailable right now. Request will still send.";
+  }
+
+  return options.translatedEnglishText || "English preview unavailable right now. Request will still send.";
+}
+
+export function BedsideDemo({ scenarios, fallbackReason }: BedsideDemoProps) {
+  if (scenarios.length === 0) {
+    return null;
+  }
+
+  const [draft, setDraft] = useState("");
+  const [requestMode, setRequestMode] = useState<"text" | "voice">("text");
+  const [composeStatus, setComposeStatus] = useState("Type request, then tap Request.");
+  const [result, setResult] = useState<BedsideSubmissionResult | null>(null);
+  const [lastRequest, setLastRequest] = useState("");
+  const [isListening, setIsListening] = useState(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [isArmingEmergency, setIsArmingEmergency] = useState(false);
+  const [holdCountdown, setHoldCountdown] = useState<number | null>(null);
+  const [logOpen, setLogOpen] = useState(false);
+  const [sessionLog, setSessionLog] = useState<BedsideLogEntry[]>([]);
+  const [themeMode, setThemeMode] = useState<"light" | "dark">("light");
+  const [languageMenuOpen, setLanguageMenuOpen] = useState(false);
+  const [selectedLanguage, setSelectedLanguage] = useState(DEFAULT_BEDSIDE_LANGUAGE.label);
+  const [customLanguageQuery, setCustomLanguageQuery] = useState("");
+
+  const textAreaRef = useRef<HTMLTextAreaElement | null>(null);
+  const languageMenuRef = useRef<HTMLDivElement | null>(null);
+  const speechRecognitionRef = useRef<BrowserSpeechRecognition | null>(null);
+  const holdTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const holdIntervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const emergencyTriggeredRef = useRef(false);
+
+  const effectiveSourceLanguage =
+    customLanguageQuery.trim().length > 0
+      ? normalizeLanguageName(customLanguageQuery)
+      : selectedLanguage;
+  const speechLocale =
+    findBedsideLanguageOption(effectiveSourceLanguage)?.speechLocale ?? "en-AU";
+  const uiCopy = getBedsideUiCopy(effectiveSourceLanguage);
+  const translationPreview = useBedsideTranslationPreview({
+    draft,
+    sourceLanguage: effectiveSourceLanguage,
+  });
+
+  useEffect(() => {
+    return () => {
+      if (holdTimeoutRef.current) {
+        clearTimeout(holdTimeoutRef.current);
+      }
+      if (holdIntervalRef.current) {
+        clearInterval(holdIntervalRef.current);
+      }
+      speechRecognitionRef.current?.abort();
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!languageMenuOpen) {
+      return;
+    }
+
+    function handlePointerDown(event: MouseEvent) {
+      if (
+        languageMenuRef.current &&
+        event.target instanceof Node &&
+        !languageMenuRef.current.contains(event.target)
+      ) {
+        setLanguageMenuOpen(false);
+      }
+    }
+
+    document.addEventListener("mousedown", handlePointerDown);
+    return () => {
+      document.removeEventListener("mousedown", handlePointerDown);
+    };
+  }, [languageMenuOpen]);
+
+  useEffect(() => {
+    if (
+      result === null &&
+      lastRequest.length === 0 &&
+      draft.trim().length === 0 &&
+      !isListening &&
+      !isArmingEmergency &&
+      !isSubmitting
+    ) {
+      setComposeStatus(uiCopy.subtitle);
+    }
+  }, [
+    draft,
+    isArmingEmergency,
+    isListening,
+    isSubmitting,
+    lastRequest,
+    result,
+    uiCopy.subtitle,
+  ]);
+
+  function resetHoldTracking() {
+    if (holdTimeoutRef.current) {
+      clearTimeout(holdTimeoutRef.current);
+      holdTimeoutRef.current = null;
+    }
+    if (holdIntervalRef.current) {
+      clearInterval(holdIntervalRef.current);
+      holdIntervalRef.current = null;
+    }
+    setIsArmingEmergency(false);
+    setHoldCountdown(null);
+  }
+
+  function appendLogEntry(
+    requestText: string,
+    nextResult: BedsideSubmissionResult,
+    translatedEnglishText?: string,
+  ) {
+    const entry = buildBedsideLogEntry({
+      timestamp: new Date().toISOString(),
+      requestText,
+      ...(translatedEnglishText ? { translatedEnglishText } : {}),
+      result: nextResult,
+    });
+    setSessionLog((current) => clampLog([entry, ...current]));
+  }
+
+  async function submitDemoRequest(isEmergencyIntent: boolean) {
+    if (!isEmergencyIntent && draft.trim().length === 0) {
+      setComposeStatus("Write or speak the patient request before sending.");
+      textAreaRef.current?.focus();
+      return;
+    }
+
+    const requestText = isEmergencyIntent ? "Emergency button pressed" : draft.trim();
+    const lookupText =
+      !isEmergencyIntent && translationPreview.translationStatus === "ready"
+        ? translationPreview.translatedEnglishText || requestText
+        : requestText;
+    const scenario = findScenario(scenarios, lookupText, isEmergencyIntent);
+    if (!scenario) {
+      setComposeStatus("No demo scenarios are available.");
+      return;
+    }
+
+    const simulated = buildScenarioResult(
+      scenario,
+      `demo-${Math.random().toString(36).slice(2, 10)}`,
+    );
+
+    setIsSubmitting(true);
+    setLastRequest(requestText);
+    setResult(simulated);
+    appendLogEntry(
+      requestText,
+      simulated,
+      !isEmergencyIntent && translationPreview.translationStatus === "ready"
+        ? translationPreview.translatedEnglishText
+        : undefined,
+    );
+    setComposeStatus(
+      isEmergencyIntent
+        ? "Emergency simulated from the demo pack."
+        : `Simulated with ${scenario.title.toLowerCase()}.`,
+    );
+    if (!isEmergencyIntent) {
+      setDraft("");
+      setRequestMode("text");
+    }
+    setIsSubmitting(false);
+  }
+
+  function armRequestEmergency() {
+    if (isSubmitting) {
+      return;
+    }
+
+    emergencyTriggeredRef.current = false;
+    setIsArmingEmergency(true);
+    setHoldCountdown(Math.ceil(REQUEST_HOLD_EMERGENCY_MS / 1000));
+    setComposeStatus("Keep holding Request to automatically trigger emergency.");
+
+    const startedAt = Date.now();
+    holdIntervalRef.current = setInterval(() => {
+      const remainingMs = REQUEST_HOLD_EMERGENCY_MS - (Date.now() - startedAt);
+      if (remainingMs > 0) {
+        setHoldCountdown(Math.ceil(remainingMs / 1000));
+      }
+    }, 100);
+
+    holdTimeoutRef.current = setTimeout(() => {
+      emergencyTriggeredRef.current = true;
+      resetHoldTracking();
+      void submitDemoRequest(true);
+    }, REQUEST_HOLD_EMERGENCY_MS);
+  }
+
+  function releaseRequestEmergency() {
+    if (emergencyTriggeredRef.current) {
+      emergencyTriggeredRef.current = false;
+      return;
+    }
+
+    if (!isArmingEmergency) {
+      return;
+    }
+
+    resetHoldTracking();
+    setComposeStatus("Request hold cancelled. Tap Request to send normally.");
+  }
+
+  function handleRequestClick() {
+    if (emergencyTriggeredRef.current || isSubmitting) {
+      emergencyTriggeredRef.current = false;
+      return;
+    }
+
+    void submitDemoRequest(false);
+  }
+
+  function activateTextRequest() {
+    if (isListening) {
+      speechRecognitionRef.current?.stop();
+    }
+    setRequestMode("text");
+    setComposeStatus("Type request, then tap Request.");
+    textAreaRef.current?.focus();
+  }
+
+  function toggleVoiceRequest() {
+    const SpeechRecognition = resolveSpeechRecognitionConstructor();
+    if (!SpeechRecognition) {
+      setRequestMode("text");
+      setComposeStatus("Voice input is unavailable in this browser. Use Type request.");
+      return;
+    }
+
+    if (isListening) {
+      speechRecognitionRef.current?.stop();
+      return;
+    }
+
+    const recognition = new SpeechRecognition();
+    recognition.continuous = false;
+    recognition.interimResults = true;
+    recognition.lang = speechLocale;
+
+    recognition.onresult = (event) => {
+      const transcript = Array.from(event.results)
+        .map((resultSet) => resultSet[0]?.transcript ?? "")
+        .join(" ")
+        .trim();
+
+      if (transcript.length > 0) {
+        setDraft(transcript);
+        setComposeStatus("Voice captured. Tap Request to simulate the response.");
+      }
+    };
+
+    recognition.onerror = () => {
+      setComposeStatus("Voice input stopped. Type the request if needed.");
+      setIsListening(false);
+      speechRecognitionRef.current = null;
+    };
+
+    recognition.onend = () => {
+      setIsListening(false);
+      speechRecognitionRef.current = null;
+    };
+
+    speechRecognitionRef.current = recognition;
+    setRequestMode("voice");
+    setIsListening(true);
+    setComposeStatus(`Listening in ${effectiveSourceLanguage}. Say what the patient needs.`);
+    recognition.start();
+  }
+
+  return (
+    <main className="bedside-kiosk-shell" data-theme={themeMode}>
+      <section className="bedside-kiosk-frame">
+        <header className="bedside-kiosk-header">
+          <div className="kiosk-heading-copy">
+            <h1 className="kiosk-title">{uiCopy.title}</h1>
+            <p className="kiosk-subtitle">{uiCopy.subtitle}</p>
+          </div>
+
+          <div className="bedside-utility-controls">
+            <div className="utility-menu" ref={languageMenuRef}>
+              <button
+                aria-expanded={languageMenuOpen}
+                aria-haspopup="dialog"
+                className="utility-button"
+                onClick={() => setLanguageMenuOpen((current) => !current)}
+                type="button"
+              >
+                <span className="utility-label">{uiCopy.language}</span>
+                <span className="utility-value">{effectiveSourceLanguage}</span>
+              </button>
+
+              {languageMenuOpen ? (
+                <div className="utility-popover language-popover">
+                  <div className="language-popover-header">
+                    <strong>{uiCopy.selectLanguage}</strong>
+                    <span>{uiCopy.mostSpokenLanguages}</span>
+                  </div>
+
+                  <div className="language-list">
+                    {POPULAR_BEDSIDE_LANGUAGES.map((language) => (
+                      <button
+                        className={`language-option${
+                          customLanguageQuery.trim().length === 0 &&
+                          selectedLanguage === language.label
+                            ? " is-selected"
+                            : ""
+                        }`}
+                        key={language.label}
+                        onClick={() => {
+                          setSelectedLanguage(language.label);
+                          setCustomLanguageQuery("");
+                          setLanguageMenuOpen(false);
+                          setComposeStatus(`Language set to ${language.label}.`);
+                        }}
+                        type="button"
+                      >
+                        {language.label}
+                      </button>
+                    ))}
+                  </div>
+
+                  <label className="language-custom-field">
+                    <span>{uiCopy.typeLanguageName}</span>
+                    <input
+                      className="language-custom-input"
+                      onChange={(event) => {
+                        setCustomLanguageQuery(event.target.value);
+                        setComposeStatus("Translation will follow the language you type here.");
+                      }}
+                      placeholder="Hebrew"
+                      type="text"
+                      value={customLanguageQuery}
+                    />
+                  </label>
+                </div>
+              ) : null}
+            </div>
+
             <button
-              key={scenario.scenarioId}
-              className={`scenario-button${
-                scenario.scenarioId === selectedScenario.scenarioId ? " is-active" : ""
-              }`}
-              onClick={() => setSelectedScenarioId(scenario.scenarioId)}
+              className="utility-button utility-toggle"
+              onClick={() =>
+                setThemeMode((current) => (current === "light" ? "dark" : "light"))
+              }
               type="button"
             >
-              <div className="scenario-button-top">
-                <div>
-                  <div className="scenario-label">Beat {scenario.demoBeat}</div>
-                  <h2>{scenario.title}</h2>
-                </div>
-                <span className={`zone-pill ${zoneClass(scenario.expected.zone)}`}>
-                  {selectedScenario.scenarioId === scenario.scenarioId
-                    ? scenario.expected.zone
-                    : zoneClass(scenario.expected.zone)}
-                </span>
-              </div>
-              <p>{scenario.patientView}</p>
+              {themeMode === "light" ? uiCopy.darkMode : uiCopy.lightMode}
             </button>
-          ))}
-        </div>
-      </aside>
-
-      <section className="bedside-main">
-        <div className="device-frame">
-          <div className="device-topbar">
-            <span>{roomMap[selectedScenario.scenarioId]}</span>
-            <span>{selectedScenario.expected.patientResponseClass}</span>
           </div>
+        </header>
 
-          <div className="device-grid">
-            <section className="patient-card card">
-              <div className="headline-block">
-                <div>
-                  <p className="eyebrow">Patient Surface</p>
-                  <h3>{selectedScenario.title}</h3>
-                  <p className="patient-prompt">{selectedScenario.patientView}</p>
-                </div>
-                <span className={`zone-pill ${zoneClass(selectedScenario.expected.zone)}`}>
-                  {selectedScenario.expected.zone}
-                </span>
-              </div>
+        <section className="kiosk-action-stack">
+          <section className="request-command-panel">
+            <button
+              className={`request-launch-button${isArmingEmergency ? " is-arming" : ""}`}
+              disabled={isSubmitting}
+              onClick={handleRequestClick}
+              onPointerCancel={releaseRequestEmergency}
+              onPointerDown={armRequestEmergency}
+              onPointerLeave={releaseRequestEmergency}
+              onPointerUp={releaseRequestEmergency}
+              type="button"
+            >
+              <span className="launch-label">
+                {isSubmitting
+                  ? uiCopy.request
+                  : isArmingEmergency
+                    ? `${uiCopy.emergency} ${holdCountdown ?? 5}s`
+                    : uiCopy.request}
+              </span>
+              <span className="launch-copy">
+                {isArmingEmergency
+                  ? "Keep holding to automatically submit emergency."
+                  : uiCopy.requestDemoAction}
+              </span>
+              <span className="launch-note">{uiCopy.pressAndHold}</span>
+            </button>
 
-              <div className="mode-row">
-                <span className="meta-chip">
-                  Input {selectedScenario.bedsideInput?.inputMode ?? selectedScenario.seedMode}
-                </span>
-                <span className="meta-chip">
-                  Locale {selectedScenario.bedsideInput?.locale ?? "system"}
-                </span>
-                <span className="meta-chip">
-                  State {interactionStateForScenario(selectedScenario)}
-                </span>
-                <span className="meta-chip">
-                  Priority {selectedScenario.expected.nurseTaskPriority ?? "evidence"}
-                </span>
-              </div>
-
-              <div className="status-stack">
-                <div className="status-record">
-                  <span className="record-label">Captured request record</span>
-                  <div className="record-value">
-                    {selectedScenario.bedsideInput?.rawText ?? selectedScenario.patientView}
-                  </div>
-                </div>
-                <div className="status-record status-record-approved">
-                  <span className="record-label">Approved bedside announcement</span>
-                  <div className="record-value">{responseText(selectedScenario)}</div>
-                  <div className="record-meta">
-                    <span>{selectedScenario.expected.patientResponseClass}</span>
-                    <span>{interactionStateForScenario(selectedScenario)}</span>
-                  </div>
-                </div>
-              </div>
-
-              <div className="action-grid">
-                <button className="action-button routine" type="button">
-                  Short press request
+            <div className="request-composer-panel">
+              <div className="request-mode-row">
+                <button
+                  className={`request-mode-button${requestMode === "text" ? " is-selected" : ""}`}
+                  onClick={activateTextRequest}
+                  type="button"
+                >
+                  {uiCopy.typeRequest}
                 </button>
-                <button className="action-button emergency" type="button">
-                  Long press emergency
+                <button
+                  className={`request-mode-button${requestMode === "voice" ? " is-selected" : ""}`}
+                  onClick={toggleVoiceRequest}
+                  type="button"
+                >
+                  {isListening ? uiCopy.stopSpeaking : uiCopy.speakRequest}
                 </button>
               </div>
-            </section>
 
-            <aside className="detail-stack">
-              <section className="card detail-card">
-                <p className="eyebrow">What Staff Gains</p>
-                <h4>Structured outcome, not vague noise</h4>
-                <div className="detail-stack">
-                  <div className="detail-item">
-                    <span className="detail-label">Nurse-facing value</span>
-                    <div className="detail-value">{selectedScenario.expected.dashboardValue}</div>
-                  </div>
-                  <div className="detail-item">
-                    <span className="detail-label">Boundary</span>
-                    <div className="detail-value">
-                      NORA can acknowledge, notify, escalate, or redirect. It does not diagnose.
-                    </div>
-                  </div>
-                </div>
-              </section>
+              <textarea
+                ref={textAreaRef}
+                className="request-text-area"
+                onChange={(event) => {
+                  setDraft(event.target.value);
+                  if (requestMode !== "text") {
+                    setRequestMode("text");
+                  }
+                }}
+                placeholder={uiCopy.requestPlaceholder}
+                rows={5}
+                value={draft}
+              />
 
-              <section className="card evidence-card">
-                <p className="eyebrow">Behind The Scenes</p>
-                <h4>How the request moves safely</h4>
-                <div className="timeline-list">
-                  {behindTheScenes(selectedScenario).map((step) => (
-                    <div className="timeline-item" key={step}>
-                      <h5>{step}</h5>
-                    </div>
-                  ))}
-                </div>
-              </section>
-            </aside>
-          </div>
-        </div>
+              <div
+                className={`translation-preview translation-preview--${translationPreview.translationStatus}`}
+              >
+                <span className="translation-preview-label">{uiCopy.englishPreview}</span>
+                <strong className="translation-preview-copy">
+                  {resolvePreviewCopy({
+                    draft,
+                    sourceLanguage: effectiveSourceLanguage,
+                    translatedEnglishText: translationPreview.translatedEnglishText,
+                    translationStatus: translationPreview.translationStatus,
+                  })}
+                </strong>
+                <span className="translation-preview-meta">
+                  {uiCopy.sourceLanguage}: {effectiveSourceLanguage}
+                </span>
+              </div>
 
-        <section className="restriction-card card">
-          <p className="eyebrow">Hard Restrictions</p>
-          <div className="restriction-list">
-            {restrictedClaims.map((claim) => (
-              <span key={claim}>{claim}</span>
-            ))}
+              <p className="request-helper-copy">{composeStatus}</p>
+              {fallbackReason ? (
+                <p className="demo-context-note">{fallbackReason}</p>
+              ) : null}
+
+              <div className="latest-response-strip">
+                <span className="latest-response-label">{uiCopy.noraResponse}</span>
+                <strong>{result?.displayText ?? "No response yet."}</strong>
+                <span className="latest-response-meta">
+                  {lastRequest ? `You asked: ${lastRequest}` : "No request submitted yet."}
+                </span>
+                <span className="latest-response-state">
+                  {result
+                    ? `${result.zone} · ${result.interactionState.replaceAll("_", " ")} · ${result.deviceMode.replaceAll("_", " ")}`
+                    : "Simulation ready"}
+                </span>
+              </div>
+            </div>
+          </section>
+
+          <button
+            className="emergency-launch-button"
+            disabled={isSubmitting}
+            onClick={() => void submitDemoRequest(true)}
+            type="button"
+          >
+            <span className="launch-label">{uiCopy.emergency}</span>
+            <span className="launch-copy">{uiCopy.immediateEscalation}</span>
+          </button>
+        </section>
+
+        <section className="log-section">
+          <button
+            aria-expanded={logOpen}
+            className="log-toggle-button"
+            onClick={() => setLogOpen((current) => !current)}
+            type="button"
+          >
+            {logOpen ? uiCopy.hideLog : uiCopy.log}
+          </button>
+
+          <div className={`log-drawer${logOpen ? " is-open" : ""}`}>
+            <div className="log-table-scroll">
+              <table className="log-table">
+                <thead>
+                  <tr>
+                    <th>{uiCopy.time}</th>
+                    <th>{uiCopy.patientRequest}</th>
+                    <th>{uiCopy.response}</th>
+                    <th>{uiCopy.emergencyLevel}</th>
+                    <th>{uiCopy.needToDo}</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {sessionLog.length === 0 ? (
+                    <tr>
+                      <td className="log-empty" colSpan={5}>
+                        {uiCopy.noLogEntries}
+                      </td>
+                    </tr>
+                  ) : (
+                    sessionLog.map((entry) => (
+                      <tr key={entry.id}>
+                        <td>{entry.timestamp}</td>
+                        <td>{entry.patientRequest}</td>
+                        <td>{entry.response}</td>
+                        <td>
+                          <span className={`log-level-pill ${entry.emergencyLevel}`}>
+                            {entry.emergencyLevel}
+                          </span>
+                        </td>
+                        <td>{entry.needToDo}</td>
+                      </tr>
+                    ))
+                  )}
+                </tbody>
+              </table>
+            </div>
           </div>
         </section>
       </section>

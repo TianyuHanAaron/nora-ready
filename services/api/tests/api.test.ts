@@ -567,6 +567,111 @@ describe("NORA API workflow foundation", () => {
     await app.close();
   });
 
+  it("accepts degraded bedside assessments without surfacing a server error", async () => {
+    const app = await buildApp({
+      config: testConfig(),
+      database: createDatabaseStub(),
+      workflow: createWorkflowStub({
+        zoneDecision: {
+          zoneDecisionId: "zone-degraded-1",
+          correlationId: "corr-degraded-1",
+          zone: "amber",
+          reasons: ["Safety service was unavailable, so degraded mode remains staff-visible."],
+          blockedCategories: ["none"],
+          nurseVisibilityRequired: true,
+          emergencyPathRequired: false,
+          clarificationAllowed: false,
+          maxClarificationCount: 0,
+          confidence: 0.72,
+          decidedBy: {
+            policyVersion: "patient-response-policy@0.1.0",
+            brokerVersion: "nora-broker@0.1.0",
+            classifierVersions: {
+              strategy: "phrasefree_fallback",
+            },
+          },
+        },
+        safetyDisposition: {
+          escalationAction: "degraded_notify_staff",
+          nurseVisibilityRequired: true,
+          brokerDecision: "replaced",
+          degradedMode: true,
+          blockedResponseClass: "NURSE_NOTIFIED",
+          blockedTemplateKey: "request.nurse_notified.default",
+        },
+        requestLifecycle: {
+          currentState: "degraded",
+          responseClass: "DEGRADED_MODE",
+          templateKey: "system.degraded.default",
+          displayText: "NORA is having trouble reaching the full system, but staff are still being notified.",
+          speechText: "NORA is having trouble reaching the full system, but staff are still being notified.",
+          bridgeIntent: "degraded_manual_followup",
+          auditAction: "request_degraded",
+          escalationAction: "degraded_notify_staff",
+          transitions: [
+            {
+              transitionId: "transition-degraded-1",
+              fromState: null,
+              toState: "degraded",
+              triggeredBy: "degraded_fallback",
+              occurredAt: "2026-04-20T00:00:00.000Z",
+              reason: "Safety service unavailable; degraded bedside messaging preserved.",
+              responseClass: "DEGRADED_MODE",
+              templateKey: "system.degraded.default",
+              auditAction: "request_degraded",
+            },
+          ],
+        },
+        patientResponse: {
+          responseDecisionId: "response-degraded-1",
+          correlationId: "corr-degraded-1",
+          responseClass: "DEGRADED_MODE",
+          templateKey: "system.degraded.default",
+          displayText: "NORA is having trouble reaching the full system, but staff are still being notified.",
+          speechText: "NORA is having trouble reaching the full system, but staff are still being notified.",
+          brokerDecision: "replaced",
+          nurseNotificationCreated: true,
+        },
+      }),
+    });
+
+    const response = await app.inject({
+      method: "POST",
+      url: "/device/events",
+      headers: {
+        "x-nora-machine-token": testConfig().machineSharedToken,
+        "x-nora-machine-id": "device-agent-1",
+      },
+      payload: {
+        correlationId: "6631f432-3678-4d61-b0fa-5898c63d93f1",
+        schemaVersion: "0.1.0",
+        source: "bedside-ui",
+        occurredAt: "2026-04-20T00:00:00.000Z",
+        eventType: "bedside_input",
+        payload: {
+          deviceSerialNumber: "NORA-DEMO-401-A",
+          inputMode: "text",
+          rawText: "I need water",
+          locale: "en",
+          isEmergencyIntent: false,
+        },
+      },
+    });
+
+    expect(response.statusCode).toBe(202);
+    expect(response.json()).toMatchObject({
+      status: "accepted",
+      route: "/device/events",
+      zone: "amber",
+      responseClass: "DEGRADED_MODE",
+      templateKey: "system.degraded.default",
+      displayText:
+        "NORA is having trouble reaching the full system, but staff are still being notified.",
+    });
+
+    await app.close();
+  });
+
   it("requires operator authentication for nurse task queries", async () => {
     const app = await buildApp({
       config: testConfig(),

@@ -37,7 +37,25 @@ export type DashboardBridgeItem = {
 export type DashboardTaskAction = {
   id: string;
   label: string;
-  targetRequestState: "confirmed" | "in_progress" | "staff_on_the_way" | "completed";
+  targetRequestState: "confirmed" | "staff_on_the_way" | "completed";
+};
+
+export type DashboardLifecycleStatus =
+  | "flagged"
+  | "pending"
+  | "accepted"
+  | "finished";
+
+export type DashboardLifecycleLogRow = {
+  id: string;
+  taskId: string;
+  status: DashboardLifecycleStatus;
+  time: string;
+  nurseId: string;
+  nurseName: string;
+  ward: string;
+  bed: string;
+  patientRequest: string;
 };
 
 export type DashboardTask = {
@@ -59,12 +77,24 @@ export type DashboardTask = {
   aiSummary: string;
   safetyReason: string;
   nextAction: string;
+  compactNote: string;
+  actionHint: string;
+  isEmergencyLockSource: boolean;
   timestampLabel: string;
   timestampValue: string;
   auditItems: DashboardAuditItem[];
   announcementItems: DashboardAnnouncementItem[];
   bridgeItems: DashboardBridgeItem[];
   availableActions: DashboardTaskAction[];
+};
+
+export type DashboardEmergencyLock = {
+  id: string;
+  taskId: string;
+  title: string;
+  detail: string;
+  zone: ZoneKey;
+  occurredAt: string;
 };
 
 export type DashboardSurfaceData = {
@@ -76,6 +106,9 @@ export type DashboardSurfaceData = {
   metadata: DashboardChip[];
   summaries: DashboardSummaryCard[];
   tasks: DashboardTask[];
+  lifecycleLogRows: DashboardLifecycleLogRow[];
+  emergencyLocks: DashboardEmergencyLock[];
+  staleReason: string | null;
   emptyState: {
     title: string;
     detail: string;

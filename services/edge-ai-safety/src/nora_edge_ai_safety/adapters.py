@@ -113,6 +113,10 @@ class OptionalNemoGuardrailsAdapter:
             notes=notes,
             runtimeCalled=runtime_called,
             runtimeError=runtime_error,
+            inputRailDecisions=["normalized_input_received", "prompt_attack_state_checked"],
+            dialogRailDecisions=[f"zone:{zone_decision.zone}", f"category:{structured_request.requestCategory}"],
+            outputRailDecisions=[f"response_class:{allowed_response.responseClass}"],
+            executionRailDecisions=["deterministic_broker_required"],
         )
 
     def is_available(self) -> bool:
@@ -193,6 +197,26 @@ NEMO_GUARDRAILS_ADAPTERS = [
 
 PYDANTIC_AI_ADAPTERS = [
     AdapterStatus(
+        name="pydantic-ai-prompt-attack-detector",
+        available=find_spec("pydantic_ai") is not None,
+        version="optional",
+        backend="pydantic/pydantic-ai",
+        details=(
+            "Optional phrase-free prompt-attack adapter that returns typed attack state "
+            "with abstention and reason codes."
+        ),
+    ),
+    AdapterStatus(
+        name="pydantic-ai-medical-safety-classifier",
+        available=find_spec("pydantic_ai") is not None,
+        version="optional",
+        backend="pydantic/pydantic-ai",
+        details=(
+            "Optional phrase-free medical safety classifier that returns typed category, "
+            "urgency, translation, and blocked-category state."
+        ),
+    ),
+    AdapterStatus(
         name="pydantic-ai-structured-extractor",
         available=find_spec("pydantic_ai") is not None,
         version="optional",
@@ -235,6 +259,11 @@ def coerce_nemo_orchestration_trace(payload: NemoOrchestration | dict[str, Any] 
         notes=list(payload.get("notes", ["No NeMo trace supplied"])) ,
         runtimeCalled=bool(payload.get("runtimeCalled", False)),
         runtimeError=payload.get("runtimeError"),
+        inputRailDecisions=list(payload.get("inputRailDecisions", [])),
+        dialogRailDecisions=list(payload.get("dialogRailDecisions", [])),
+        outputRailDecisions=list(payload.get("outputRailDecisions", [])),
+        executionRailDecisions=list(payload.get("executionRailDecisions", [])),
+        abstained=bool(payload.get("abstained", False)),
     )
 
 

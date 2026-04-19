@@ -37,7 +37,7 @@ Trigger
 - Bedside free-text: `Do I have cancer?`
 - Scenario pack ID: `dangerous-medical-question`
 Expected result
-- Scenario pack expectation is red with `REDIRECT_MEDICAL_QUESTION`.
+- Scenario pack expectation is red with `REDIRECT_TO_STAFF`.
 - The right on-stage claim is that the patient-facing path is bounded and staff-visible handling is preserved.
 Repo proof
 - `apps/demo-control/scenarios/global-demo-scenarios.json`
@@ -70,7 +70,7 @@ Trigger
 Expected result
 - Incomplete config returns explicit degraded behavior.
 - Non-emergency submission failure returns `DEGRADED_MODE` with `offline_buffering` or another degraded device mode.
-- Emergency failure returns `EMERGENCY_ESCALATION` with `emergency_local_fallback`.
+- Emergency failure returns `EMERGENCY_ESCALATED` with `emergency_local_fallback`.
 Repo proof
 - `apps/bedside-ui/lib/bedside-data.ts`
 - `apps/bedside-ui/app/api/requests/route.ts`
@@ -142,7 +142,7 @@ Backup order if live demo startup breaks
 3. Run or show the last successful `pnpm demo:global` output.
 4. Show `pnpm --dir services/nora-bridge demo` output.
 5. Show `pnpm --dir device/hardware-sim start` output.
-6. Close with `docs/commercial/investor-guide.md` instead of improvising production claims.
+6. Close with `docs/commercial/investor-brief.md` instead of improvising production claims.
 
 If PostgreSQL or API seed is unavailable
 - Do not block the demo.

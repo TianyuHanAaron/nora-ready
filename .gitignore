@@ -50,3 +50,5 @@ evals/multilingual/reports/
 .vscode/
 
 .worktrees/
+.superpowers/
+docs/superpowers/

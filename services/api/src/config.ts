@@ -51,7 +51,7 @@ const envSchema = z.object({
   ),
   NORA_LLM_MODE: z.string().min(1).default("stub"),
   NORA_EDGE_AI_SAFETY_URL: z.string().url().optional(),
-  NORA_EDGE_AI_SAFETY_TIMEOUT_MS: z.coerce.number().int().positive().default(8000),
+  NORA_EDGE_AI_SAFETY_TIMEOUT_MS: z.coerce.number().int().positive().default(20000),
   NORA_POLICY_VERSION: z
     .string()
     .min(1)

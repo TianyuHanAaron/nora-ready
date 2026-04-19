@@ -17,7 +17,6 @@ function parseTransitionInput(body: unknown): TaskTransitionPayload | null {
     typeof input.nurseTaskId === "string" ? input.nurseTaskId.trim() : "";
   const targetRequestState =
     input.targetRequestState === "confirmed" ||
-    input.targetRequestState === "in_progress" ||
     input.targetRequestState === "staff_on_the_way" ||
     input.targetRequestState === "completed"
       ? input.targetRequestState

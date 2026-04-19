@@ -4,11 +4,14 @@ import json
 import os
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-from .pipeline import HarnessConfig, SafetyHarness
+from .pipeline import SafetyHarness
+from .runtime_switching import build_harness_from_env
 
 
 class _EdgeAiSafetyHandler(BaseHTTPRequestHandler):
-    harness = SafetyHarness(HarnessConfig())
+    harness: SafetyHarness | None = None
+    active_mode: str = "deterministic"
+    startup_summary: str = "Deterministic runtime active."
     server_version = "NoraEdgeAiSafety/0.1"
 
     def do_GET(self) -> None:  # noqa: N802
@@ -16,7 +19,14 @@ class _EdgeAiSafetyHandler(BaseHTTPRequestHandler):
             self._write_json(404, {"error": "not_found"})
             return
 
-        self._write_json({"status": "ok", "service": "edge-ai-safety"})
+        self._write_json(
+            {
+                "status": "ok",
+                "service": "edge-ai-safety",
+                "activeMode": self.active_mode,
+                "startupSummary": self.startup_summary,
+            }
+        )
 
     def do_POST(self) -> None:  # noqa: N802
         if self.path != "/assess":
@@ -37,6 +47,8 @@ class _EdgeAiSafetyHandler(BaseHTTPRequestHandler):
             return
 
         try:
+            if self.harness is None:
+                raise RuntimeError("edge-ai-safety harness not initialized")
             result = self.harness.assess(payload).to_dict()
         except KeyError as exc:
             self._write_json(400, {"error": "missing_required_field", "detail": str(exc)})
@@ -63,10 +75,15 @@ class _EdgeAiSafetyHandler(BaseHTTPRequestHandler):
 
 
 def main() -> None:
+    harness_build = build_harness_from_env()
     host = os.environ.get("EDGE_AI_SAFETY_HOST", "127.0.0.1")
     port = int(os.environ.get("EDGE_AI_SAFETY_PORT", "4020"))
+    _EdgeAiSafetyHandler.harness = harness_build.harness
+    _EdgeAiSafetyHandler.active_mode = harness_build.activeMode
+    _EdgeAiSafetyHandler.startup_summary = harness_build.startupSummary
     server = ThreadingHTTPServer((host, port), _EdgeAiSafetyHandler)
 
+    print(harness_build.startupSummary)
     print(f"NORA edge AI safety server listening on http://{host}:{port}")
 
     try:

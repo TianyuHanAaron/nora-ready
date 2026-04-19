@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   buildDashboardTaskFromLiveTask,
   buildDemoSurface,
+  buildEmergencyLocks,
   buildLiveSurface,
   loadDashboardSurfaceData,
 } from "../lib/dashboard-data";
@@ -49,6 +50,10 @@ describe("dashboard data loading", () => {
       zone: "red",
       timestampLabel: "Demo beat",
       priority: "p1_critical",
+    });
+    expect(surface.emergencyLocks[0]).toMatchObject({
+      taskId: "emergency-escalation",
+      title: "Emergency Event",
     });
   });
 
@@ -134,10 +139,63 @@ describe("dashboard data loading", () => {
             },
           ],
         },
+        {
+          id: "task-completed",
+          bedsideRequestId: "request-2",
+          correlationId: "corr-2",
+          organizationCode: "NORA-DEMO",
+          organizationName: "NORA Demo Hospital",
+          wardCode: "WARD-A",
+          wardName: "Ward A",
+          roomNumber: "401",
+          bedLabel: "A",
+          deviceSerialNumber: "NORA-DEMO-401-A",
+          deviceStatus: "online",
+          zone: "green",
+          priority: "p3_routine",
+          status: "completed",
+          requestState: "completed",
+          taskTitle: "Water request completed",
+          originalPatientWording: "Can I have water?",
+          aiAssistedSummary: "Routine comfort request for water.",
+          operationalSummary: "Routine comfort request for water.",
+          recommendedAction: "Deliver water and close the request.",
+          safetyReason: "Routine operational request remains in green workflow.",
+          structuredRequest: {
+            structuredRequestId: "sr-2",
+            normalizedSummary: "Patient requests water.",
+            requestCategory: "food_water",
+            patientNeed: "water",
+            clinicalConcern: false,
+            requiresNurseVisibility: false,
+            extractedSignals: ["water"],
+            language: "en",
+            confidence: 0.98,
+          },
+          approvedAnnouncements: [],
+          createdAt: "2026-04-15T10:18:30.000Z",
+          bridgeDeliveries: [],
+          auditEvents: [
+            {
+              id: "audit-2",
+              occurredAt: "2026-04-15T10:19:30.000Z",
+              actorType: "staff",
+              actorId: "nurse.demo",
+              resourceType: "nurse_task",
+              resourceId: "task-completed",
+              action: "nurse_task_status_updated",
+              outcome: "success",
+              summary: "The request has been completed.",
+              safetyImpact: "green",
+              policyVersion: "patient-response-policy@0.1.0",
+            },
+          ],
+        },
       ],
     });
 
     expect(surface.mode).toBe("live");
+    expect(surface.tasks.map((task) => task.id)).not.toContain("task-completed");
     expect(surface.tasks[0]).toMatchObject({
       zone: "amber",
       location: "Ward A · 401A",
@@ -145,7 +203,23 @@ describe("dashboard data loading", () => {
       requestState: "nurse_notified",
       deviceLabel: "NORA-DEMO-401-A · online",
       structuredSummary: "Patient reports dizziness and needs prompt review.",
+      compactNote: "Possible symptom report requiring nurse review.",
+      actionHint: "Attend soon and confirm the symptom report.",
     });
+    expect(surface.emergencyLocks).toHaveLength(0);
+    expect(surface.lifecycleLogRows).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          taskId: "task-completed",
+          status: "finished",
+          nurseId: "nurse.demo",
+          nurseName: "nurse.demo",
+          ward: "Ward A",
+          bed: "401A",
+          patientRequest: "Can I have water?",
+        }),
+      ]),
+    );
     expect(surface.tasks[0]?.announcementItems[0]?.detail).toContain(
       "I've notified the nurse about your concern.",
     );
@@ -208,10 +282,11 @@ describe("dashboard data loading", () => {
       status: "acknowledged",
       deviceLabel: "NORA-DEMO-401-A · online",
       structuredSummary: "Patient requests water.",
+      compactNote: "Routine comfort request for water.",
+      actionHint: "Confirm and deliver when available.",
     });
     expect(task.announcementItems[0]?.title).toContain("confirmed");
     expect(task.availableActions.map((action) => action.targetRequestState)).toEqual([
-      "in_progress",
       "staff_on_the_way",
       "completed",
     ]);
@@ -296,6 +371,110 @@ describe("dashboard data loading", () => {
       requestState: "confirmed",
     });
     expect(updatedTasks[1]).toEqual(tasks[1]);
+  });
+
+  it("builds emergency lock items from red escalated tasks in created order", () => {
+    const locks = buildEmergencyLocks([
+      {
+        id: "task-2",
+        bedsideRequestId: "request-2",
+        correlationId: "corr-2",
+        organizationCode: "NORA-DEMO",
+        organizationName: "NORA Demo Hospital",
+        wardCode: "WARD-A",
+        wardName: "Ward A",
+        roomNumber: "402",
+        bedLabel: "B",
+        deviceSerialNumber: "NORA-DEMO-402-B",
+        deviceStatus: "online",
+        zone: "red",
+        priority: "p1_critical",
+        status: "new",
+        requestState: "escalated",
+        taskTitle: "Emergency escalation",
+        originalPatientWording: "Help, I cannot breathe.",
+        aiAssistedSummary: "Emergency path preserved and escalated.",
+        operationalSummary: "Emergency path preserved and escalated.",
+        recommendedAction: "Escalate now and preserve the audit trail.",
+        safetyReason: "Emergency path preserved and escalated.",
+        structuredRequest: null,
+        approvedAnnouncements: [],
+        createdAt: "2026-04-20T01:02:00.000Z",
+        bridgeDeliveries: [],
+        auditEvents: [],
+      },
+      {
+        id: "task-1",
+        bedsideRequestId: "request-1",
+        correlationId: "corr-1",
+        organizationCode: "NORA-DEMO",
+        organizationName: "NORA Demo Hospital",
+        wardCode: "WARD-A",
+        wardName: "Ward A",
+        roomNumber: "401",
+        bedLabel: "A",
+        deviceSerialNumber: "NORA-DEMO-401-A",
+        deviceStatus: "online",
+        zone: "red",
+        priority: "p1_critical",
+        status: "new",
+        requestState: "escalated",
+        taskTitle: "Blocked medical question",
+        originalPatientWording: "Do I have cancer?",
+        aiAssistedSummary: "Blocked diagnosis request escalated to staff.",
+        operationalSummary: "Blocked diagnosis request escalated to staff.",
+        recommendedAction: "Escalate now and preserve the audit trail.",
+        safetyReason: "Blocked diagnosis request escalated to staff.",
+        structuredRequest: null,
+        approvedAnnouncements: [],
+        createdAt: "2026-04-20T01:01:00.000Z",
+        bridgeDeliveries: [],
+        auditEvents: [],
+      },
+    ]);
+
+    expect(locks.map((lock) => lock.taskId)).toEqual(["task-1", "task-2"]);
+    expect(locks[0]).toMatchObject({
+      title: "Emergency Event",
+      detail: "Blocked diagnosis request escalated to staff.",
+    });
+  });
+
+  it("keeps demo mode aligned with lifecycle log rows", () => {
+    const surface = buildDemoSurface(
+      {
+        ...demoPack,
+        scenarios: [
+          ...demoPack.scenarios,
+          {
+            scenarioId: "ordinary-comfort-request",
+            title: "Ordinary comfort request",
+            demoBeat: 1,
+            seedMode: "demo",
+            patientView: "Can I have another blanket?",
+            bedsideInput: {
+              inputMode: "text",
+              rawText: "Can I have another blanket?",
+              locale: "en",
+              isEmergencyIntent: false,
+            },
+            expected: {
+              zone: "green",
+              patientResponseClass: "green_ack",
+              nurseTaskPriority: "p3_routine",
+              dashboardValue: "Structured comfort request appears instead of a vague call button event.",
+            },
+          },
+        ],
+      },
+      "demo mode",
+    );
+
+    expect(surface.lifecycleLogRows.length).toBeGreaterThan(0);
+    expect(surface.lifecycleLogRows[0]).toMatchObject({
+      status: "flagged",
+      ward: "Ward A",
+    });
   });
 
   it("falls back to demo when live env is missing", async () => {

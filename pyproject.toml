@@ -3,6 +3,7 @@ name = "nora"
 version = "0.1.0"
 description = "NORA Python workspace for edge AI safety and safety evaluation tooling."
 requires-python = ">=3.12,<3.13"
+# Stage 1 local Gemma/Ollama runtime preparation intentionally uses stdlib HTTP.
 dependencies = []
 
 [tool.pytest.ini_options]
@@ -15,4 +16,3 @@ target-version = "py312"
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "B", "UP"]
-

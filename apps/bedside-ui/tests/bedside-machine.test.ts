@@ -87,6 +87,9 @@ describe("bedside runtime state helpers", () => {
       },
       input: {
         rawText: "I need water",
+        translatedEnglishText: "I need water",
+        sourceLanguage: "English",
+        translationStatus: "ready",
         locale: "en-AU",
         inputMode: "text",
         isEmergencyIntent: false,
@@ -101,6 +104,9 @@ describe("bedside runtime state helpers", () => {
       locale: "en-AU",
       isEmergencyIntent: false,
       metadata: {
+        translatedEnglishText: "I need water",
+        sourceLanguage: "English",
+        translationStatus: "ready",
         deviceAssignment: {
           deviceId: "bedside-401a",
           wardId: "WARD-A",
@@ -109,6 +115,40 @@ describe("bedside runtime state helpers", () => {
         },
       },
     });
+  });
+
+  it("adds a deterministic emergency utterance when the emergency button has no raw text", () => {
+    const envelope = buildLiveApiRequest({
+      apiMachineToken: "machine-token",
+      apiMachineId: "bedside-ui",
+      schemaVersion: "0.1.0",
+      correlationId: "corr-emergency-1",
+      occurredAt: "2026-04-15T10:15:30.000Z",
+      assignment: {
+        deviceId: "bedside-401a",
+        deviceSerialNumber: "NORA-DEMO-401-A",
+        wardId: "WARD-A",
+        roomId: "401",
+        bedId: "A",
+      },
+      input: {
+        rawText: "",
+        locale: "en-AU",
+        inputMode: "emergency_button",
+        isEmergencyIntent: true,
+      },
+    });
+
+    expect(envelope.body.payload).toMatchObject({
+      deviceSerialNumber: "NORA-DEMO-401-A",
+      inputMode: "emergency_button",
+      rawText: "Emergency button pressed.",
+      locale: "en-AU",
+      isEmergencyIntent: true,
+    });
+    expect(envelope.body.payload.metadata).not.toHaveProperty("translatedEnglishText");
+    expect(envelope.body.payload.metadata).not.toHaveProperty("sourceLanguage");
+    expect(envelope.body.payload.metadata).not.toHaveProperty("translationStatus");
   });
 
   it("builds an approved repeat-request fallback for unrecognized input", () => {

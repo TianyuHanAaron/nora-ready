@@ -1,0 +1,66 @@
+<mxfile host="app.diagrams.net" modified="2026-04-20T12:00:00Z" agent="Codex" version="24.7.17">
+  <diagram id="system-context" name="System Context">
+    <mxGraphModel dx="1800" dy="1200" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="2600" pageHeight="1600" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+
+        <mxCell id="title" value="&lt;font style=&quot;font-size:26px;&quot;&gt;&lt;b&gt;NORA System Context&lt;/b&gt;&lt;/font&gt;&lt;br&gt;Where the product sits between patients, staff, operations, and external workflow boundaries" style="text;html=1;strokeColor=none;fillColor=none;align=left;whiteSpace=wrap;" vertex="1" parent="1">
+          <mxGeometry x="40" y="20" width="1500" height="60" as="geometry" />
+        </mxCell>
+
+        <mxCell id="patient" value="&lt;b&gt;Patient&lt;/b&gt;&lt;br&gt;Requests help, comfort,&lt;br&gt;status, or urgent assistance" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;fontSize=18;" vertex="1" parent="1">
+          <mxGeometry x="90" y="300" width="290" height="150" as="geometry" />
+        </mxCell>
+        <mxCell id="staff" value="&lt;b&gt;Ward staff / nurse&lt;/b&gt;&lt;br&gt;Receives structured tasks&lt;br&gt;and handles escalation" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;fontSize=18;" vertex="1" parent="1">
+          <mxGeometry x="90" y="540" width="290" height="150" as="geometry" />
+        </mxCell>
+        <mxCell id="ops" value="&lt;b&gt;Admin / ops&lt;/b&gt;&lt;br&gt;Governs devices, policy,&lt;br&gt;and configuration" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;fontSize=18;" vertex="1" parent="1">
+          <mxGeometry x="90" y="780" width="290" height="150" as="geometry" />
+        </mxCell>
+
+        <mxCell id="bedside" value="&lt;b&gt;Bedside UI&lt;/b&gt;&lt;br&gt;apps/bedside-ui&lt;br&gt;Bounded request-and-status surface" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontSize=18;" vertex="1" parent="1">
+          <mxGeometry x="720" y="220" width="390" height="160" as="geometry" />
+        </mxCell>
+        <mxCell id="dashboard" value="&lt;b&gt;Nurse dashboard&lt;/b&gt;&lt;br&gt;apps/nurse-dashboard&lt;br&gt;Structured queue and emergency visibility" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontSize=18;" vertex="1" parent="1">
+          <mxGeometry x="720" y="480" width="390" height="160" as="geometry" />
+        </mxCell>
+        <mxCell id="admin" value="&lt;b&gt;Admin console&lt;/b&gt;&lt;br&gt;apps/admin-console&lt;br&gt;Operations and governance surface" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontSize=18;" vertex="1" parent="1">
+          <mxGeometry x="720" y="740" width="390" height="160" as="geometry" />
+        </mxCell>
+
+        <mxCell id="hospital" value="&lt;b&gt;Hospital workflow / external systems&lt;/b&gt;&lt;br&gt;Existing operating environment&lt;br&gt;Retrofit and integration boundary" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f8cecc;strokeColor=#b85450;fontSize=18;" vertex="1" parent="1">
+          <mxGeometry x="1530" y="390" width="460" height="220" as="geometry" />
+        </mxCell>
+        <mxCell id="governance" value="&lt;b&gt;Policy / docs / governance&lt;/b&gt;&lt;br&gt;Supporting boundary for product, safety,&lt;br&gt;and demo discipline" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#e1d5e7;strokeColor=#9673a6;fontSize=16;" vertex="1" parent="1">
+          <mxGeometry x="1410" y="760" width="580" height="160" as="geometry" />
+        </mxCell>
+
+        <mxCell id="edge-patient-bedside" value="bounded requests" style="edgeStyle=orthogonalEdgeStyle;html=1;endArrow=block;endFill=1;strokeWidth=2;" edge="1" parent="1" source="patient" target="bedside">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="edge-bedside-dashboard" value="structured nurse work" style="edgeStyle=orthogonalEdgeStyle;html=1;endArrow=block;endFill=1;strokeWidth=2;" edge="1" parent="1" source="bedside" target="dashboard">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="edge-staff-dashboard" value="accepts and progresses tasks" style="edgeStyle=orthogonalEdgeStyle;html=1;endArrow=block;endFill=1;strokeWidth=2;" edge="1" parent="1" source="dashboard" target="staff">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="edge-ops-admin" value="configuration and oversight" style="edgeStyle=orthogonalEdgeStyle;html=1;endArrow=block;endFill=1;strokeWidth=2;" edge="1" parent="1" source="ops" target="admin">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="edge-dashboard-hospital" value="integration / workflow boundary" style="edgeStyle=orthogonalEdgeStyle;html=1;endArrow=block;endFill=1;strokeWidth=2;" edge="1" parent="1" source="dashboard" target="hospital">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="edge-admin-hospital" value="operational control boundary" style="edgeStyle=orthogonalEdgeStyle;html=1;endArrow=block;endFill=1;strokeWidth=2;" edge="1" parent="1" source="admin" target="hospital">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="edge-governance-bedside" value="policy and product constraints" style="edgeStyle=orthogonalEdgeStyle;dashed=1;html=1;endArrow=block;endFill=1;strokeWidth=2;strokeColor=#9673a6;" edge="1" parent="1" source="governance" target="bedside">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="edge-governance-dashboard" value="workflow and safety framing" style="edgeStyle=orthogonalEdgeStyle;dashed=1;html=1;endArrow=block;endFill=1;strokeWidth=2;strokeColor=#9673a6;" edge="1" parent="1" source="governance" target="dashboard">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

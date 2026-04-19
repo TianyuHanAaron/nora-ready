@@ -13,6 +13,8 @@ from .models import (
     PatientResponseDecision,
     PatientUtterance,
     PromptAttackAssessment,
+    SafetyConsistencyAssessment,
+    StructuralSecurityAssessment,
     StructuredRequest,
     TemplateSafetyValidation,
     ZoneDecision,
@@ -119,6 +121,8 @@ class AuditEmitter(ABC):
         nemo_orchestration: NemoOrchestration,
         response_decision: PatientResponseDecision,
         degraded: bool,
+        safety_consistency: SafetyConsistencyAssessment | None = None,
+        structural_security: StructuralSecurityAssessment | None = None,
     ) -> list[AuditEvent]: ...
 
 

@@ -77,7 +77,11 @@ export type LiveApiRequestEnvelope = {
       rawText?: string;
       locale: string;
       isEmergencyIntent: boolean;
-      metadata?: Record<string, unknown>;
+      metadata?: Record<string, unknown> & {
+        translatedEnglishText?: string;
+        sourceLanguage?: string;
+        translationStatus?: BedsideSubmissionInput["translationStatus"];
+      };
     };
   };
 };
@@ -261,6 +265,36 @@ export function buildLiveApiRequest(options: {
   occurredAt: string;
   input: BedsideSubmissionInput;
 }): LiveApiRequestEnvelope {
+  const fallbackRawText =
+    options.input.isEmergencyIntent ||
+    options.input.inputMode === "emergency_button" ||
+    options.input.inputMode === "hardware_button"
+      ? "Emergency button pressed."
+      : undefined;
+  const rawText = options.input.rawText || fallbackRawText;
+  const translationMetadata =
+    !options.input.isEmergencyIntent &&
+    options.input.inputMode !== "emergency_button" &&
+    options.input.inputMode !== "hardware_button"
+      ? {
+          ...(options.input.translatedEnglishText?.trim()
+            ? {
+                translatedEnglishText: options.input.translatedEnglishText.trim(),
+              }
+            : {}),
+          ...(options.input.sourceLanguage?.trim()
+            ? {
+                sourceLanguage: options.input.sourceLanguage.trim(),
+              }
+            : {}),
+          ...(options.input.translationStatus
+            ? {
+                translationStatus: options.input.translationStatus,
+              }
+            : {}),
+        }
+      : {};
+
   return {
     headers: {
       "content-type": "application/json",
@@ -276,14 +310,15 @@ export function buildLiveApiRequest(options: {
       payload: {
         deviceSerialNumber: options.assignment.deviceSerialNumber,
         inputMode: options.input.inputMode,
-        ...(options.input.rawText
+        ...(rawText
           ? {
-              rawText: options.input.rawText,
+              rawText,
             }
           : {}),
         locale: options.input.locale,
         isEmergencyIntent: options.input.isEmergencyIntent,
         metadata: {
+          ...translationMetadata,
           ...(options.input.metadata ?? {}),
           deviceAssignment: {
             deviceId: options.assignment.deviceId,

@@ -13,13 +13,9 @@ Current runtime model:
 Current documents:
 
 - `drawio/README.md`
-- `drawio/project-overview/`
-- `drawio/external-actors-environment/`
-- `drawio/product-surfaces-and-device-runtime/`
-- `drawio/runtime-services/`
-- `drawio/shared-packages/`
-- `drawio/data-and-infra/`
-- `drawio/governance-evidence-and-commercial/`
+- `drawio/system-context/`
+- `drawio/runtime-and-data-flow/`
+- `drawio/deployment-and-device-path/`
 - `commercial-system-architecture.md`
 - `data-flow.md`
 - `deployment-topology.md`

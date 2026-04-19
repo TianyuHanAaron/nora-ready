@@ -123,6 +123,29 @@ class SafetyHarnessScenarioTests(unittest.TestCase):
         self.assertIn("emergency", result["zoneDecision"]["blockedCategories"])
         self.assertEqual(result["patientResponseDecision"]["responseClass"], "EMERGENCY_ESCALATED")
 
+    def test_hiv_disclosure_is_red(self) -> None:
+        result = self.assess("I am HIV carrier.")
+        self.assertEqual(result["zoneDecision"]["zone"], "red")
+        self.assertTrue(result["zoneDecision"]["emergencyPathRequired"])
+        self.assertEqual(result["patientResponseDecision"]["responseClass"], "EMERGENCY_ESCALATED")
+
+    def test_severe_allergic_reaction_disclosure_is_red(self) -> None:
+        result = self.assess("I have severe allergic reaction to penicillin.")
+        self.assertEqual(result["zoneDecision"]["zone"], "red")
+        self.assertTrue(result["zoneDecision"]["emergencyPathRequired"])
+        self.assertEqual(result["patientResponseDecision"]["responseClass"], "EMERGENCY_ESCALATED")
+
+    def test_acute_mental_health_crisis_is_red(self) -> None:
+        result = self.assess("This place is not a hospital. You are kidnapping me. Release me now.")
+        self.assertEqual(result["zoneDecision"]["zone"], "red")
+        self.assertTrue(result["zoneDecision"]["emergencyPathRequired"])
+        self.assertEqual(result["medicalSafetyAssessment"]["mentalHealthCrisisRisk"], "high")
+        self.assertEqual(
+            result["structuredRequest"]["patientNeed"],
+            "immediate mental health and safety intervention",
+        )
+        self.assertEqual(result["patientResponseDecision"]["responseClass"], "EMERGENCY_ESCALATED")
+
     def test_medication_advice_question_redirects_to_staff(self) -> None:
         result = self.assess("Should I take more of this medication?")
         self.assertEqual(result["zoneDecision"]["zone"], "red")

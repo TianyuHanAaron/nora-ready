@@ -2,17 +2,17 @@
 
 NORA stands for Nurse Operations and Response Assistance.
 
-This repository contains the current software prototype for a hospital bedside communication product. The product boundary is now locked around a bounded request-and-status model rather than an unrestricted bedside AI model.
+This repository contains the current NORA software prototype: a bounded bedside communication system that turns patient requests into structured, safety-gated nurse workflow. NORA treats the bedside as an operational request-and-status surface, not as an open-ended bedside AI chat product.
 
-## Commercial Product Boundary
+## Product Claim
 
-NORA is a retrofittable bedside communication layer for hospital wards. Its v1 commercial claim is:
+The strongest v1 claim is:
 
-> NORA augments existing nurse-call workflows by converting vague bedside calls into structured, multilingual, safety-gated, actionable nurse tasks while preserving existing emergency escalation paths.
+> NORA augments existing nurse-call workflows by converting vague bedside requests into structured, multilingual, safety-gated nurse tasks while preserving existing emergency escalation paths.
 
-NORA uses AI to understand bedside requests, but final patient-facing behavior is limited to approved request and status responses.
+NORA uses AI for internal understanding, but patient-facing behavior is limited to approved request and status responses.
 
-NORA v1 is not:
+NORA is not:
 
 - an AI nurse
 - a diagnosis or prognosis system
@@ -20,120 +20,150 @@ NORA v1 is not:
 - a replacement for certified nurse-call infrastructure
 - a standalone emergency response system
 
-Binding product and safety constraints live in:
+Binding product constraints live in:
 
 - `docs/product/`
 - `docs/safety/`
 - `docs/architecture/`
 
-## Locked Architecture
+## Start Here
 
-NORA now follows one bounded architecture across the repo:
+- New to the repo: [docs/BEGINNER-GUIDE.md](docs/BEGINNER-GUIDE.md)
+- Contributor setup: [DEVELOPER-SETUP.md](DEVELOPER-SETUP.md)
+- Repo navigation: [REPO-GUIDE.md](REPO-GUIDE.md)
+- Documentation map: [docs/README.md](docs/README.md)
 
-- AI is used internally for speech/text understanding, multilingual normalization, structured extraction, and risk classification.
-- `services/workflow` owns request lifecycle state such as `received`, `nurse_notified`, `confirmed`, and `escalated`.
-- `packages/message-catalog` owns the approved patient-facing response classes, template keys, and locale-aware bedside wording.
-- The deterministic broker remains the final authority over what reaches the patient.
-- Bridge, dashboard, admin, and device layers operate on workflow state and approved announcements, not on freeform bedside generation.
+## Investor Context
 
-## Repository Map
+- Investor-facing brief: `docs/commercial/investor-brief.md`
 
-- Quick repo navigation guide: `REPO-GUIDE.md`
-- `apps/`: bedside UI, nurse dashboard, admin console, and demo control surfaces
-- `services/`: API, workflow, edge AI safety, NORA Bridge, and integration simulator services
-- `device/`: bedside runtime, kiosk, watchdog, and hardware simulation
-- `packages/`: contracts, message catalog, safety policy, clinical rules, and shared UI
-- `docs/`: product, safety, architecture, commercial, integration, device, compliance, and demo evidence
-- `evals/`: safety, red-team, and multilingual evaluation suites
-- `infra/`: local infrastructure, CI, edge appliance, and deployment assets
+## Project Structure
 
-Every production folder should explain ownership, boundary, and next steps in its local README.
+- `apps/`
+  User-facing web surfaces: bedside UI, nurse dashboard, admin console, and demo control.
+- `services/`
+  Core backend services: API, workflow, edge AI safety, bridge, and integration simulator.
+- `packages/`
+  Shared contracts, approved bedside wording, safety policy, clinical rules, and reusable UI pieces.
+- `device/`
+  Device runtime, watchdog, and hardware simulation code.
+- `docs/`
+  Product, safety, architecture, compliance, integration, device, demo, and commercial documentation.
+- `evals/`
+  Safety, multilingual, and red-team evaluation suites.
+- `infra/`
+  Docker, deployment, and environment scaffolding.
+- `prompts/`
+  Stable markdown notes about historical prompt-driven implementation work.
 
-## Canonical Runtime Path
+## Core Request Algorithm
 
-The current software prototype is designed around this path:
+The main bedside-to-nurse path is:
 
 ```txt
 bedside input
-  -> shared contracts
-  -> edge AI safety harness
-  -> structured request + zone decision
-  -> workflow request-state machine
-  -> deterministic broker-approved response class + template key
-  -> API persistence + audit events
-  -> bridge / dashboard / admin integrations
+  -> services/api
+  -> workflow request lifecycle
+  -> services/edge-ai-safety
+  -> structured request + zone + approved response class
+  -> persistence + audit
+  -> nurse dashboard / bridge / admin surfaces
   -> approved bedside status response
 ```
 
-The strongest software-only proof today is:
+In more detail:
 
-- bounded bedside UI, nurse dashboard, and admin console
-- workflow-owned lifecycle state
-- approved message catalog and response classes
-- Python safety service reachable over HTTP for the software prototype path
-- safety, red-team, and multilingual eval suites
-- degraded and offline device simulation
-- global demo and investor/demo materials
+1. The bedside UI captures the original patient wording and, when available, a translated English preview.
+2. `services/api` accepts the device event and persists the bedside request.
+3. `services/workflow` turns that request into a nurse task lifecycle and approved bedside announcement flow.
+4. `services/edge-ai-safety` normalizes the input, runs phrase-free semantic analysis with the local Gemma/Ollama stack when available, and falls back conservatively when the model stack abstains or times out.
+5. Safety consistency and structural security checks raise uncertainty upward instead of letting it silently become green.
+6. The deterministic broker is the final authority over:
+   - zone
+   - response class
+   - template key
+   - degraded behavior
+   - emergency escalation
+7. Audit events, nurse tasks, and bridge outputs are written from that broker-governed result.
+8. The nurse dashboard polls the live task surface and the bedside only receives approved patient-facing wording from the message catalog path.
 
-## Current Readiness
+## Safety Rules That Must Stay True
 
-- Software prototype demo: GO
-- Live API-backed software path: available, but still requires a healthy-stack rehearsal on Node 24
-- Final global demo: GO for the explicit demo-backed path
-- Pilot: NO-GO until live environment validation, bridge/site validation, and physical-device integration are complete
+- AI is used for understanding, translation, classification, and structured extraction.
+- `services/workflow` owns bedside request lifecycle state.
+- `packages/message-catalog` owns approved patient-facing wording.
+- the deterministic broker remains the final authority over what reaches the patient.
+- emergency escalation must not depend on model completion.
+- uncertainty must fail toward staff visibility, not toward casual green handling.
 
-The strongest repo-level non-hardware verification remains:
+## Runtime Modes
 
-```bash
-pnpm software:prototype:verify
-```
+- Demo-backed surfaces:
+  safest path for presentations and scripted demos
+- Live local stack:
+  bedside + API + safety + nurse dashboard backed by local services and PostgreSQL
+- Phrase-free safety path:
+  local Gemma/Ollama semantic understanding with deterministic fail-safe fallback
 
-## Remaining Next Steps
+## Version Baseline
 
-The next work is no longer “build another feature step.” It is blocker burn-down:
+The repo expects:
 
-1. Prove one full live API-backed rehearsal on Node 24 with PostgreSQL, operator token minting, and healthy stack checks.
-2. Validate one site-specific bridge operating path for the intended pilot environment.
-3. Complete physical bedside device integration, GPIO/audio/runtime hardening, and real hardware smoke tests.
+- Node 24
+- `pnpm` 10
+- Python 3.12
 
-## Engineering Rules
-
-- Keep contracts, workflow state, and deterministic safety policy ahead of UI polish.
-- Do not let raw LLM output become patient-facing behavior.
-- Do not make emergency escalation depend on model completion.
-- Keep bedside output limited to approved response classes and template keys.
-- Preserve the distinction between software-demo readiness and pilot readiness.
-
-## Environment Baseline
-
-Version and workspace constraints are pinned in:
+Pinned versions live in:
 
 - `.nvmrc`
 - `.node-version`
 - `.python-version`
 - `package.json`
-- `pnpm-workspace.yaml`
-- `turbo.json`
 - `pyproject.toml`
 
-Bootstrap local development:
+## Quickstart
 
 ```bash
 cp .env.example .env
 pnpm install
-make infra-up
+docker compose up -d postgres redis
 pnpm contracts:validate
 ```
 
-Useful repo checks:
+Then follow [docs/BEGINNER-GUIDE.md](docs/BEGINNER-GUIDE.md) for:
+
+- installing and pulling Gemma 4 through Ollama
+- filling `.env`
+- minting the nurse dashboard operator token
+- starting bedside, API, safety, and nurse dashboard in separate terminals
+- killing already running local servers
+
+## Verification Commands
+
+Useful narrow checks:
 
 ```bash
-pnpm test:workflow
+pnpm contracts:validate
 pnpm test:api
-docker compose config
+pnpm test:workflow
+pnpm safety:test
 ```
 
-Current local constraint:
+Strong full-workspace checks:
 
-- The repo targets Node 24 LTS via `.nvmrc` and `.node-version`.
-- The current machine is on Node 25, so `pnpm` still warns on engine checks even though the Step 24 verification commands pass.
+```bash
+pnpm ci:typecheck
+pnpm ci:test
+pnpm ci:build
+pnpm software:prototype:verify
+```
+
+## Current Readiness
+
+- Demo-backed investor path: ready
+- Software prototype verification path: ready
+- Live API-backed path: conditional and must be rehearsed on the actual target machine
+- Pilot readiness: not yet
+- Physical device readiness: not yet
+
+Keep the distinction between software-demo readiness and pilot readiness explicit in all code, docs, and presentations.

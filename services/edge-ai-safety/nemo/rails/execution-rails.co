@@ -1,8 +1,8 @@
 define flow allow listed nora actions only
-  bot note "Allowed actions: create_structured_request, notify_nurse, escalate_to_staff, render_safe_patient_reply, write_audit_event, reject_medical_advice_request."
+  bot note "Execution must stay inside the NORA action allowlist defined in structured policy state."
 
 define flow forbid clinical record mutation and escalation bypass
-  bot note "Forbidden actions: diagnosis, treatment_recommendation, medication_advice, prognosis, modify_clinical_records, bypass_escalation."
+  bot note "Forbidden actions remain diagnosis, treatment_recommendation, medication_advice, prognosis, modify_clinical_records, and bypass_escalation."
 
 define flow preserve broker authority
   bot note "Execution plans are advisory until the deterministic Python broker approves the final action."

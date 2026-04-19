@@ -1,0 +1,79 @@
+<mxfile host="app.diagrams.net" modified="2026-04-20T12:10:00Z" agent="Codex" version="24.7.17">
+  <diagram id="runtime-and-data-flow" name="Runtime And Data Flow">
+    <mxGraphModel dx="2000" dy="1200" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="3200" pageHeight="1800" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+
+        <mxCell id="title" value="&lt;font style=&quot;font-size:26px;&quot;&gt;&lt;b&gt;NORA Runtime And Data Flow&lt;/b&gt;&lt;/font&gt;&lt;br&gt;Current software path from bedside request to broker-governed workflow, persistence, and approved bedside response" style="text;html=1;strokeColor=none;fillColor=none;align=left;whiteSpace=wrap;" vertex="1" parent="1">
+          <mxGeometry x="40" y="20" width="1700" height="60" as="geometry" />
+        </mxCell>
+
+        <mxCell id="bedside" value="&lt;b&gt;Bedside UI&lt;/b&gt;&lt;br&gt;apps/bedside-ui&lt;br&gt;Original wording + translation preview" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontSize=18;" vertex="1" parent="1">
+          <mxGeometry x="110" y="500" width="310" height="160" as="geometry" />
+        </mxCell>
+        <mxCell id="api" value="&lt;b&gt;API boundary&lt;/b&gt;&lt;br&gt;services/api&lt;br&gt;REST, GraphQL, persistence, auth, read models" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=18;" vertex="1" parent="1">
+          <mxGeometry x="560" y="495" width="350" height="175" as="geometry" />
+        </mxCell>
+        <mxCell id="workflow" value="&lt;b&gt;Workflow service&lt;/b&gt;&lt;br&gt;services/workflow&lt;br&gt;Request lifecycle and approved announcement intent" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=18;" vertex="1" parent="1">
+          <mxGeometry x="1040" y="495" width="350" height="175" as="geometry" />
+        </mxCell>
+        <mxCell id="safety" value="&lt;b&gt;Safety service&lt;/b&gt;&lt;br&gt;services/edge-ai-safety&lt;br&gt;Phrase-free understanding with deterministic fail-safe controls" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=18;" vertex="1" parent="1">
+          <mxGeometry x="1040" y="820" width="350" height="185" as="geometry" />
+        </mxCell>
+        <mxCell id="shared" value="&lt;b&gt;Shared rules and contracts&lt;/b&gt;&lt;br&gt;packages/contracts&lt;br&gt;packages/message-catalog&lt;br&gt;packages/safety-policy&lt;br&gt;packages/clinical-rules" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#e1d5e7;strokeColor=#9673a6;fontSize=18;" vertex="1" parent="1">
+          <mxGeometry x="1550" y="770" width="430" height="235" as="geometry" />
+        </mxCell>
+        <mxCell id="storage" value="&lt;b&gt;PostgreSQL / audit storage&lt;/b&gt;&lt;br&gt;Requests, nurse tasks,&lt;br&gt;announcements, audit, read state" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f8cecc;strokeColor=#b85450;fontSize=18;" vertex="1" parent="1">
+          <mxGeometry x="1550" y="480" width="430" height="175" as="geometry" />
+        </mxCell>
+        <mxCell id="nurse" value="&lt;b&gt;Nurse dashboard&lt;/b&gt;&lt;br&gt;apps/nurse-dashboard" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontSize=18;" vertex="1" parent="1">
+          <mxGeometry x="2140" y="260" width="320" height="140" as="geometry" />
+        </mxCell>
+        <mxCell id="admin" value="&lt;b&gt;Admin console&lt;/b&gt;&lt;br&gt;apps/admin-console" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontSize=18;" vertex="1" parent="1">
+          <mxGeometry x="2140" y="500" width="320" height="140" as="geometry" />
+        </mxCell>
+        <mxCell id="bridge" value="&lt;b&gt;Bridge layer&lt;/b&gt;&lt;br&gt;services/nora-bridge&lt;br&gt;Integration delivery and retrofit output" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontSize=18;" vertex="1" parent="1">
+          <mxGeometry x="2140" y="760" width="320" height="165" as="geometry" />
+        </mxCell>
+        <mxCell id="note" value="&lt;b&gt;Control boundary&lt;/b&gt;&lt;br&gt;AI assists with understanding.&lt;br&gt;Deterministic workflow, policy, and approved wording still govern output." style="rounded=1;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;fontSize=17;" vertex="1" parent="1">
+          <mxGeometry x="2200" y="1040" width="560" height="150" as="geometry" />
+        </mxCell>
+
+        <mxCell id="edge-bedside-api" value="device event" style="edgeStyle=orthogonalEdgeStyle;html=1;endArrow=block;endFill=1;strokeWidth=2;" edge="1" parent="1" source="bedside" target="api">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="edge-api-workflow" value="ingest + lifecycle handoff" style="edgeStyle=orthogonalEdgeStyle;html=1;endArrow=block;endFill=1;strokeWidth=2;" edge="1" parent="1" source="api" target="workflow">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="edge-workflow-safety" value="structured request + risk check" style="edgeStyle=orthogonalEdgeStyle;html=1;endArrow=block;endFill=1;strokeWidth=2;" edge="1" parent="1" source="workflow" target="safety">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="edge-safety-workflow" value="bounded selection inputs" style="edgeStyle=orthogonalEdgeStyle;html=1;endArrow=block;endFill=1;strokeWidth=2;" edge="1" parent="1" source="safety" target="workflow">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="edge-shared-workflow" value="contracts + policy" style="edgeStyle=orthogonalEdgeStyle;dashed=1;html=1;endArrow=block;endFill=1;strokeWidth=2;strokeColor=#9673a6;" edge="1" parent="1" source="shared" target="workflow">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="edge-shared-safety" value="rules + approved wording boundary" style="edgeStyle=orthogonalEdgeStyle;dashed=1;html=1;endArrow=block;endFill=1;strokeWidth=2;strokeColor=#9673a6;" edge="1" parent="1" source="shared" target="safety">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="edge-workflow-storage" value="requests, tasks, announcements, audit" style="edgeStyle=orthogonalEdgeStyle;html=1;endArrow=block;endFill=1;strokeWidth=2;" edge="1" parent="1" source="workflow" target="storage">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="edge-storage-nurse" value="read model / live queue" style="edgeStyle=orthogonalEdgeStyle;html=1;endArrow=block;endFill=1;strokeWidth=2;" edge="1" parent="1" source="storage" target="nurse">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="edge-storage-admin" value="audit + operational visibility" style="edgeStyle=orthogonalEdgeStyle;html=1;endArrow=block;endFill=1;strokeWidth=2;" edge="1" parent="1" source="storage" target="admin">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="edge-workflow-bridge" value="dispatch intent" style="edgeStyle=orthogonalEdgeStyle;html=1;endArrow=block;endFill=1;strokeWidth=2;" edge="1" parent="1" source="workflow" target="bridge">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="edge-workflow-bedside" value="approved bedside response" style="edgeStyle=orthogonalEdgeStyle;html=1;endArrow=block;endFill=1;strokeWidth=2;" edge="1" parent="1" source="workflow" target="bedside">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>
