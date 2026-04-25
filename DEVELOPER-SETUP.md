@@ -2,7 +2,7 @@
 
 Use this file when you need the minimum contributor setup and repo rules before making changes.
 
-If you are starting from zero, use [docs/BEGINNER-GUIDE.md](docs/BEGINNER-GUIDE.md) first.
+If you are starting from zero, use [BEGINNER-GUIDE.md](BEGINNER-GUIDE.md) first.
 
 ## Read First
 
@@ -73,11 +73,13 @@ pnpm demo:surfaces
 Use only after a healthy-stack rehearsal:
 
 ```bash
-PYTHONPATH=services/edge-ai-safety/src python3 -m nora_edge_ai_safety.http_server
-pnpm --dir services/api dev
-pnpm --dir apps/bedside-ui dev
-pnpm --dir apps/nurse-dashboard dev
+pnpm safety:serve
+pnpm dev:api
+pnpm dev:bedside
+pnpm dev:nurse
 ```
+
+Run each long-lived command in its own terminal after loading `.env`. Add `pnpm dev:admin` when you need the admin console.
 
 ## Repository Boundaries
 
@@ -117,6 +119,12 @@ Run the narrowest relevant check first:
 - `docker compose config`
 
 The strongest repo-wide software verification remains:
+
+```bash
+pnpm ci:verify
+```
+
+For the narrower demo/prototype readiness path, use:
 
 ```bash
 pnpm software:prototype:verify

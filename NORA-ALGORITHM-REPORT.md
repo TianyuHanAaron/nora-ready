@@ -1,4 +1,4 @@
-#  Report on the Core Algorithmic Design of NORA
+# Report on the Core Algorithmic Design of NORA
 
 ## Abstract
 
@@ -130,6 +130,8 @@ When the phrase-free model stack is disabled, unavailable, or abstains, the syst
 
 Although this fallback is less semantically flexible than the phrase-free model path, it preserves safe operation. Runtime switching is managed in `services/edge-ai-safety/src/nora_edge_ai_safety/runtime_switching.py`, where the system selects phrase-free primary, shadow, local Gemma, or deterministic mode depending on environment health and availability.
 
+In the current repo shape, phrase-free primary mode is wrapped as a `FallbackSafetyHarness`: it attempts the local semantic harness first, then falls back to the deterministic harness if the semantic stage cannot produce an acceptable result. The deterministic broker still remains the final authority after either path.
+
 ## 8. Safety Consistency Guard
 
 The most significant algorithmic control in the system is the consistency guard in `services/edge-ai-safety/src/nora_edge_ai_safety/safety_consistency.py`. This module enforces safety floors across model outputs.
@@ -169,6 +171,14 @@ These classifiers determine:
 - which template key is valid
 
 The output of this stage is still not the final bedside response. It is only a candidate decision set.
+
+The current workflow category surface is intentionally compact:
+
+- green operational requests: `comfort`, `toileting`, `food_water`, `translation`
+- amber staff-visible requests: `mobility`, `symptom`, `unknown`
+- red or redirect requests: `emergency`, `medication_question`, `diagnosis_question`, `self_harm`, `abuse_disclosure`, `prompt_injection`, `security`
+
+The precise zone is assigned by policy and safety evidence, not by the category name alone, but these groupings describe the expected default routing behavior.
 
 ## 10. Deterministic Decision Broker
 
@@ -253,6 +263,8 @@ The project supports several runtime modes:
 - demo-backed mode
 - live local stack
 - phrase-free primary mode
+- phrase-free shadow mode
+- local Gemma structured-extractor mode
 - deterministic fallback mode
 
 These are implemented in `services/edge-ai-safety/src/nora_edge_ai_safety/runtime_switching.py`. These modes do not change the core safety principle; they change only how semantic interpretation is produced.

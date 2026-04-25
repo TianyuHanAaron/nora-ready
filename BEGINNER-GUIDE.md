@@ -164,7 +164,7 @@ pnpm safety:test
 
 Open a separate terminal for each long-running process.
 
-Before each command below:
+Before most commands below:
 
 ```bash
 cd /Users/hantianyu/nora
@@ -178,6 +178,8 @@ set +a
 ```bash
 ollama serve
 ```
+
+Leave this terminal open. If Ollama is already running from the desktop app or another shell, keep using the existing process.
 
 ### Terminal 2: Edge AI safety service
 
@@ -217,6 +219,16 @@ set -a
 source .env
 set +a
 pnpm dev:nurse
+```
+
+### Optional: Admin console
+
+```bash
+cd /Users/hantianyu/nora
+set -a
+source .env
+set +a
+pnpm dev:admin
 ```
 
 ### Optional: run the workflow service directly
@@ -259,6 +271,7 @@ pnpm demo:surfaces
 
 - bedside UI: `http://127.0.0.1:3000`
 - nurse dashboard: `http://127.0.0.1:3001`
+- admin console: `http://127.0.0.1:3002`
 - API health: `http://127.0.0.1:4000/health`
 - safety health: `http://127.0.0.1:4020/health`
 - Ollama tags: `http://127.0.0.1:11434/api/tags`
@@ -278,10 +291,10 @@ curl -s http://127.0.0.1:3001/api/health
 Check which ports are occupied:
 
 ```bash
-lsof -nP -iTCP:11434 -iTCP:4020 -iTCP:4000 -iTCP:3000 -iTCP:3001 -sTCP:LISTEN
+lsof -nP -iTCP:11434 -iTCP:4020 -iTCP:4000 -iTCP:3000 -iTCP:3001 -iTCP:3002 -sTCP:LISTEN
 ```
 
-Stop each service cleanly:
+Stop each service cleanly. Run only the lines for ports that are actually occupied:
 
 ```bash
 kill $(lsof -tiTCP:11434 -sTCP:LISTEN)
@@ -289,6 +302,7 @@ kill $(lsof -tiTCP:4020 -sTCP:LISTEN)
 kill $(lsof -tiTCP:4000 -sTCP:LISTEN)
 kill $(lsof -tiTCP:3000 -sTCP:LISTEN)
 kill $(lsof -tiTCP:3001 -sTCP:LISTEN)
+kill $(lsof -tiTCP:3002 -sTCP:LISTEN)
 ```
 
 If one refuses to stop, force it:
@@ -299,16 +313,18 @@ kill -9 $(lsof -tiTCP:4020 -sTCP:LISTEN)
 kill -9 $(lsof -tiTCP:4000 -sTCP:LISTEN)
 kill -9 $(lsof -tiTCP:3000 -sTCP:LISTEN)
 kill -9 $(lsof -tiTCP:3001 -sTCP:LISTEN)
+kill -9 $(lsof -tiTCP:3002 -sTCP:LISTEN)
 ```
 
 ## Recommended Order For A Clean Restart
 
-1. stop bedside, nurse dashboard, API, safety, and Ollama
+1. stop bedside, nurse dashboard, admin console, API, safety, and Ollama
 2. start Ollama
 3. start the safety service
 4. start the API
 5. start bedside UI
 6. start nurse dashboard
+7. start admin console only if you need it
 
 ## If Something Still Looks Wrong
 

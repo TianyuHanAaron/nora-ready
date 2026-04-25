@@ -28,10 +28,11 @@ Binding product constraints live in:
 
 ## Start Here
 
-- New to the repo: [docs/BEGINNER-GUIDE.md](docs/BEGINNER-GUIDE.md)
+- New to the repo: [BEGINNER-GUIDE.md](BEGINNER-GUIDE.md)
 - Contributor setup: [DEVELOPER-SETUP.md](DEVELOPER-SETUP.md)
 - Repo navigation: [REPO-GUIDE.md](REPO-GUIDE.md)
 - Documentation map: [docs/README.md](docs/README.md)
+- Algorithm report: [NORA-ALGORITHM-REPORT.md](NORA-ALGORITHM-REPORT.md)
 
 ## Investor Context
 
@@ -44,7 +45,7 @@ Binding product constraints live in:
 - `services/`
   Core backend services: API, workflow, edge AI safety, bridge, and integration simulator.
 - `packages/`
-  Shared contracts, approved bedside wording, safety policy, clinical rules, and reusable UI pieces.
+  Shared runtime contracts and approved bedside wording. Policy, clinical-rules, and UI package folders are reserved/documentation surfaces until shared runtime code is added there.
 - `device/`
   Device runtime, watchdog, and hardware simulation code.
 - `docs/`
@@ -130,7 +131,7 @@ docker compose up -d postgres redis
 pnpm contracts:validate
 ```
 
-Then follow [docs/BEGINNER-GUIDE.md](docs/BEGINNER-GUIDE.md) for:
+Then follow [BEGINNER-GUIDE.md](BEGINNER-GUIDE.md) for:
 
 - installing and pulling Gemma 4 through Ollama
 - filling `.env`
@@ -150,6 +151,12 @@ pnpm safety:test
 ```
 
 Strong full-workspace checks:
+
+```bash
+pnpm ci:verify
+```
+
+Useful expanded checks when you want to run pieces separately:
 
 ```bash
 pnpm ci:typecheck
