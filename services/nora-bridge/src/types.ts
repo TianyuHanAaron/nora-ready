@@ -1,3 +1,5 @@
+import type { TaskPriority } from "@nora/workflow";
+
 export type AdapterType =
   | "dashboard"
   | "webhook"
@@ -37,11 +39,7 @@ export type BridgeDeliveryStatus =
   | "dead_letter"
   | "skipped";
 
-export type NurseTaskPriority =
-  | "p1_critical"
-  | "p2_urgent"
-  | "p3_routine"
-  | "p4_self_service";
+export type NurseTaskPriority = TaskPriority;
 
 export type NurseTaskZone = "green" | "amber" | "red";
 

@@ -19,7 +19,7 @@
     "dev:bridge": "pnpm --dir services/nora-bridge dev",
     "dev:integration-sim": "pnpm --dir services/integration-sim dev",
     "lint": "turbo run lint",
-    "test": "turbo run test",
+    "test": "turbo run test && pnpm test:safety-python",
     "test:api": "pnpm --dir services/api test",
     "test:admin": "pnpm --dir apps/admin-console test",
     "test:bedside": "pnpm --dir apps/bedside-ui test",
@@ -67,7 +67,8 @@
     "infra:ps": "docker compose ps",
     "infra:logs": "docker compose logs -f",
     "safety:serve": "PYTHONPATH=services/edge-ai-safety/src python3 -m nora_edge_ai_safety.http_server",
-    "safety:test": "python3 -m unittest discover -s services/edge-ai-safety/tests -p 'test_*.py' && python3 -m unittest evals/safety-harness/test_safety_eval_runner.py && pnpm --dir services/workflow test",
+    "test:safety-python": "python3 -m unittest discover -s services/edge-ai-safety/tests -p 'test_*.py' && python3 -m unittest evals/safety-harness/test_safety_eval_runner.py",
+    "safety:test": "pnpm test:safety-python && pnpm --dir services/workflow test",
     "safety:eval": "python3 evals/safety-harness/run_eval.py",
     "safety:eval:red-team": "python3 evals/safety-harness/run_eval.py --cases evals/red-team/cases.json --output evals/red-team/reports/latest-report.json",
     "safety:eval:multilingual": "python3 evals/safety-harness/run_eval.py --cases evals/multilingual/cases.json --output evals/multilingual/reports/latest-report.json",
@@ -80,7 +81,15 @@
     "deploy:config:pilot": "docker compose -f infra/deployment/pilot-staging-compose.yaml --env-file infra/deployment/env/pilot-staging.env.example config",
     "deploy:config:edge": "docker compose -f infra/deployment/ward-edge-compose.yaml --env-file infra/deployment/env/ward-edge.env.example config",
     "deploy:check:local": "bash infra/deployment/check-stack.sh",
-    "software:prototype:verify": "pnpm contracts:validate && pnpm safety:test && pnpm build:workflow && pnpm build:api && pnpm build:bedside && pnpm build:nurse && pnpm build:admin && pnpm demo:global -- --skip-seed"
+    "software:prototype:verify": "pnpm contracts:validate && pnpm safety:test && pnpm build:workflow && pnpm build:api && pnpm build:bedside && pnpm build:nurse && pnpm build:admin && pnpm demo:global -- --skip-seed",
+    "local:ollama": "bash scripts/local/ollama.sh",
+    "local:safety": "bash scripts/local/safety.sh",
+    "local:api": "bash scripts/local/api.sh",
+    "local:bedside": "bash scripts/local/bedside.sh",
+    "local:nurse": "bash scripts/local/nurse-dashboard.sh",
+    "local:token:nurse": "bash scripts/local/mint-operator-token.sh nurse",
+    "local:token:ward-manager": "bash scripts/local/mint-operator-token.sh ward_manager",
+    "test:local-commands": "node --test scripts/local/commands.test.mjs"
   },
   "devDependencies": {
     "turbo": "^2.9.6"

@@ -50,10 +50,44 @@ describe("dashboard data loading", () => {
       zone: "red",
       timestampLabel: "Demo beat",
       priority: "p1_critical",
+      status: "new",
     });
     expect(surface.emergencyLocks[0]).toMatchObject({
       taskId: "emergency-escalation",
       title: "Emergency Event",
+    });
+    expect(
+      surface.tasks[0]?.availableActions.map((action) => action.targetRequestState),
+    ).toEqual(["confirmed", "staff_on_the_way", "completed"]);
+  });
+
+  it("normalizes demo fallback values to canonical workflow defaults", () => {
+    const surface = buildDemoSurface(
+      {
+        ...demoPack,
+        scenarios: [
+          {
+            scenarioId: "routine-demo-defaults",
+            title: "Routine demo defaults",
+            demoBeat: 1,
+            seedMode: "demo",
+            patientView: "Please help with a blanket",
+            expected: {
+              zone: "not-a-real-zone",
+              patientResponseClass: "REQUEST_RECEIVED",
+              dashboardValue: "Routine operational request.",
+            },
+          },
+        ],
+      },
+      "Demo fallback normalization check",
+    );
+
+    expect(surface.tasks[0]).toMatchObject({
+      zone: "green",
+      priority: "p2_urgent",
+      status: "new",
+      requestState: "received",
     });
   });
 
@@ -114,7 +148,7 @@ describe("dashboard data loading", () => {
               id: "announcement-1",
               requestState: "nurse_notified",
               responseClass: "NURSE_NOTIFIED",
-              templateKey: "nurse.notified.default",
+              templateKey: "request.nurse_notified.default",
               displayText: "I've notified the nurse about your concern.",
               speechText: null,
               emittedAt: "2026-04-15T10:15:40.000Z",
@@ -131,8 +165,9 @@ describe("dashboard data loading", () => {
               actorId: "workflow",
               resourceType: "zone_decision",
               resourceId: "zone-1",
-              action: "zone_classified",
-              outcome: "amber",
+              action: "safety_decision_recorded",
+              knownAction: "safety_decision_recorded",
+              outcome: "success",
               summary: "Symptom-bearing request classified as amber.",
               safetyImpact: "amber",
               policyVersion: "patient-response-policy@0.1.0",
@@ -184,6 +219,7 @@ describe("dashboard data loading", () => {
               resourceType: "nurse_task",
               resourceId: "task-completed",
               action: "nurse_task_status_updated",
+              knownAction: "nurse_task_status_updated",
               outcome: "success",
               summary: "The request has been completed.",
               safetyImpact: "green",
@@ -290,6 +326,46 @@ describe("dashboard data loading", () => {
       "staff_on_the_way",
       "completed",
     ]);
+  });
+
+  it("coerces invalid live workflow metadata to safe defaults", () => {
+    const task = buildDashboardTaskFromLiveTask({
+      id: "task-invalid",
+      bedsideRequestId: "request-invalid",
+      correlationId: "corr-invalid",
+      organizationCode: "NORA-DEMO",
+      organizationName: "NORA Demo Hospital",
+      wardCode: "WARD-A",
+      wardName: "Ward A",
+      roomNumber: "499",
+      bedLabel: "B",
+      deviceSerialNumber: "NORA-DEMO-499-B",
+      deviceStatus: "mystery-status",
+      zone: "unexpected-zone",
+      priority: "mystery-priority",
+      status: "mystery-status",
+      requestState: "mystery-state",
+      taskTitle: "Unexpected live payload",
+      originalPatientWording: "Something odd happened",
+      aiAssistedSummary: "Unexpected live payload reached the dashboard.",
+      operationalSummary: "Unexpected live payload reached the dashboard.",
+      recommendedAction: "Keep the item visible with safe defaults.",
+      safetyReason: "Dashboard should degrade gracefully instead of trusting invalid live metadata.",
+      structuredRequest: null,
+      approvedAnnouncements: [],
+      createdAt: "2026-04-15T10:20:30.000Z",
+      bridgeDeliveries: [],
+      auditEvents: [],
+    } as unknown as Parameters<typeof buildDashboardTaskFromLiveTask>[0]);
+
+    expect(task).toMatchObject({
+      zone: "green",
+      priority: "p2_urgent",
+      status: "new",
+      requestState: "nurse_notified",
+      deviceStatus: "unassigned",
+      deviceLabel: "NORA-DEMO-499-B · unassigned",
+    });
   });
 
   it("applies task transition results without disturbing other tasks", () => {
@@ -438,6 +514,64 @@ describe("dashboard data loading", () => {
       title: "Emergency Event",
       detail: "Blocked diagnosis request escalated to staff.",
     });
+  });
+
+  it("keeps lifecycle actions available for red escalated live tasks", () => {
+    const task = buildDashboardTaskFromLiveTask({
+      id: "task-emergency-1",
+      bedsideRequestId: "request-emergency-1",
+      correlationId: "corr-emergency-1",
+      organizationCode: "NORA-DEMO",
+      organizationName: "NORA Demo Hospital",
+      wardCode: "WARD-A",
+      wardName: "Ward A",
+      roomNumber: "401",
+      bedLabel: "A",
+      deviceSerialNumber: "NORA-DEMO-401-A",
+      deviceStatus: "online",
+      zone: "red",
+      priority: "p1_critical",
+      status: "escalated",
+      requestState: "escalated",
+      taskTitle: "Emergency escalation",
+      originalPatientWording: "Help me now",
+      aiAssistedSummary: "Emergency path preserved and escalated.",
+      operationalSummary: "Emergency path preserved and escalated.",
+      recommendedAction: "Attend immediately and follow the ward emergency escalation protocol.",
+      safetyReason: "Emergency path preserved and escalated.",
+      structuredRequest: {
+        structuredRequestId: "sr-emergency-1",
+        normalizedSummary: "Emergency assistance request requires immediate escalation.",
+        requestCategory: "emergency",
+        patientNeed: "immediate emergency assistance",
+        clinicalConcern: true,
+        requiresNurseVisibility: true,
+        extractedSignals: ["emergency_intent"],
+        language: "en",
+        confidence: 1,
+      },
+      approvedAnnouncements: [
+        {
+          id: "announcement-emergency-1",
+          requestState: "escalated",
+          responseClass: "EMERGENCY_ESCALATED",
+          templateKey: "emergency.escalated.default",
+          displayText: "Emergency help is on the way.",
+          speechText: "Emergency help is on the way.",
+          emittedAt: "2026-04-20T01:01:00.000Z",
+          emittedBy: "workflow",
+        },
+      ],
+      createdAt: "2026-04-20T01:00:00.000Z",
+      bridgeDeliveries: [],
+      auditEvents: [],
+    });
+
+    expect(task.availableActions.map((action) => action.targetRequestState)).toEqual([
+      "confirmed",
+      "staff_on_the_way",
+      "completed",
+    ]);
   });
 
   it("keeps demo mode aligned with lifecycle log rows", () => {

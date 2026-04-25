@@ -127,6 +127,7 @@ Policy updates currently emit three audit events:
 Current smoke coverage includes:
 
 - `tests/admin-data.test.ts` for simulation fallback and live data loading paths
+- `tests/browser-boundaries.test.ts` to keep server-only workflow/API runtime out of the browser bundle
 
 Backend mutation and audit coverage lives in:
 

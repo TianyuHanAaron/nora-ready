@@ -1,6 +1,34 @@
 import { randomUUID } from "node:crypto";
-import { GraphQLError } from "graphql";
+import { GraphQLError, GraphQLScalarType, Kind } from "graphql";
+import {
+  TASK_PRIORITIES,
+  WORKFLOW_ZONES,
+  WORKFLOW_REQUEST_STATES,
+} from "@nora/workflow";
+import {
+  isTemplateKey,
+  responseClasses,
+  supportedLocales,
+} from "@nora/message-catalog";
 
+import {
+  AUDIT_ACTOR_TYPES,
+  AUDIT_OUTCOMES,
+  AUDIT_RESOURCE_TYPES,
+  KNOWN_AUDIT_ACTIONS,
+  BRIDGE_DELIVERY_STATUSES,
+  ESCALATION_MODES,
+  INTEGRATION_ADAPTER_MODES,
+  INTEGRATION_FALLBACK_MODES,
+  INTEGRATION_SECRET_STATUSES,
+  NURSE_TASK_STATUSES,
+  OPERATOR_ACTOR_TYPES,
+  OPERATOR_ROLES,
+  REQUEST_CATEGORIES,
+  SAFETY_IMPACTS,
+  TASK_DEVICE_STATUSES,
+} from "../domain/models.js";
+import { LLM_MODES, WORKFLOW_EXECUTION_MODES } from "../config.js";
 import type {
   AdminConsoleSnapshot,
   DashboardTaskView,
@@ -25,6 +53,50 @@ const operationalEndpoints = [
   "/bridge/events",
   "/audit/events",
 ] as const;
+
+const requestCategoryEnumValues = REQUEST_CATEGORIES.map((category) => `    ${category}`).join("\n");
+const taskPriorityEnumValues = TASK_PRIORITIES.map((priority) => `    ${priority}`).join("\n");
+const workflowRequestStateEnumValues = WORKFLOW_REQUEST_STATES.map((state) => `    ${state}`).join("\n");
+const workflowZoneEnumValues = WORKFLOW_ZONES.map((zone) => `    ${zone}`).join("\n");
+const responseClassEnumValues = responseClasses.map((responseClass) => `    ${responseClass}`).join("\n");
+const nurseTaskStatusEnumValues = NURSE_TASK_STATUSES.map((status) => `    ${status}`).join("\n");
+const integrationAdapterModeEnumValues = INTEGRATION_ADAPTER_MODES.map((mode) => `    ${mode}`).join("\n");
+const integrationSecretStatusEnumValues = INTEGRATION_SECRET_STATUSES
+  .map((status) => `    ${status}`)
+  .join("\n");
+const escalationModeEnumValues = ESCALATION_MODES.map((mode) => `    ${mode}`).join("\n");
+const integrationFallbackModeEnumValues = INTEGRATION_FALLBACK_MODES
+  .map((mode) => `    ${mode}`)
+  .join("\n");
+const workflowExecutionModeEnumValues = WORKFLOW_EXECUTION_MODES
+  .map((mode) => `    ${mode}`)
+  .join("\n");
+const llmModeEnumValues = LLM_MODES.map((mode) => `    ${mode}`).join("\n");
+const bridgeDeliveryStatusEnumValues = BRIDGE_DELIVERY_STATUSES
+  .map((status) => `    ${status}`)
+  .join("\n");
+const auditActorTypeEnumValues = AUDIT_ACTOR_TYPES
+  .map((actorType) => `    ${actorType}`)
+  .join("\n");
+const auditOutcomeEnumValues = AUDIT_OUTCOMES
+  .map((outcome) => `    ${outcome}`)
+  .join("\n");
+const auditResourceTypeEnumValues = AUDIT_RESOURCE_TYPES
+  .map((resourceType) => `    ${resourceType}`)
+  .join("\n");
+const knownAuditActionEnumValues = KNOWN_AUDIT_ACTIONS
+  .map((action) => `    ${action}`)
+  .join("\n");
+const viewerActorTypeEnumValues = OPERATOR_ACTOR_TYPES
+  .map((actorType) => `    ${actorType}`)
+  .join("\n");
+const operatorRoleEnumValues = OPERATOR_ROLES.map((role) => `    ${role}`).join("\n");
+const safetyImpactEnumValues = SAFETY_IMPACTS
+  .map((impact) => `    ${impact}`)
+  .join("\n");
+const deviceStatusEnumValues = TASK_DEVICE_STATUSES
+  .map((status) => `    ${status}`)
+  .join("\n");
 
 function requireOperator(context: GraphqlContext): OperatorActor {
   if (!context.operatorActor) {
@@ -68,11 +140,98 @@ function requireOperatorRole(
 }
 
 export const typeDefs = `#graphql
+  enum RequestCategory {
+${requestCategoryEnumValues}
+  }
+
+  enum TaskPriority {
+${taskPriorityEnumValues}
+  }
+
+  enum WorkflowRequestState {
+${workflowRequestStateEnumValues}
+  }
+
+  enum WorkflowZone {
+${workflowZoneEnumValues}
+  }
+
+  enum ResponseClass {
+${responseClassEnumValues}
+  }
+
+  enum IntegrationAdapterMode {
+${integrationAdapterModeEnumValues}
+  }
+
+  enum IntegrationSecretStatus {
+${integrationSecretStatusEnumValues}
+  }
+
+  enum EscalationMode {
+${escalationModeEnumValues}
+  }
+
+  enum IntegrationFallbackMode {
+${integrationFallbackModeEnumValues}
+  }
+
+  enum WorkflowExecutionMode {
+${workflowExecutionModeEnumValues}
+  }
+
+  enum LlmMode {
+${llmModeEnumValues}
+  }
+
+  enum BridgeDeliveryStatus {
+${bridgeDeliveryStatusEnumValues}
+  }
+
+  enum AuditActorType {
+${auditActorTypeEnumValues}
+  }
+
+  enum AuditOutcome {
+${auditOutcomeEnumValues}
+  }
+
+  enum AuditResourceType {
+${auditResourceTypeEnumValues}
+  }
+
+  enum KnownAuditAction {
+${knownAuditActionEnumValues}
+  }
+
+  enum ViewerActorType {
+${viewerActorTypeEnumValues}
+  }
+
+  enum OperatorRole {
+${operatorRoleEnumValues}
+  }
+
+  enum SafetyImpact {
+${safetyImpactEnumValues}
+  }
+
+  enum NurseTaskStatus {
+${nurseTaskStatusEnumValues}
+  }
+
+  enum DeviceStatus {
+${deviceStatusEnumValues}
+  }
+
+  scalar SupportedLocale
+  scalar TemplateKey
+
   type BridgeDelivery {
     id: ID!
     commandType: String!
     destination: String!
-    deliveryStatus: String!
+    deliveryStatus: BridgeDeliveryStatus!
     attempts: Int!
     lastAttemptAt: String
     deliveredAt: String
@@ -82,21 +241,22 @@ export const typeDefs = `#graphql
   type AuditEvent {
     id: ID!
     occurredAt: String!
-    actorType: String!
+    actorType: AuditActorType!
     actorId: String
-    resourceType: String!
+    resourceType: AuditResourceType!
     resourceId: String!
     action: String!
-    outcome: String!
+    knownAction: KnownAuditAction
+    outcome: AuditOutcome!
     summary: String!
-    safetyImpact: String!
+    safetyImpact: SafetyImpact!
     policyVersion: String
   }
 
   type StructuredRequestSummary {
     structuredRequestId: ID!
     normalizedSummary: String!
-    requestCategory: String!
+    requestCategory: RequestCategory!
     patientNeed: String!
     clinicalConcern: Boolean!
     requiresNurseVisibility: Boolean!
@@ -107,9 +267,9 @@ export const typeDefs = `#graphql
 
   type ApprovedAnnouncement {
     id: ID!
-    requestState: String!
-    responseClass: String!
-    templateKey: String!
+    requestState: WorkflowRequestState!
+    responseClass: ResponseClass!
+    templateKey: TemplateKey!
     displayText: String!
     speechText: String
     emittedAt: String!
@@ -117,16 +277,16 @@ export const typeDefs = `#graphql
   }
 
   type ResponseClassGovernance {
-    responseClass: String!
-    defaultTemplateKey: String!
+    responseClass: ResponseClass!
+    defaultTemplateKey: TemplateKey!
     description: String!
     required: Boolean!
   }
 
   type MessageTemplate {
-    locale: String!
-    responseClass: String!
-    templateKey: String!
+    locale: SupportedLocale!
+    responseClass: ResponseClass!
+    templateKey: TemplateKey!
     displayText: String!
     speechText: String
   }
@@ -134,15 +294,15 @@ export const typeDefs = `#graphql
   type MessageCatalogSnapshot {
     messageCatalogVersion: String!
     responseClassCatalogVersion: String!
-    supportedLocales: [String!]!
+    supportedLocales: [SupportedLocale!]!
     responseClasses: [ResponseClassGovernance!]!
     templates: [MessageTemplate!]!
   }
 
   type ViewerAccess {
     actorId: String!
-    actorType: String!
-    role: String!
+    actorType: ViewerActorType!
+    role: OperatorRole!
     organizationCode: String!
     wardCode: String
     permissions: [String!]!
@@ -159,11 +319,11 @@ export const typeDefs = `#graphql
     roomNumber: String!
     bedLabel: String!
     deviceSerialNumber: String
-    deviceStatus: String!
-    zone: String!
-    priority: String!
-    status: String!
-    requestState: String!
+    deviceStatus: DeviceStatus!
+    zone: WorkflowZone!
+    priority: TaskPriority!
+    status: NurseTaskStatus!
+    requestState: WorkflowRequestState!
     taskTitle: String!
     originalPatientWording: String!
     aiAssistedSummary: String!
@@ -186,11 +346,11 @@ export const typeDefs = `#graphql
     roomNumber: String!
     bedLabel: String!
     deviceSerialNumber: String
-    deviceStatus: String!
-    zone: String!
-    priority: String!
-    status: String!
-    requestState: String!
+    deviceStatus: DeviceStatus!
+    zone: WorkflowZone!
+    priority: TaskPriority!
+    status: NurseTaskStatus!
+    requestState: WorkflowRequestState!
     taskTitle: String!
     originalPatientWording: String!
     aiAssistedSummary: String!
@@ -213,7 +373,7 @@ export const typeDefs = `#graphql
     roomNumber: String!
     bedLabel: String!
     deviceSerialNumber: String
-    deviceStatus: String!
+    deviceStatus: DeviceStatus!
     firmwareVersion: String
     lastSeenAt: String
   }
@@ -224,10 +384,10 @@ export const typeDefs = `#graphql
     adapterKey: String!
     displayName: String!
     adapterType: String!
-    mode: String!
+    mode: IntegrationAdapterMode!
     enabled: Boolean!
     endpointUrl: String
-    secretStatus: String!
+    secretStatus: IntegrationSecretStatus!
     secretRef: String
     notes: String
     updatedAt: String!
@@ -239,12 +399,12 @@ export const typeDefs = `#graphql
     translationEnabled: Boolean!
     voiceInputEnabled: Boolean!
     clarifierLimit: Int!
-    enabledLocales: [String!]!
-    enabledResponseClasses: [String!]!
+    enabledLocales: [SupportedLocale!]!
+    enabledResponseClasses: [ResponseClass!]!
     messageCatalogVersion: String!
     responseClassCatalogVersion: String!
-    escalationMode: String!
-    integrationFallbackMode: String!
+    escalationMode: EscalationMode!
+    integrationFallbackMode: IntegrationFallbackMode!
     policyVersion: String!
     brokerVersion: String!
     updatedAt: String!
@@ -252,7 +412,7 @@ export const typeDefs = `#graphql
   }
 
   type RoleCapability {
-    role: String!
+    role: OperatorRole!
     label: String!
     scope: String!
     permissions: [String!]!
@@ -276,7 +436,7 @@ export const typeDefs = `#graphql
     bedLabel: String!
     deviceSerialNumber: String!
     firmwareVersion: String
-    deviceStatus: String
+    deviceStatus: DeviceStatus
   }
 
   input IntegrationAdapterInput {
@@ -284,7 +444,7 @@ export const typeDefs = `#graphql
     adapterKey: String!
     displayName: String!
     adapterType: String!
-    mode: String!
+    mode: IntegrationAdapterMode!
     enabled: Boolean!
     endpointUrl: String
     secretRef: String
@@ -296,9 +456,9 @@ export const typeDefs = `#graphql
     translationEnabled: Boolean!
     voiceInputEnabled: Boolean!
     clarifierLimit: Int!
-    enabledLocales: [String!]!
-    enabledResponseClasses: [String!]!
-    integrationFallbackMode: String!
+    enabledLocales: [SupportedLocale!]!
+    enabledResponseClasses: [ResponseClass!]!
+    integrationFallbackMode: IntegrationFallbackMode!
   }
 
   enum NurseTaskTransitionState {
@@ -319,8 +479,8 @@ export const typeDefs = `#graphql
     safetyBoundaries: [SafetyBoundary!]!
     operationalEndpoints: [String!]!
     viewerAccess: ViewerAccess
-    nurseTasks(limit: Int = 20, wardCode: String, zone: String, status: String): [NurseTask!]!
-    dashboardTasks(limit: Int = 20, wardCode: String, zone: String, status: String): [DashboardTask!]!
+    nurseTasks(limit: Int = 20, wardCode: String, zone: WorkflowZone, status: NurseTaskStatus): [NurseTask!]!
+    dashboardTasks(limit: Int = 20, wardCode: String, zone: WorkflowZone, status: NurseTaskStatus): [DashboardTask!]!
     adminConsoleSnapshot: AdminConsoleSnapshot!
   }
 
@@ -343,8 +503,8 @@ export const typeDefs = `#graphql
   type PlatformStatus {
     databaseConfigured: Boolean!
     databaseReachable: Boolean!
-    workflowExecutionMode: String!
-    llmMode: String!
+    workflowExecutionMode: WorkflowExecutionMode!
+    llmMode: LlmMode!
     policyVersion: String!
     brokerVersion: String!
   }
@@ -354,6 +514,61 @@ export const typeDefs = `#graphql
     description: String!
   }
 `;
+
+const templateKeyScalar = new GraphQLScalarType({
+  name: "TemplateKey",
+  description: "Approved bedside message template key.",
+  serialize(value) {
+    if (typeof value !== "string" || !isTemplateKey(value)) {
+      throw new TypeError("TemplateKey must be a valid approved template key");
+    }
+
+    return value;
+  },
+  parseValue(value) {
+    if (typeof value !== "string" || !isTemplateKey(value)) {
+      throw new TypeError("TemplateKey must be a valid approved template key");
+    }
+
+    return value;
+  },
+  parseLiteral(ast) {
+    if (ast.kind !== Kind.STRING || !isTemplateKey(ast.value)) {
+      throw new TypeError("TemplateKey must be a valid approved template key");
+    }
+
+    return ast.value;
+  },
+});
+
+const supportedLocaleScalar = new GraphQLScalarType({
+  name: "SupportedLocale",
+  description: "Supported bedside locale.",
+  serialize(value) {
+    if (typeof value !== "string" || !supportedLocales.includes(value as (typeof supportedLocales)[number])) {
+      throw new TypeError("SupportedLocale must be a valid supported locale");
+    }
+
+    return value;
+  },
+  parseValue(value) {
+    if (typeof value !== "string" || !supportedLocales.includes(value as (typeof supportedLocales)[number])) {
+      throw new TypeError("SupportedLocale must be a valid supported locale");
+    }
+
+    return value;
+  },
+  parseLiteral(ast) {
+    if (
+      ast.kind !== Kind.STRING ||
+      !supportedLocales.includes(ast.value as (typeof supportedLocales)[number])
+    ) {
+      throw new TypeError("SupportedLocale must be a valid supported locale");
+    }
+
+    return ast.value;
+  },
+});
 
 function toDashboardTask(task: DashboardTaskView) {
   return {
@@ -368,6 +583,8 @@ function toAdminSnapshot(snapshot: AdminConsoleSnapshot) {
 }
 
 export const resolvers = {
+  SupportedLocale: supportedLocaleScalar,
+  TemplateKey: templateKeyScalar,
   Query: {
     serviceInfo: (_parent: unknown, _args: unknown, context: GraphqlContext) => ({
       serviceName: context.services.config.serviceName,

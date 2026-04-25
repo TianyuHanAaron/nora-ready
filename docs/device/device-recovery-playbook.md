@@ -70,7 +70,7 @@ Operator action:
 - a healthy-looking UI alone is not enough to clear a latched emergency incident
 - post-recovery health emission should be present before returning the device to normal operation
 
-## Manual Validation Still Required After Step 18
+## Manual Validation Still Required Before Device Pilot
 
 - systemd service wiring
 - real browser restart behavior

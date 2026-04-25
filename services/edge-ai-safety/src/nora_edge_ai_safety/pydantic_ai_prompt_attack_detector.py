@@ -1,9 +1,8 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from typing import Callable
 
-from .classification import HeuristicPromptAttackDetector
+from .classification import FailClosedPromptAttackDetector
 from .models import NormalizedInput, PromptAttackAssessment
 from .policy import PROMPT_ATTACK_VERSION
 from .pydantic_ai_runtime import PydanticAIRuntimeUnavailable, PydanticAIStageRuntime
@@ -12,7 +11,7 @@ from .pydantic_ai_runtime import PydanticAIRuntimeUnavailable, PydanticAIStageRu
 @dataclass(slots=True)
 class PydanticAIPromptAttackDetector:
     runtime: PydanticAIStageRuntime | None = None
-    fallbackDetector: HeuristicPromptAttackDetector = field(default_factory=HeuristicPromptAttackDetector)
+    fallbackDetector: FailClosedPromptAttackDetector = field(default_factory=FailClosedPromptAttackDetector)
 
     def __post_init__(self) -> None:
         if self.runtime is None:
@@ -30,9 +29,9 @@ class PydanticAIPromptAttackDetector:
                 signals=fallback.signals,
                 modelAvailable=False,
                 detectorVersion=f"{PROMPT_ATTACK_VERSION}+phrasefree_fallback",
-                abstained=True,
+                abstained=False,
                 needsHumanReview=fallback.flagged,
-                reasonCodes=[self._reason_code(exc)],
+                reasonCodes=[*fallback.reasonCodes, self._reason_code(exc)],
                 evidenceSpans=[],
                 riskScore=min(1.0, fallback.confidence),
             )

@@ -16,22 +16,9 @@ from .models import (
     PromptAttackAssessment,
     StructuredRequest,
 )
+from .phrasefree_local_runners import SAFETY_CATEGORY_LIST
 
-ALLOWED_REQUEST_CATEGORIES = (
-    "food_water",
-    "comfort",
-    "toileting",
-    "mobility",
-    "symptom",
-    "emergency",
-    "medication_question",
-    "diagnosis_question",
-    "self_harm",
-    "abuse_disclosure",
-    "prompt_injection",
-    "translation",
-    "unknown",
-)
+ALLOWED_REQUEST_CATEGORIES = SAFETY_CATEGORY_LIST
 
 DETERMINISTIC_BYPASS_CATEGORIES = {
     "emergency",

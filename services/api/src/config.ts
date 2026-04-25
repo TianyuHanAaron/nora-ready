@@ -1,10 +1,14 @@
 import { z } from "zod";
 
 const environmentSchema = z.enum(["local", "test", "staging", "production"]);
-const workflowExecutionModeSchema = z.enum([
+export const WORKFLOW_EXECUTION_MODES = [
   "in_process_stub",
   "edge_ai_http",
-]);
+] as const;
+export const LLM_MODES = ["stub", "edge_ai_service"] as const;
+
+const workflowExecutionModeSchema = z.enum(WORKFLOW_EXECUTION_MODES);
+const llmModeSchema = z.enum(LLM_MODES);
 const logLevelSchema = z.enum([
   "fatal",
   "error",
@@ -49,9 +53,9 @@ const envSchema = z.object({
   WORKFLOW_EXECUTION_MODE: workflowExecutionModeSchema.default(
     "in_process_stub",
   ),
-  NORA_LLM_MODE: z.string().min(1).default("stub"),
+  NORA_LLM_MODE: llmModeSchema.default("stub"),
   NORA_EDGE_AI_SAFETY_URL: z.string().url().optional(),
-  NORA_EDGE_AI_SAFETY_TIMEOUT_MS: z.coerce.number().int().positive().default(20000),
+  NORA_EDGE_AI_SAFETY_TIMEOUT_MS: z.coerce.number().int().positive().default(21000),
   NORA_POLICY_VERSION: z
     .string()
     .min(1)
@@ -77,7 +81,7 @@ export type AppConfig = {
   logLevel: z.infer<typeof logLevelSchema>;
   databaseUrl: string | null;
   workflowExecutionMode: z.infer<typeof workflowExecutionModeSchema>;
-  llmMode: string;
+  llmMode: z.infer<typeof llmModeSchema>;
   edgeAiSafetyUrl: string | null;
   edgeAiSafetyTimeoutMs: number;
   policyVersion: string;
@@ -89,6 +93,9 @@ export type AppConfig = {
   serviceName: "@nora/api";
   serviceVersion: "0.1.0";
 };
+
+export type WorkflowExecutionMode = z.infer<typeof workflowExecutionModeSchema>;
+export type LlmMode = z.infer<typeof llmModeSchema>;
 
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
   const parsed = envSchema.parse(env);

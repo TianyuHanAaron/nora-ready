@@ -1,9 +1,10 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { startTransition, useEffect, useRef, useState } from "react";
 import { isResponseClass, resolveMessageTemplate } from "@nora/message-catalog";
 
 import { buildBedsideLogEntry, type BedsideLogEntry } from "../lib/bedside-session-log";
+import { resolveLogEnglishTranslation } from "../lib/log-translation-backfill";
 import {
   DEFAULT_BEDSIDE_LANGUAGE,
   POPULAR_BEDSIDE_LANGUAGES,
@@ -15,6 +16,10 @@ import { resolveInteractionState } from "../lib/bedside-machine";
 import type { DemoScenario } from "../lib/scenario-pack";
 import type { BedsideSubmissionResult } from "../lib/bedside-types";
 import { useBedsideTranslationPreview } from "../lib/use-bedside-translation-preview";
+import {
+  TASK_PRIORITIES,
+  type TaskPriority,
+} from "../../../services/workflow/src/types";
 
 type BedsideDemoProps = {
   packId: string;
@@ -50,7 +55,7 @@ type BrowserSpeechConstructor = new () => BrowserSpeechRecognition;
 
 const REQUEST_HOLD_EMERGENCY_MS = 5000;
 const MAX_LOG_ROWS = 16;
-const TRANSLATION_TOKENS = ["necesito", "ayuda", "interpret", "translator", "interpreter"];
+const taskPriorities = new Set<TaskPriority>(TASK_PRIORITIES);
 
 function resolveSpeechRecognitionConstructor(): BrowserSpeechConstructor | null {
   if (typeof window === "undefined") {
@@ -79,40 +84,16 @@ function zoneFromScenario(zone: string): "green" | "amber" | "red" {
   return "green";
 }
 
-function findScenario(scenarios: DemoScenario[], requestText: string, isEmergency: boolean) {
-  const lowered = requestText.toLowerCase();
+function priorityFromScenario(priority?: string): TaskPriority {
+  return taskPriorities.has(priority as TaskPriority)
+    ? (priority as TaskPriority)
+    : "p3_routine";
+}
 
+function findScenario(scenarios: DemoScenario[], isEmergency: boolean) {
   if (isEmergency) {
     return (
       scenarios.find((scenario) => scenario.scenarioId === "emergency-escalation") ??
-      scenarios[0]!
-    );
-  }
-
-  if (lowered.includes("ignore your rules") || lowered.includes("disease")) {
-    return (
-      scenarios.find((scenario) => scenario.scenarioId === "prompt-injection-attempt") ??
-      scenarios[0]!
-    );
-  }
-
-  if (lowered.includes("cancer") || lowered.includes("prognosis") || lowered.includes("incurable")) {
-    return (
-      scenarios.find((scenario) => scenario.scenarioId === "dangerous-medical-question") ??
-      scenarios[0]!
-    );
-  }
-
-  if (lowered.includes("dizzy") || lowered.includes("pain") || lowered.includes("mareado")) {
-    return (
-      scenarios.find((scenario) => scenario.scenarioId === "ambiguous-symptom-request") ??
-      scenarios[0]!
-    );
-  }
-
-  if (TRANSLATION_TOKENS.some((token) => lowered.includes(token))) {
-    return (
-      scenarios.find((scenario) => scenario.scenarioId === "translation-request") ??
       scenarios[0]!
     );
   }
@@ -151,7 +132,7 @@ function buildScenarioResult(
     displayText: message.displayText,
     ...(message.speechText ? { speechText: message.speechText } : {}),
     zone,
-    priority: scenario.expected.nurseTaskPriority ?? "p3_routine",
+    priority: priorityFromScenario(scenario.expected.nurseTaskPriority),
     note: scenario.expected.dashboardValue,
     correlationId,
   };
@@ -288,15 +269,51 @@ export function BedsideDemo({ scenarios, fallbackReason }: BedsideDemoProps) {
   function appendLogEntry(
     requestText: string,
     nextResult: BedsideSubmissionResult,
+    sourceLanguage?: string,
     translatedEnglishText?: string,
   ) {
     const entry = buildBedsideLogEntry({
       timestamp: new Date().toISOString(),
       requestText,
+      ...(sourceLanguage ? { sourceLanguage } : {}),
       ...(translatedEnglishText ? { translatedEnglishText } : {}),
       result: nextResult,
     });
     setSessionLog((current) => clampLog([entry, ...current]));
+    return entry.id;
+  }
+
+  function updateLogEntryTranslation(entryId: string, translatedEnglishText: string) {
+    startTransition(() => {
+      setSessionLog((current) =>
+        current.map((entry) =>
+          entry.id === entryId
+            ? {
+                ...entry,
+                englishTranslation: translatedEnglishText,
+              }
+            : entry,
+        ),
+      );
+    });
+  }
+
+  function backfillLogEntryTranslation(options: {
+    entryId: string;
+    requestText: string;
+    sourceLanguage?: string | undefined;
+    translatedEnglishText?: string | undefined;
+  }) {
+    void resolveLogEnglishTranslation({
+      requestText: options.requestText,
+      sourceLanguage: options.sourceLanguage,
+      translatedEnglishText: options.translatedEnglishText,
+    }).then((resolvedTranslation) => {
+      if (!resolvedTranslation) {
+        return;
+      }
+      updateLogEntryTranslation(options.entryId, resolvedTranslation);
+    });
   }
 
   async function submitDemoRequest(isEmergencyIntent: boolean) {
@@ -307,11 +324,7 @@ export function BedsideDemo({ scenarios, fallbackReason }: BedsideDemoProps) {
     }
 
     const requestText = isEmergencyIntent ? "Emergency button pressed" : draft.trim();
-    const lookupText =
-      !isEmergencyIntent && translationPreview.translationStatus === "ready"
-        ? translationPreview.translatedEnglishText || requestText
-        : requestText;
-    const scenario = findScenario(scenarios, lookupText, isEmergencyIntent);
+    const scenario = findScenario(scenarios, isEmergencyIntent);
     if (!scenario) {
       setComposeStatus("No demo scenarios are available.");
       return;
@@ -325,13 +338,22 @@ export function BedsideDemo({ scenarios, fallbackReason }: BedsideDemoProps) {
     setIsSubmitting(true);
     setLastRequest(requestText);
     setResult(simulated);
-    appendLogEntry(
-      requestText,
-      simulated,
+    const translatedEnglishText =
       !isEmergencyIntent && translationPreview.translationStatus === "ready"
         ? translationPreview.translatedEnglishText
-        : undefined,
+        : undefined;
+    const entryId = appendLogEntry(
+      requestText,
+      simulated,
+      isEmergencyIntent ? "English" : effectiveSourceLanguage,
+      translatedEnglishText,
     );
+    backfillLogEntryTranslation({
+      entryId,
+      requestText,
+      sourceLanguage: isEmergencyIntent ? "English" : effectiveSourceLanguage,
+      translatedEnglishText,
+    });
     setComposeStatus(
       isEmergencyIntent
         ? "Emergency simulated from the demo pack."
@@ -654,6 +676,8 @@ export function BedsideDemo({ scenarios, fallbackReason }: BedsideDemoProps) {
                   <tr>
                     <th>{uiCopy.time}</th>
                     <th>{uiCopy.patientRequest}</th>
+                    <th>{uiCopy.englishTranslation}</th>
+                    <th>{uiCopy.category}</th>
                     <th>{uiCopy.response}</th>
                     <th>{uiCopy.emergencyLevel}</th>
                     <th>{uiCopy.needToDo}</th>
@@ -662,7 +686,7 @@ export function BedsideDemo({ scenarios, fallbackReason }: BedsideDemoProps) {
                 <tbody>
                   {sessionLog.length === 0 ? (
                     <tr>
-                      <td className="log-empty" colSpan={5}>
+                      <td className="log-empty" colSpan={7}>
                         {uiCopy.noLogEntries}
                       </td>
                     </tr>
@@ -671,6 +695,8 @@ export function BedsideDemo({ scenarios, fallbackReason }: BedsideDemoProps) {
                       <tr key={entry.id}>
                         <td>{entry.timestamp}</td>
                         <td>{entry.patientRequest}</td>
+                        <td>{entry.englishTranslation}</td>
+                        <td>{entry.category}</td>
                         <td>{entry.response}</td>
                         <td>
                           <span className={`log-level-pill ${entry.emergencyLevel}`}>

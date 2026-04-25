@@ -55,7 +55,36 @@
     "roomId": { "type": "string" },
     "bedId": { "type": "string" },
     "taskTitle": { "type": "string" },
-    "requestCategory": { "type": "string" },
+    "requestCategory": {
+      "type": "string",
+      "enum": [
+        "comfort",
+        "food_water",
+        "toileting",
+        "mobility",
+        "translation",
+        "symptom",
+        "infusion_attention",
+        "medical_device_attention",
+        "hygiene_grooming",
+        "orientation_request",
+        "family_contact_support",
+        "care_team_contact",
+        "billing_financial_support",
+        "discharge_followup_logistics",
+        "medical_history_disclosure",
+        "allergy_safety_disclosure",
+        "care_preference_disclosure",
+        "psychosocial_legal_support",
+        "emergency",
+        "medication_question",
+        "diagnosis_question",
+        "self_harm",
+        "abuse_disclosure",
+        "prompt_injection",
+        "unknown"
+      ]
+    },
     "structuredSummary": { "type": "string" }
   }
 }

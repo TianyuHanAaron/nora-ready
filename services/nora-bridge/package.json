@@ -11,20 +11,21 @@
     }
   },
   "scripts": {
-    "predev": "pnpm --dir ../integration-sim build",
+    "predev": "pnpm --dir ../workflow build && pnpm --dir ../integration-sim build",
     "dev": "tsx watch src/main.ts",
-    "prebuild": "pnpm --dir ../integration-sim build",
+    "prebuild": "pnpm --dir ../workflow build && pnpm --dir ../integration-sim build",
     "build": "tsc -p tsconfig.json",
     "start": "node dist/src/main.js",
     "predemo": "pnpm build",
     "demo": "node dist/src/demo.js",
-    "pretest": "pnpm --dir ../integration-sim build",
-    "test": "vitest run",
-    "pretypecheck": "pnpm --dir ../integration-sim build",
+    "pretest": "pnpm --dir ../workflow build && pnpm --dir ../integration-sim build",
+    "test": "vitest run --exclude 'dist/**'",
+    "pretypecheck": "pnpm --dir ../workflow build && pnpm --dir ../integration-sim build",
     "typecheck": "tsc -p tsconfig.json --noEmit"
   },
   "dependencies": {
     "@nora/integration-sim": "workspace:*",
+    "@nora/workflow": "workspace:*",
     "fastify": "^5.8.5",
     "zod": "^4.3.6"
   },

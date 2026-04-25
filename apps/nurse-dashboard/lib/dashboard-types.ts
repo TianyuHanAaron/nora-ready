@@ -1,3 +1,12 @@
+import type {
+  TaskPriority,
+  WorkflowRequestState,
+} from "../../../services/workflow/src/types";
+import type {
+  NurseTaskStatus,
+  TaskDeviceStatus,
+} from "../../../services/api/src/domain/models";
+
 export type ZoneKey = "green" | "amber" | "red";
 export type SurfaceMode = "live" | "demo";
 export type BannerTone = "neutral" | "warning" | "critical";
@@ -64,12 +73,12 @@ export type DashboardTask = {
   correlationId: string;
   title: string;
   zone: ZoneKey;
-  priority: string;
-  status: string;
-  requestState: string;
+  priority: TaskPriority;
+  status: NurseTaskStatus;
+  requestState: WorkflowRequestState;
   location: string;
   deviceLabel: string;
-  deviceStatus: string;
+  deviceStatus: TaskDeviceStatus;
   originalText: string;
   structuredSummary: string;
   structuredSignals: string[];

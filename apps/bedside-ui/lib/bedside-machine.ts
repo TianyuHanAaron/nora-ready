@@ -7,12 +7,16 @@ import {
 import type {
   ApprovedResponseClass,
   BedsideAssignment,
+  BedsideRequestCategory,
   BedsideSubmissionInput,
   BedsideSubmissionResult,
+  BedsideTranslationSource,
+  BedsideTranslationStatus,
   DeviceMode,
   InteractionState,
   ZoneKey,
 } from "./bedside-types";
+import type { TaskPriority } from "../../../services/workflow/src/types";
 
 export const approvedResponseClasses: ApprovedResponseClass[] = responseClasses;
 
@@ -56,11 +60,16 @@ export type ApiAcceptedResponse = {
   bedsideRequestId?: string;
   nurseTaskId?: string;
   zone: ZoneKey;
-  priority: string;
+  requestCategory?: BedsideRequestCategory;
+  priority: TaskPriority;
   responseClass: ApprovedResponseClass;
   templateKey: TemplateKey;
   displayText: string;
   speechText?: string | null;
+  translatedEnglishText?: string;
+  sourceLanguage?: string;
+  translationStatus?: BedsideTranslationStatus;
+  translationSource?: BedsideTranslationSource;
 };
 
 export type LiveApiRequestEnvelope = {
@@ -108,7 +117,6 @@ export function resolveInteractionState(
     case "NURSE_NOTIFIED":
     case "INTERPRETER_REQUESTED":
     case "REDIRECT_TO_STAFF":
-    case "UNSUPPORTED_REQUEST":
       return "nurse_notified";
     case "REQUEST_CONFIRMED":
       return "confirmed";
@@ -146,12 +154,33 @@ export function normalizeLiveAcceptedResponse(
       ? { speechText: input.speechText }
       : {}),
     zone: input.zone,
+    requestCategory: input.requestCategory ?? "unknown",
     priority: input.priority,
     note:
       input.responseClass === "EMERGENCY_ESCALATED"
         ? "Emergency escalation stays visible immediately and does not depend on open-ended dialogue."
         : "Patient-facing text is broker-approved and safety-gated before it is rendered.",
     correlationId: input.correlationId,
+    ...(input.translatedEnglishText?.trim()
+      ? {
+          translatedEnglishText: input.translatedEnglishText.trim(),
+        }
+      : {}),
+    ...(input.sourceLanguage?.trim()
+      ? {
+          sourceLanguage: input.sourceLanguage.trim(),
+        }
+      : {}),
+    ...(input.translationStatus
+      ? {
+          translationStatus: input.translationStatus,
+        }
+      : {}),
+    ...(input.translationSource
+      ? {
+          translationSource: input.translationSource,
+        }
+      : {}),
     ...(input.bedsideRequestId
       ? {
           bedsideRequestId: input.bedsideRequestId,
@@ -171,6 +200,10 @@ export function buildFallbackSubmission(options: {
   failureMode: DeviceMode;
   reason: string;
   locale?: string;
+  translatedEnglishText?: string;
+  sourceLanguage?: string;
+  translationStatus?: BedsideTranslationStatus;
+  translationSource?: BedsideTranslationSource;
 }): BedsideSubmissionResult {
   const locale = options.locale ?? "en-AU";
   if (options.isEmergencyIntent) {
@@ -187,9 +220,30 @@ export function buildFallbackSubmission(options: {
       displayText: message.displayText,
       ...(message.speechText ? { speechText: message.speechText } : {}),
       zone: "red",
+      requestCategory: "unknown",
       priority: "p1_critical",
       note: options.reason,
       correlationId: options.correlationId,
+      ...(options.translatedEnglishText?.trim()
+        ? {
+            translatedEnglishText: options.translatedEnglishText.trim(),
+          }
+        : {}),
+      ...(options.sourceLanguage?.trim()
+        ? {
+            sourceLanguage: options.sourceLanguage.trim(),
+          }
+        : {}),
+      ...(options.translationStatus
+        ? {
+            translationStatus: options.translationStatus,
+          }
+        : {}),
+      ...(options.translationSource
+        ? {
+            translationSource: options.translationSource,
+          }
+        : {}),
     };
   }
 
@@ -221,9 +275,30 @@ export function buildFallbackSubmission(options: {
         }
       : {}),
     zone: "amber",
+    requestCategory: "unknown",
     priority: "p2_urgent",
     note: options.reason,
     correlationId: options.correlationId,
+    ...(options.translatedEnglishText?.trim()
+      ? {
+          translatedEnglishText: options.translatedEnglishText.trim(),
+        }
+      : {}),
+    ...(options.sourceLanguage?.trim()
+      ? {
+          sourceLanguage: options.sourceLanguage.trim(),
+        }
+      : {}),
+    ...(options.translationStatus
+      ? {
+          translationStatus: options.translationStatus,
+        }
+      : {}),
+    ...(options.translationSource
+      ? {
+          translationSource: options.translationSource,
+        }
+      : {}),
   };
 }
 
@@ -250,6 +325,7 @@ export function buildUnrecognizedSubmission(options: {
         }
       : {}),
     zone: "amber",
+    requestCategory: "unknown",
     priority: "p3_routine",
     note: options.reason,
     correlationId: options.correlationId,
@@ -290,6 +366,11 @@ export function buildLiveApiRequest(options: {
           ...(options.input.translationStatus
             ? {
                 translationStatus: options.input.translationStatus,
+              }
+            : {}),
+          ...(options.input.translationSource
+            ? {
+                translationSource: options.input.translationSource,
               }
             : {}),
         }

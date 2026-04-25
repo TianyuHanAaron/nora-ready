@@ -1,0 +1,24 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+source "$SCRIPT_DIR/common.sh"
+
+PORT="${NORA_LOCAL_BEDSIDE_PORT:-3100}"
+DATA_MODE="${NORA_BEDSIDE_DATA_MODE:-live}"
+API_BASE_URL="${NORA_API_BASE_URL:-http://127.0.0.1:4000}"
+DEVICE_ID="${NORA_DEVICE_ID:-bedside-401a}"
+DEVICE_SERIAL_NUMBER="${NORA_DEVICE_SERIAL_NUMBER:-NORA-DEMO-401-A}"
+WARD_ID="${NORA_WARD_ID:-WARD-A}"
+ROOM_ID="${NORA_ROOM_ID:-401}"
+BED_ID="${NORA_BED_ID:-A}"
+
+exec env \
+  NORA_BEDSIDE_DATA_MODE="$DATA_MODE" \
+  NORA_API_BASE_URL="$API_BASE_URL" \
+  NORA_DEVICE_ID="$DEVICE_ID" \
+  NORA_DEVICE_SERIAL_NUMBER="$DEVICE_SERIAL_NUMBER" \
+  NORA_WARD_ID="$WARD_ID" \
+  NORA_ROOM_ID="$ROOM_ID" \
+  NORA_BED_ID="$BED_ID" \
+  pnpm --dir apps/bedside-ui exec next dev --port "$PORT"

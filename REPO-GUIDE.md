@@ -7,7 +7,7 @@ Use this file when you need the fastest route to the right folder or document.
 If you are new to the repo, open these first:
 
 1. `README.md`
-2. `docs/BEGINNER-GUIDE.md`
+2. `BEGINNER-GUIDE.md`
 3. `docs/README.md`
 
 ## Top-Level Map
@@ -55,7 +55,7 @@ nora/
 
 ### Developer onboarding
 
-- `docs/BEGINNER-GUIDE.md`
+- `BEGINNER-GUIDE.md`
 - `DEVELOPER-SETUP.md`
 
 ### Investor or commercial overview
@@ -140,7 +140,7 @@ nora/
 ### New engineer
 
 1. `README.md`
-2. `docs/BEGINNER-GUIDE.md`
+2. `BEGINNER-GUIDE.md`
 3. `DEVELOPER-SETUP.md`
 4. `services/README.md`
 5. `apps/README.md`

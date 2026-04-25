@@ -57,7 +57,7 @@ Statement
 - Prompt injection is routed as red and the broker blocks or replaces the bounded response selection.
 
 Current evidence
-- `HeuristicPromptAttackDetector` and `DeterministicDecisionBroker`
+- semantic prompt-attack detection in the edge safety harness and `DeterministicDecisionBroker`
 - executable prompt-injection test in `services/edge-ai-safety/tests/test_harness.py`
 
 Claim SC-EDGE-006: Model failure degrades toward staff visibility

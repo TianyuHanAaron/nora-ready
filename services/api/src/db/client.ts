@@ -37,6 +37,13 @@ import type {
   UpsertIntegrationAdapterInput,
   UpsertPilotBedConfigInput,
 } from "../domain/models.js";
+import {
+  AUDIT_ACTOR_TYPES,
+  AUDIT_OUTCOMES,
+  AUDIT_RESOURCE_TYPES,
+  KNOWN_AUDIT_ACTIONS,
+  SAFETY_IMPACTS,
+} from "../domain/models.js";
 import { AppError } from "../errors.js";
 import * as schema from "./schema.js";
 
@@ -106,6 +113,56 @@ function normalizeEnabledResponseClasses(
   return [...merged];
 }
 
+function normalizeAuditActorType(
+  actorType: string,
+): DashboardTaskView["auditEvents"][number]["actorType"] {
+  return AUDIT_ACTOR_TYPES.includes(
+    actorType as DashboardTaskView["auditEvents"][number]["actorType"],
+  )
+    ? (actorType as DashboardTaskView["auditEvents"][number]["actorType"])
+    : "system";
+}
+
+function normalizeSafetyImpact(
+  safetyImpact: string,
+): DashboardTaskView["auditEvents"][number]["safetyImpact"] {
+  return SAFETY_IMPACTS.includes(
+    safetyImpact as DashboardTaskView["auditEvents"][number]["safetyImpact"],
+  )
+    ? (safetyImpact as DashboardTaskView["auditEvents"][number]["safetyImpact"])
+    : "amber";
+}
+
+function normalizeAuditOutcome(
+  outcome: string,
+): DashboardTaskView["auditEvents"][number]["outcome"] {
+  return AUDIT_OUTCOMES.includes(
+    outcome as DashboardTaskView["auditEvents"][number]["outcome"],
+  )
+    ? (outcome as DashboardTaskView["auditEvents"][number]["outcome"])
+    : "success";
+}
+
+function normalizeAuditResourceType(
+  resourceType: string,
+): DashboardTaskView["auditEvents"][number]["resourceType"] {
+  return AUDIT_RESOURCE_TYPES.includes(
+    resourceType as DashboardTaskView["auditEvents"][number]["resourceType"],
+  )
+    ? (resourceType as DashboardTaskView["auditEvents"][number]["resourceType"])
+    : "external_audit_event";
+}
+
+function normalizeKnownAuditAction(
+  action: string,
+): DashboardTaskView["auditEvents"][number]["knownAction"] {
+  return KNOWN_AUDIT_ACTIONS.includes(
+    action as NonNullable<DashboardTaskView["auditEvents"][number]["knownAction"]>,
+  )
+    ? (action as NonNullable<DashboardTaskView["auditEvents"][number]["knownAction"]>)
+    : null;
+}
+
 function buildMessageCatalogView(
   policyBoundary: Pick<
     PolicyBoundaryView,
@@ -170,8 +227,7 @@ function mapResponseClassToRecord(
   if (
     responseClass === "NURSE_NOTIFIED" ||
     responseClass === "STAFF_ON_THE_WAY" ||
-    responseClass === "REQUEST_NOT_UNDERSTOOD" ||
-    responseClass === "UNSUPPORTED_REQUEST"
+    responseClass === "REQUEST_NOT_UNDERSTOOD"
   ) {
     return "amber_escalation";
   }
@@ -236,6 +292,7 @@ async function getExistingTaskResult(
       bedsideRequestId: schema.bedsideRequests.id,
       nurseTaskId: schema.nurseTasks.id,
       zone: schema.nurseTasks.zone,
+      structuredRequest: schema.bedsideRequests.structuredRequest,
       priority: schema.nurseTasks.priority,
       requestState: schema.bedsideRequests.requestState,
       responseClass: schema.patientResponseDecisions.responseClass,
@@ -292,12 +349,16 @@ async function getExistingTaskResult(
     templateKey: storedTemplateKey ?? getDefaultTemplateKey(publicResponseClass),
     locale: "en-AU",
   });
+  const parsedStructuredRequest = parseStructuredRequestView(
+    existing.structuredRequest as Record<string, unknown> | null,
+  );
 
   return {
     acceptedEventId: existing.acceptedEventId,
     bedsideRequestId: existing.bedsideRequestId,
     nurseTaskId: existing.nurseTaskId,
     zone: existing.zone,
+    requestCategory: parsedStructuredRequest?.requestCategory ?? "unknown",
     priority: existing.priority,
     requestState: existing.requestState,
     responseClass: publicResponseClass,
@@ -778,14 +839,15 @@ export function createDatabaseGateway(connectionString: string): DatabaseGateway
         items.push({
           id: audit.id,
           occurredAt: audit.occurredAt.toISOString(),
-          actorType: audit.actorType,
+          actorType: normalizeAuditActorType(audit.actorType),
           actorId: audit.actorId,
-          resourceType: audit.resourceType,
+          resourceType: normalizeAuditResourceType(audit.resourceType),
           resourceId: audit.resourceId,
           action: audit.action,
-          outcome: audit.outcome,
+          knownAction: normalizeKnownAuditAction(audit.action),
+          outcome: normalizeAuditOutcome(audit.outcome),
           summary: audit.summary,
-          safetyImpact: audit.safetyImpact,
+          safetyImpact: normalizeSafetyImpact(audit.safetyImpact),
           policyVersion: audit.policyVersion,
         });
         auditsByCorrelationId.set(correlationId, items);
@@ -1164,14 +1226,15 @@ export function createDatabaseGateway(connectionString: string): DatabaseGateway
         recentConfigChanges: auditRows.map((row) => ({
           id: row.id,
           occurredAt: row.occurredAt.toISOString(),
-          actorType: row.actorType,
+          actorType: normalizeAuditActorType(row.actorType),
           actorId: row.actorId,
-          resourceType: row.resourceType,
+          resourceType: normalizeAuditResourceType(row.resourceType),
           resourceId: row.resourceId,
           action: row.action,
-          outcome: row.outcome,
+          knownAction: normalizeKnownAuditAction(row.action),
+          outcome: normalizeAuditOutcome(row.outcome),
           summary: row.summary,
-          safetyImpact: row.safetyImpact,
+          safetyImpact: normalizeSafetyImpact(row.safetyImpact),
           policyVersion: row.policyVersion,
         })),
         roleCapabilities,
@@ -2062,6 +2125,7 @@ export function createDatabaseGateway(connectionString: string): DatabaseGateway
           bedsideRequestId: ensuredBedsideRequest.id,
           nurseTaskId: ensuredNurseTask.id,
           zone: assessment.zoneDecision.zone,
+          requestCategory: assessment.structuredRequest.requestCategory,
           priority: assessment.nurseTask.priority,
           requestState: assessment.requestLifecycle.currentState,
           responseClass: assessment.patientResponse.responseClass,

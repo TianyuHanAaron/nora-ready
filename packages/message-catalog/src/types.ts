@@ -11,8 +11,7 @@ export type ResponseClass =
   | "EMERGENCY_ESCALATED"
   | "DEGRADED_MODE"
   | "REDIRECT_TO_STAFF"
-  | "REQUEST_NOT_UNDERSTOOD"
-  | "UNSUPPORTED_REQUEST";
+  | "REQUEST_NOT_UNDERSTOOD";
 
 export type TemplateKey =
   | "request.received.default"
@@ -26,8 +25,7 @@ export type TemplateKey =
   | "system.degraded.default"
   | "system.degraded.buffering"
   | "redirect.staff.default"
-  | "request.not_understood.default"
-  | "request.unsupported.default";
+  | "request.not_understood.default";
 
 export type MessageCatalogEntry = {
   locale: SupportedLocale;

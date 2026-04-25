@@ -8,7 +8,7 @@ Last updated: 2026-04-15
 
 This document defines who owns each repository module, what decisions belong there, and what must not leak across boundaries.
 
-Ownership here describes functional accountability, not necessarily a final org chart. The goal is to prevent architecture drift while NORA is rebuilt.
+Ownership here describes functional accountability, not necessarily a final org chart. The goal is to prevent architecture drift while NORA evolves from the current software prototype toward pilot readiness.
 
 ## Ownership Model
 
@@ -37,9 +37,9 @@ Each module should have:
 | `device/watchdog` | Device Reliability | Safety, Device | Recovery, heartbeat, restart policy, degraded-mode triggers | Clinical workflow decisions |
 | `device/hardware-sim` | Device Engineering | Demo Engineering | Simulated buttons, power/network/audio conditions | Production patient or device records |
 | `packages/contracts` | Architecture + Platform | Safety, Integration | Shared schemas and examples | Service-specific behavior |
-| `packages/safety-policy` | Safety Engineering | Product, Clinical review | Allowed patient response classes, blocked content rules, broker constraints | UI-specific formatting or persistence concerns |
-| `packages/clinical-rules` | Safety Engineering | Nursing workflow, Product | Deterministic escalation and red-flag rules | Free-form AI generation |
-| `packages/ui` | Frontend Platform | UX, Accessibility | Shared UI primitives and themes | Workflow semantics or policy decisions |
+| `packages/safety-policy` | Safety Engineering | Product, Clinical review | Shared policy notes now; future shared patient-response policy code | UI-specific formatting or persistence concerns |
+| `packages/clinical-rules` | Safety Engineering | Nursing workflow, Product | Shared clinical-rule notes now; future deterministic escalation code | Free-form AI generation |
+| `packages/ui` | Frontend Platform | UX, Accessibility | Future shared UI primitives and themes | Workflow semantics or policy decisions |
 | `docs/` | Document owner by domain | Architecture, Safety, Commercial | Reviewable evidence and implementation constraints | Runtime behavior |
 | `evals/` | Quality + Safety Engineering | Safety, ML, Product | Safety, red-team, multilingual evaluation suites | Product runtime logic |
 | `infra/` | Platform/DevOps | Security, Architecture | Local infra, CI, deployment assets, edge appliance support | Product-level business decisions |
@@ -92,8 +92,8 @@ Non-negotiable rules:
 | Path | Minimum verification |
 | --- | --- |
 | `packages/contracts` | schema validation + example validation |
-| `packages/safety-policy` | unit tests for allowed/blocked responses |
-| `packages/clinical-rules` | unit tests for escalation mapping |
+| `packages/safety-policy` | docs alignment now; unit tests when shared runtime policy code is added |
+| `packages/clinical-rules` | docs alignment now; unit tests when shared rule code is added |
 | `services/edge-ai-safety` | pytest safety scenarios + fail-closed checks |
 | `services/workflow` | workflow lifecycle tests |
 | `services/api` | API tests + migration smoke checks |
@@ -116,8 +116,6 @@ As the repository grows, CODEOWNERS can mirror this document. Until then, every 
 - safety review impact
 - whether the change is commercial-pilot foundation or demo scaffolding
 
-## Exact Next Safe Build Step
+## Current Ownership Guardrail
 
-Ownership is now clear enough to proceed with the next implementation boundary:
-
-Refine deterministic safety-policy and clinical-rules modules, then integrate them through `services/edge-ai-safety` without expanding patient-facing UI scope first.
+When a change crosses module boundaries, update the owned contract or README at the same time. In particular, keep runtime safety behavior synchronized across `services/edge-ai-safety`, `services/workflow`, `services/api`, `packages/message-catalog`, and `evals/`.

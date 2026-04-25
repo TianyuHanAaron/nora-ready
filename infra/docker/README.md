@@ -2,7 +2,7 @@
 
 Container and local development orchestration.
 
-Current Step 8 stack:
+Current local dependency stack:
 
 - PostgreSQL 18.
 - Redis-compatible local queue/cache service using Redis 8.
@@ -35,4 +35,4 @@ make infra-config
 
 If Docker reports that it cannot connect to the daemon, start Docker Desktop and rerun the command.
 
-Application service containers will be added after service code exists.
+Application service containers live in the deployment compose files under `infra/deployment/`; the root Compose stack stays focused on local dependencies.

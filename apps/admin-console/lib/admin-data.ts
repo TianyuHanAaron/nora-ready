@@ -6,7 +6,7 @@ import {
   responseClassCatalog,
   responseClasses,
   supportedLocales,
-} from "../../../packages/message-catalog/dist/src/index.js";
+} from "@nora/message-catalog";
 
 type RuntimeMode = "auto" | "live" | "demo";
 
@@ -153,6 +153,7 @@ export const ADMIN_CONSOLE_QUERY = `
         resourceType
         resourceId
         action
+        knownAction
         outcome
         summary
         safetyImpact
@@ -280,6 +281,7 @@ function buildDemoModel(reason: string): AdminConsoleModel {
           resourceType: "device_assignment",
           resourceId: "NORA-DEMO:WARD-A:401:A",
           action: "admin_bed_config_upserted",
+          knownAction: "admin_bed_config_upserted",
           outcome: "success",
           summary: "Demo bed mapping aligned for pilot rehearsal.",
           safetyImpact: "amber",
@@ -293,6 +295,7 @@ function buildDemoModel(reason: string): AdminConsoleModel {
           resourceType: "message_catalog",
           resourceId: "NORA-DEMO",
           action: "admin_message_catalog_boundary_updated",
+          knownAction: "admin_message_catalog_boundary_updated",
           outcome: "success",
           summary: "Demo governance kept the bedside catalog fixed to approved en-AU templates.",
           safetyImpact: "amber",
@@ -306,6 +309,7 @@ function buildDemoModel(reason: string): AdminConsoleModel {
           resourceType: "response_class_boundary",
           resourceId: "NORA-DEMO",
           action: "admin_response_class_boundary_updated",
+          knownAction: "admin_response_class_boundary_updated",
           outcome: "success",
           summary: "Demo governance kept approved bedside response classes enabled without exposing unrestricted bedside-output tuning.",
           safetyImpact: "amber",

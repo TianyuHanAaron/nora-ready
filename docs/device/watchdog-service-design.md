@@ -6,7 +6,7 @@ Last updated: 2026-04-16
 
 ## Purpose
 
-The Step 18 watchdog is a separate local supervision boundary for the bedside device. It exists to detect local runtime failure, recover targeted components when safe, and escalate visibly when automated recovery stops being trustworthy.
+The watchdog is a separate local supervision boundary for the bedside device. It exists to detect local runtime failure, recover targeted components when safe, and escalate visibly when automated recovery stops being trustworthy.
 
 It is not embedded inside the bedside UI process.
 
@@ -82,7 +82,7 @@ Planned pilot packaging:
 - restart actions implemented through systemd or a narrow launcher script
 - health events forwarded upstream when connectivity is available
 
-## What This Step Does Not Yet Prove
+## What The Current Implementation Does Not Yet Prove
 
 - real GPIO or hardware watchdog timer integration
 - actual browser restart scripts on the target appliance

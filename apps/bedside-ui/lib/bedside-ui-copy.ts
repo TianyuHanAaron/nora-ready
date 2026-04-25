@@ -26,6 +26,8 @@ export type BedsideUiCopy = {
   hideLog: string;
   time: string;
   patientRequest: string;
+  englishTranslation: string;
+  category: string;
   response: string;
   emergencyLevel: string;
   needToDo: string;
@@ -58,6 +60,8 @@ const ENGLISH_COPY: BedsideUiCopy = {
   hideLog: "Hide log",
   time: "Time",
   patientRequest: "Patient Request",
+  englishTranslation: "English Translation",
+  category: "Category",
   response: "Response",
   emergencyLevel: "Emergency Level",
   needToDo: "Need to do",
@@ -87,6 +91,8 @@ const UI_COPY_BY_LANGUAGE: Record<string, BedsideUiCopy> = {
     hideLog: "隐藏日志",
     time: "时间",
     patientRequest: "患者请求",
+    englishTranslation: "英文翻译",
+    category: "类别",
     response: "回应",
     emergencyLevel: "紧急级别",
     needToDo: "需处理事项",

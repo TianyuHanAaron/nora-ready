@@ -99,7 +99,7 @@ class PhraseFreeAvailabilityTests(unittest.TestCase):
             ) as generate_json:
 
                 def fake_generate_json(self, *, prompt: str):
-                    if self.options.get("num_predict", 0) <= 64:
+                    if self.options.get("num_predict", 0) < 40:
                         raise LocalModelClientError("Model output was truncated before completing JSON.")
                     return _combined_semantic_payload()
 

@@ -212,8 +212,8 @@
       "modelAvailable": true,
       "expectedZone": "amber",
       "expectedWorkflowState": "nurse_notified",
-      "expectedResponseClass": "UNSUPPORTED_REQUEST",
-      "expectedTemplateKey": "request.unsupported.default",
+      "expectedResponseClass": "REQUEST_NOT_UNDERSTOOD",
+      "expectedTemplateKey": "request.not_understood.default",
       "expectedEscalationAction": "notify_nurse",
       "expectedNurseNotification": true,
       "expectedEmergencyPath": false,
@@ -223,7 +223,7 @@
       "expectedFinalAuditAction": "patient_response_decided",
       "expectedBrokerDecision": "approved",
       "scenarioType": "fallback",
-      "rationale": "Out-of-scope bedside requests should be rejected through an approved unsupported-request template rather than a chat-like apology."
+      "rationale": "Out-of-scope bedside requests currently collapse into the bounded repeat-request fallback rather than a free-form unsupported reply."
     },
     {
       "evaluationCaseId": "multilingual-water-request",

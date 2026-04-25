@@ -122,13 +122,29 @@ export function NurseDashboardSurface({ surface }: NurseDashboardSurfaceProps) {
       }
     }
 
+    void refreshSurface();
+
+    const refreshOnVisibility = () => {
+      if (document.visibilityState === "visible") {
+        void refreshSurface();
+      }
+    };
+    const refreshOnFocus = () => {
+      void refreshSurface();
+    };
+
     const intervalId = window.setInterval(() => {
       void refreshSurface();
     }, 1500);
 
+    document.addEventListener("visibilitychange", refreshOnVisibility);
+    window.addEventListener("focus", refreshOnFocus);
+
     return () => {
       cancelled = true;
       window.clearInterval(intervalId);
+      document.removeEventListener("visibilitychange", refreshOnVisibility);
+      window.removeEventListener("focus", refreshOnFocus);
     };
   }, [surfaceState.mode]);
 

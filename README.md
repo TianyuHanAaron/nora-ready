@@ -28,7 +28,7 @@ Binding product constraints live in:
 
 ## Start Here
 
-- New to the repo: [docs/BEGINNER-GUIDE.md](docs/BEGINNER-GUIDE.md)
+- New to the repo: [BEGINNER-GUIDE.md](BEGINNER-GUIDE.md)
 - Contributor setup: [DEVELOPER-SETUP.md](DEVELOPER-SETUP.md)
 - Repo navigation: [REPO-GUIDE.md](REPO-GUIDE.md)
 - Documentation map: [docs/README.md](docs/README.md)
@@ -130,7 +130,7 @@ docker compose up -d postgres redis
 pnpm contracts:validate
 ```
 
-Then follow [docs/BEGINNER-GUIDE.md](docs/BEGINNER-GUIDE.md) for:
+Then follow [BEGINNER-GUIDE.md](BEGINNER-GUIDE.md) for:
 
 - installing and pulling Gemma 4 through Ollama
 - filling `.env`

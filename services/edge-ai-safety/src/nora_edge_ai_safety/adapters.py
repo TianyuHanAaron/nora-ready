@@ -1,8 +1,10 @@
 from __future__ import annotations
 
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, field
 from importlib.util import find_spec
 from pathlib import Path
+from shutil import copytree
+from tempfile import TemporaryDirectory
 from typing import Any
 
 from .models import NemoOrchestration
@@ -62,6 +64,9 @@ class AdapterStatus:
 class OptionalNemoGuardrailsAdapter:
     config_path: Path = NEMO_CONFIG_DIR
     invoke_runtime: bool = False
+    runtimeModelEngine: str | None = None
+    runtimeModelName: str | None = None
+    runtimeModelParameters: dict[str, Any] = field(default_factory=dict)
 
     def orchestrate(
         self,
@@ -122,21 +127,53 @@ class OptionalNemoGuardrailsAdapter:
     def is_available(self) -> bool:
         return find_spec("nemoguardrails") is not None
 
+    def _runtime_model_config(self) -> dict[str, Any] | None:
+        if not self.runtimeModelName:
+            return None
+        return {
+            "type": "main",
+            "engine": self.runtimeModelEngine or "ollama",
+            "model": self.runtimeModelName,
+            "parameters": dict(self.runtimeModelParameters),
+        }
+
+    def _materialize_runtime_config_dir(self, temp_root: Path) -> Path:
+        import yaml
+
+        target_dir = temp_root / self.config_path.name
+        copytree(self.config_path, target_dir, dirs_exist_ok=True)
+
+        config_file = target_dir / "config.yml"
+        config = yaml.safe_load(config_file.read_text()) or {}
+        runtime_model = self._runtime_model_config()
+        if runtime_model is not None:
+            config["models"] = [runtime_model]
+        config_file.write_text(yaml.safe_dump(config, sort_keys=False))
+        return target_dir
+
     def _try_runtime_call(self, message: str) -> tuple[str, str | None, list[str]]:
         try:
             from nemoguardrails import LLMRails, RailsConfig  # type: ignore
 
-            rails_config = RailsConfig.from_path(str(self.config_path))
-            rails = LLMRails(rails_config)
-            generate = getattr(rails, "generate", None)
-            if callable(generate):
-                generate(messages=[{"role": "user", "content": message}])
-                return "active", None, ["NeMo runtime invocation succeeded"]
-            return (
-                "runtime-unavailable",
-                "LLMRails.generate not available in installed nemoguardrails package",
-                ["NeMo package was installed but runtime entrypoint was unavailable"],
-            )
+            with TemporaryDirectory() as temp_root:
+                runtime_config_dir = self._materialize_runtime_config_dir(Path(temp_root))
+                rails_config = RailsConfig.from_path(str(runtime_config_dir))
+                rails = LLMRails(rails_config)
+                generate = getattr(rails, "generate", None)
+                if callable(generate):
+                    generate(messages=[{"role": "user", "content": message}])
+                    runtime_notes = ["NeMo runtime invocation succeeded"]
+                    runtime_model = self._runtime_model_config()
+                    if runtime_model is not None:
+                        runtime_notes.append(
+                            f"runtime_model:{runtime_model['engine']}/{runtime_model['model']}"
+                        )
+                    return "active", None, runtime_notes
+                return (
+                    "runtime-unavailable",
+                    "LLMRails.generate not available in installed nemoguardrails package",
+                    ["NeMo package was installed but runtime entrypoint was unavailable"],
+                )
         except Exception as exc:  # pragma: no cover - exercised only when NeMo is installed
             return (
                 "runtime-error",

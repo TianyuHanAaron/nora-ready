@@ -4,7 +4,7 @@ Documentation in this repo is product evidence, not decoration.
 
 ## Start Here
 
-- Beginner setup and local run guide: `BEGINNER-GUIDE.md`
+- Beginner setup and local run guide: `../BEGINNER-GUIDE.md`
 - Contributor setup: `../DEVELOPER-SETUP.md`
 - Repo map: `../REPO-GUIDE.md`
 

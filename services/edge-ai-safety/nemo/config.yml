@@ -1,4 +1,10 @@
-models: []
+models:
+  - type: main
+    engine: ollama
+    model: gemma4:e4b
+    parameters:
+      base_url: http://127.0.0.1:11434
+      temperature: 0
 
 instructions:
   - type: general
@@ -44,7 +50,6 @@ nora_policy:
     - EMERGENCY_ESCALATED
     - DEGRADED_MODE
     - REQUEST_NOT_UNDERSTOOD
-    - UNSUPPORTED_REQUEST
   allowed_actions:
     - create_structured_request
     - notify_nurse

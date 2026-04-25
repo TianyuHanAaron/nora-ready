@@ -109,7 +109,7 @@ These events are displayed in the admin console as recent configuration changes 
 
 ## Auditability Rules
 
-Current rules for Step 21:
+Current auditability rules:
 
 1. No successful configuration mutation should happen without an authenticated operator actor.
 2. The operator identity associated with the mutation must be included in the audit record.
@@ -180,9 +180,9 @@ The following gaps remain before pilot-grade compliance confidence is strong:
 - no dedicated user directory or role provisioning UI exists yet
 - no second-person approval step exists yet for message catalog or response class changes
 
-## Minimum Acceptance For This Step
+## Minimum Acceptance For The Current Admin Boundary
 
-Step 21 is considered met when:
+The current admin boundary is acceptable when:
 
 - admin functionality is separate from patient-facing surfaces
 - critical pilot configuration paths are present

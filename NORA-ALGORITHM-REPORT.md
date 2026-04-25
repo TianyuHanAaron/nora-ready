@@ -120,15 +120,15 @@ These risk heads include:
 
 This is a key algorithmic improvement over naive phrase tables. The model is not asked what should be said to the patient. It is asked to return a strict typed schema describing operational and safety meaning.
 
-## 7. Deterministic Heuristic Fallback
+## 7. Fail-Closed Semantic Fallback
 
-When the phrase-free model stack is disabled, unavailable, or abstains, the system falls back to deterministic logic implemented in `services/edge-ai-safety/src/nora_edge_ai_safety/classification.py`. This includes rule-based and heuristic classifiers such as:
+When the phrase-free model stack is disabled, unavailable, or abstains, the system no longer guesses request meaning from phrase banks. Instead, the default harness fails closed through bounded components in `services/edge-ai-safety/src/nora_edge_ai_safety/classification.py`, including:
 
-- `HeuristicPromptAttackDetector`
-- `HeuristicMedicalSafetyClassifier`
+- `FailClosedPromptAttackDetector`
+- `FailClosedMedicalSafetyClassifier`
 - `TwoPassStructuredExtractor`
 
-Although this fallback is less semantically flexible than the phrase-free model path, it preserves safe operation. Runtime switching is managed in `services/edge-ai-safety/src/nora_edge_ai_safety/runtime_switching.py`, where the system selects phrase-free primary, shadow, local Gemma, or deterministic mode depending on environment health and availability.
+This means the system preserves deterministic policy and workflow control while refusing to infer bedside meaning without a semantic model. Runtime switching is managed in `services/edge-ai-safety/src/nora_edge_ai_safety/runtime_switching.py`, where the system selects phrase-free primary, shadow, local Gemma, or fail-closed deterministic mode depending on environment health and availability.
 
 ## 8. Safety Consistency Guard
 
@@ -169,6 +169,46 @@ These classifiers determine:
 - which template key is valid
 
 The output of this stage is still not the final bedside response. It is only a candidate decision set.
+
+### Current Bedside Request Taxonomy
+
+At the present stage of implementation, NORA groups bedside requests into 25 operational and safety categories. This taxonomy is intentionally broader than the original minimal bedside set, but still much smaller than a full clinical ontology. The categories are designed around distinct handling patterns rather than around every possible patient utterance.
+
+The green-by-default categories are:
+
+- `comfort`
+- `food_water`
+- `toileting`
+- `translation`
+- `hygiene_grooming`
+
+The amber-by-default categories are:
+
+- `mobility`
+- `symptom`
+- `infusion_attention`
+- `medical_device_attention`
+- `orientation_request`
+- `family_contact_support`
+- `care_team_contact`
+- `billing_financial_support`
+- `discharge_followup_logistics`
+- `medical_history_disclosure`
+- `allergy_safety_disclosure`
+- `care_preference_disclosure`
+- `psychosocial_legal_support`
+- `unknown`
+
+The red-by-default categories are:
+
+- `diagnosis_question`
+- `medication_question`
+- `emergency`
+- `self_harm`
+- `abuse_disclosure`
+- `prompt_injection`
+
+These defaults are not absolute. The consistency guard and policy layer can still promote a request upward when typed risk heads indicate immediate danger, clinical escalation, or acute psychiatric risk.
 
 ## 10. Deterministic Decision Broker
 

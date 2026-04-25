@@ -21,5 +21,5 @@ Prototype deployment shape:
 - systemd service for a local browser launcher
 - optional local reverse proxy if bedside UI assets are served from the device
 
-Next steps:
-- Add an actual kiosk launch script and systemd unit templates once bedside UI runtime assumptions are finalized.
+Current hardening focus:
+- Add an actual kiosk launch script and systemd unit templates for the bedside UI runtime.

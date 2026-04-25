@@ -4,9 +4,9 @@ Status: Draft v0.1
 Owner: Infrastructure and Engineering  
 Last updated: 2026-04-15
 
-This document defines the Step 8 local development infrastructure for NORA.
+This document defines the current local development infrastructure for NORA.
 
-Step 22 adds separate executable deployment bundles under `infra/deployment/` for:
+Separate executable deployment bundles live under `infra/deployment/` for:
 
 - demo packaging
 - pilot staging packaging
@@ -14,14 +14,14 @@ Step 22 adds separate executable deployment bundles under `infra/deployment/` fo
 
 ## Purpose
 
-The local stack provides durable dependencies before application services exist:
+The local stack provides durable dependencies for local application and service development:
 
 - PostgreSQL for durable state, audit metadata, and transactional outbox.
 - Redis-compatible service for queue/cache/locks.
 - Optional Adminer for local database inspection.
 - Optional Mailpit for future notification testing.
 
-Application containers are handled separately in Step 22 deployment assets under `infra/deployment/`.
+Application containers are handled separately in deployment assets under `infra/deployment/`.
 
 ## Files
 
@@ -89,7 +89,8 @@ make infra-clean
 
 | Service | Port | Purpose |
 | --- | --- | --- |
-| PostgreSQL | `5432` | Durable local database |
+| PostgreSQL host port | `55432` | Durable local database exposed by the repo Compose stack |
+| PostgreSQL container port | `5432` | PostgreSQL port inside the Compose network |
 | Redis | `6379` | Queue/cache/locks |
 | Adminer | `8080` | Optional database browser |
 | Mailpit SMTP | `1025` | Optional local email capture |
@@ -117,18 +118,13 @@ Rules:
 
 ## Current Limits
 
-This step does not yet define:
+The root `compose.yaml` remains the lightweight dependency stack for local engineering. Full deployable service bundles now live under `infra/deployment/`.
 
-- API service container.
-- Workflow service container.
-- Edge AI safety container.
-- NORA Bridge container.
-- Integration simulator container.
-- Web app containers.
-- Migrations.
-- Seed data.
+Current local limits:
 
-Those are added in later steps after service code exists. The root `compose.yaml` remains the lightweight dependency stack for local engineering, while full deployable bundles now live under `infra/deployment/`.
+- Python edge AI safety is run as a local process for development rather than a production image.
+- Operator tokens are still minted locally or injected through environment variables.
+- Site-specific ingress, secret stores, and physical device smoke tests are outside the root Compose stack.
 
 ## Troubleshooting
 

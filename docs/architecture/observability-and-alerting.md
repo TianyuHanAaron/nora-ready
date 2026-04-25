@@ -6,7 +6,7 @@ Last updated: 2026-04-16
 
 ## Purpose
 
-Step 22 adds the minimum observability layer needed for serious demo and pilot review. The goal is not a full observability platform. The goal is to make NORA easier to build, validate, diagnose, and recover without weakening the safety boundary.
+The current observability layer covers the minimum signals needed for serious demo and pilot review. The goal is not a full observability platform. The goal is to make NORA easier to build, validate, diagnose, and recover without weakening the safety boundary.
 
 ## Operational principles
 

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { TASK_PRIORITIES } from "@nora/workflow";
 
 import type { AuditEvent, BridgeCommand, BridgeDeliveryResult, NurseTask } from "./types.js";
 
@@ -57,7 +58,7 @@ export const nurseTaskSchema = z
     wardId: z.string().min(1),
     roomId: z.string().min(1),
     bedId: z.string().min(1),
-    priority: z.enum(["p1_critical", "p2_urgent", "p3_routine", "p4_self_service"]),
+    priority: z.enum(TASK_PRIORITIES),
     zone: z.enum(["green", "amber", "red"]),
     status: z.enum([
       "new",

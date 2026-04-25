@@ -31,7 +31,7 @@ Recovery ladder:
 4. If the OS becomes unstable, rely on systemd or hardware watchdog timer for full reboot.
 5. On reboot, restore buffered events and re-register device identity before returning to healthy state.
 
-Next steps:
+Current hardening focus:
 - Add concrete heartbeat emitters from the bedside UI and `nora-agent`.
 - Add systemd service units and hardware watchdog timer integration.
 - Replace in-memory spool assumptions with a durable encrypted spool before pilot hardware testing.

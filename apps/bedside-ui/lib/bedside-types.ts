@@ -1,9 +1,14 @@
 import type { ResponseClass, TemplateKey } from "@nora/message-catalog";
+import type {
+  RequestCategory,
+  TaskPriority,
+} from "../../../services/workflow/src/types";
 
 import type { ScenarioPack } from "./scenario-pack";
 
 export type ApprovedResponseClass = ResponseClass;
 export type BedsideTranslationStatus = "ready" | "pending" | "unavailable";
+export type BedsideTranslationSource = "preview" | "submit_fallback" | "none";
 
 export type InteractionState =
   | "idle"
@@ -27,6 +32,7 @@ export type DeviceMode =
   | "emergency_local_fallback";
 
 export type ZoneKey = "green" | "amber" | "red";
+export type BedsideRequestCategory = RequestCategory;
 
 export type BedsideAssignment = {
   deviceId: string;
@@ -41,6 +47,7 @@ export type BedsideSubmissionInput = {
   translatedEnglishText?: string;
   sourceLanguage?: string;
   translationStatus?: BedsideTranslationStatus;
+  translationSource?: BedsideTranslationSource;
   locale: string;
   inputMode: "touch" | "text" | "voice" | "hardware_button" | "emergency_button";
   isEmergencyIntent: boolean;
@@ -56,9 +63,14 @@ export type BedsideSubmissionResult = {
   displayText: string;
   speechText?: string | null;
   zone: ZoneKey;
-  priority: string;
+  requestCategory?: BedsideRequestCategory;
+  priority: TaskPriority;
   note: string;
   correlationId: string;
+  translatedEnglishText?: string;
+  sourceLanguage?: string;
+  translationStatus?: BedsideTranslationStatus;
+  translationSource?: BedsideTranslationSource;
   bedsideRequestId?: string;
   nurseTaskId?: string;
 };

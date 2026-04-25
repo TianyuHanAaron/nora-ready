@@ -1,6 +1,17 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import type { ResponseClass, SupportedLocale } from "@nora/message-catalog";
+import {
+  DEVICE_STATUSES,
+  INTEGRATION_ADAPTER_MODES,
+  INTEGRATION_FALLBACK_MODES,
+} from "../../../services/api/src/domain/models";
+import type {
+  DeviceStatus,
+  IntegrationAdapterMode,
+  IntegrationFallbackMode,
+} from "../../../services/api/src/domain/models";
 
 import type {
   AdminConsoleModel,
@@ -13,6 +24,40 @@ import type {
 
 type AdminConsoleSurfaceProps = {
   model: AdminConsoleModel;
+};
+
+type FacilityFormState = {
+  organizationCode: string;
+  organizationName: string;
+  wardCode: string;
+  wardName: string;
+  roomNumber: string;
+  bedLabel: string;
+  deviceSerialNumber: string;
+  firmwareVersion: string;
+  deviceStatus: DeviceStatus;
+};
+
+type IntegrationFormState = {
+  organizationCode: string;
+  adapterKey: string;
+  displayName: string;
+  adapterType: string;
+  mode: IntegrationAdapterMode;
+  enabled: boolean;
+  endpointUrl: string;
+  secretRef: string;
+  notes: string;
+};
+
+type PolicyFormState = {
+  organizationCode: string;
+  translationEnabled: boolean;
+  voiceInputEnabled: boolean;
+  clarifierLimit: number;
+  enabledLocales: SupportedLocale[];
+  enabledResponseClasses: ResponseClass[];
+  integrationFallbackMode: IntegrationFallbackMode;
 };
 
 function formatTime(value: string | null | undefined) {
@@ -35,14 +80,43 @@ function humanize(value: string) {
   return value.replaceAll("_", " ");
 }
 
+function normalizeAuditActorType(value: string | null | undefined): AuditEvent["actorType"] {
+  switch (value) {
+    case "staff":
+    case "admin":
+    case "service":
+    case "device":
+    case "system":
+      return value;
+    default:
+      return "admin";
+  }
+}
+
+function isDeviceStatus(value: string): value is DeviceStatus {
+  return DEVICE_STATUSES.includes(value as DeviceStatus);
+}
+
+function isIntegrationAdapterMode(value: string): value is IntegrationAdapterMode {
+  return INTEGRATION_ADAPTER_MODES.includes(value as IntegrationAdapterMode);
+}
+
+function isIntegrationFallbackMode(value: string): value is IntegrationFallbackMode {
+  return INTEGRATION_FALLBACK_MODES.includes(value as IntegrationFallbackMode);
+}
+
+function normalizeDeviceStatusForForm(value: string | null | undefined): DeviceStatus {
+  return value && isDeviceStatus(value) ? value : "online";
+}
+
 function createLocalAuditEvent(
   model: AdminConsoleModel,
   details: {
-    action: string;
+    action: NonNullable<AuditEvent["knownAction"]>;
     summary: string;
-    resourceType: string;
+    resourceType: AuditEvent["resourceType"];
     resourceId: string;
-    safetyImpact?: string;
+    safetyImpact?: AuditEvent["safetyImpact"];
   },
 ): AuditEvent {
   const fallbackId = `local-${Date.now()}-${Math.random().toString(16).slice(2)}`;
@@ -53,11 +127,12 @@ function createLocalAuditEvent(
         ? crypto.randomUUID()
         : fallbackId,
     occurredAt: new Date().toISOString(),
-    actorType: model.viewerAccess?.actorType ?? "admin",
+    actorType: normalizeAuditActorType(model.viewerAccess?.actorType),
     actorId: model.viewerAccess?.actorId ?? "unknown-admin",
     resourceType: details.resourceType,
     resourceId: details.resourceId,
     action: details.action,
+    knownAction: details.action,
     outcome: "success",
     summary: details.summary,
     safetyImpact: details.safetyImpact ?? "amber",
@@ -87,7 +162,7 @@ export function AdminConsoleSurface({ model }: AdminConsoleSurfaceProps) {
     snapshot.facilities[0]?.organizationName ?? "NORA Demo Hospital";
   const defaultWardName = snapshot.facilities[0]?.wardName ?? "Ward A";
 
-  const [facilityForm, setFacilityForm] = useState({
+  const [facilityForm, setFacilityForm] = useState<FacilityFormState>({
     organizationCode: defaultOrganizationCode,
     organizationName: defaultOrganizationName,
     wardCode: defaultWardCode,
@@ -96,10 +171,10 @@ export function AdminConsoleSurface({ model }: AdminConsoleSurfaceProps) {
     bedLabel: snapshot.facilities[0]?.bedLabel ?? "A",
     deviceSerialNumber: snapshot.facilities[0]?.deviceSerialNumber ?? "NORA-DEMO-401-A",
     firmwareVersion: snapshot.facilities[0]?.firmwareVersion ?? "pilot-0.1.0",
-    deviceStatus: snapshot.facilities[0]?.deviceStatus ?? "online",
+    deviceStatus: normalizeDeviceStatusForForm(snapshot.facilities[0]?.deviceStatus),
   });
 
-  const [integrationForm, setIntegrationForm] = useState({
+  const [integrationForm, setIntegrationForm] = useState<IntegrationFormState>({
     organizationCode: defaultOrganizationCode,
     adapterKey: snapshot.integrations[0]?.adapterKey ?? "bridge-simulator",
     displayName: snapshot.integrations[0]?.displayName ?? "Bridge Simulator",
@@ -114,7 +189,7 @@ export function AdminConsoleSurface({ model }: AdminConsoleSurfaceProps) {
       "Pilot-safe adapter boundary for simulator or approved webhook rollout.",
   });
 
-  const [policyForm, setPolicyForm] = useState({
+  const [policyForm, setPolicyForm] = useState<PolicyFormState>({
     organizationCode: defaultOrganizationCode,
     translationEnabled: snapshot.policyBoundary?.translationEnabled ?? true,
     voiceInputEnabled: snapshot.policyBoundary?.voiceInputEnabled ?? false,
@@ -171,7 +246,7 @@ export function AdminConsoleSurface({ model }: AdminConsoleSurfaceProps) {
     return json;
   }
 
-  function toggleLocale(locale: string) {
+  function toggleLocale(locale: SupportedLocale) {
     setPolicyForm((current) => {
       const enabledLocales = current.enabledLocales.includes(locale)
         ? current.enabledLocales.filter((item) => item !== locale)
@@ -184,7 +259,7 @@ export function AdminConsoleSurface({ model }: AdminConsoleSurfaceProps) {
     });
   }
 
-  function toggleResponseClass(responseClass: string, required: boolean) {
+  function toggleResponseClass(responseClass: ResponseClass, required: boolean) {
     if (required) {
       return;
     }
@@ -532,17 +607,23 @@ export function AdminConsoleSurface({ model }: AdminConsoleSurfaceProps) {
                   <span>Device status</span>
                   <select
                     value={facilityForm.deviceStatus}
-                    onChange={(event) =>
+                    onChange={(event) => {
+                      const nextValue = event.target.value;
+                      if (!isDeviceStatus(nextValue)) {
+                        return;
+                      }
+
                       setFacilityForm((current) => ({
                         ...current,
-                        deviceStatus: event.target.value,
-                      }))
-                    }
+                        deviceStatus: nextValue,
+                      }));
+                    }}
                   >
-                    <option value="online">online</option>
-                    <option value="degraded">degraded</option>
-                    <option value="offline">offline</option>
-                    <option value="maintenance">maintenance</option>
+                    {DEVICE_STATUSES.map((status) => (
+                      <option key={status} value={status}>
+                        {status}
+                      </option>
+                    ))}
                   </select>
                 </label>
               </fieldset>
@@ -649,16 +730,23 @@ export function AdminConsoleSurface({ model }: AdminConsoleSurfaceProps) {
                   <span>Mode</span>
                   <select
                     value={integrationForm.mode}
-                    onChange={(event) =>
+                    onChange={(event) => {
+                      const nextValue = event.target.value;
+                      if (!isIntegrationAdapterMode(nextValue)) {
+                        return;
+                      }
+
                       setIntegrationForm((current) => ({
                         ...current,
-                        mode: event.target.value,
-                      }))
-                    }
+                        mode: nextValue,
+                      }));
+                    }}
                   >
-                    <option value="simulator">simulator</option>
-                    <option value="webhook">webhook</option>
-                    <option value="manual_export">manual_export</option>
+                    {INTEGRATION_ADAPTER_MODES.map((mode) => (
+                      <option key={mode} value={mode}>
+                        {mode}
+                      </option>
+                    ))}
                   </select>
                 </label>
                 <label className="field">
@@ -797,16 +885,23 @@ export function AdminConsoleSurface({ model }: AdminConsoleSurfaceProps) {
                   <span>Integration fallback</span>
                   <select
                     value={policyForm.integrationFallbackMode}
-                    onChange={(event) =>
+                    onChange={(event) => {
+                      const nextValue = event.target.value;
+                      if (!isIntegrationFallbackMode(nextValue)) {
+                        return;
+                      }
+
                       setPolicyForm((current) => ({
                         ...current,
-                        integrationFallbackMode: event.target.value,
-                      }))
-                    }
+                        integrationFallbackMode: nextValue,
+                      }));
+                    }}
                   >
-                    <option value="manual_export">manual_export</option>
-                    <option value="webhook">webhook</option>
-                    <option value="bridge_simulator">bridge_simulator</option>
+                    {INTEGRATION_FALLBACK_MODES.map((mode) => (
+                      <option key={mode} value={mode}>
+                        {mode}
+                      </option>
+                    ))}
                   </select>
                 </label>
                 <label className="field checkbox-field">

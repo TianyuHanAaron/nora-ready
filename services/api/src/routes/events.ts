@@ -118,6 +118,7 @@ export function registerEventRoutes(
         bedsideRequestId: result.bedsideRequestId,
         nurseTaskId: result.nurseTaskId,
         zone: result.zone,
+        requestCategory: result.requestCategory,
         priority: result.priority,
         requestState: result.requestState,
         responseClass: result.responseClass,

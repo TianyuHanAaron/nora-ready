@@ -1,9 +1,10 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { startTransition, useEffect, useRef, useState } from "react";
 import { resolveMessageTemplate } from "@nora/message-catalog";
 
 import { buildBedsideLogEntry, type BedsideLogEntry } from "../lib/bedside-session-log";
+import { resolveLogEnglishTranslation } from "../lib/log-translation-backfill";
 import {
   DEFAULT_BEDSIDE_LANGUAGE,
   POPULAR_BEDSIDE_LANGUAGES,
@@ -207,15 +208,53 @@ export function BedsideExperience({ model }: BedsideExperienceProps) {
   function appendLogEntry(
     requestText: string,
     nextResult: BedsideSubmissionResult,
+    sourceLanguage?: string,
     translatedEnglishText?: string,
   ) {
     const entry = buildBedsideLogEntry({
       timestamp: new Date().toISOString(),
       requestText,
+      ...(sourceLanguage ? { sourceLanguage } : {}),
       ...(translatedEnglishText ? { translatedEnglishText } : {}),
       result: nextResult,
     });
     setSessionLog((current) => clampLog([entry, ...current]));
+    return entry.id;
+  }
+
+  function updateLogEntryTranslation(entryId: string, translatedEnglishText: string) {
+    startTransition(() => {
+      setSessionLog((current) =>
+        current.map((entry) =>
+          entry.id === entryId
+            ? {
+                ...entry,
+                englishTranslation: translatedEnglishText,
+              }
+            : entry,
+        ),
+      );
+    });
+  }
+
+  function backfillLogEntryTranslation(options: {
+    entryId: string;
+    requestText: string;
+    sourceLanguage?: string | undefined;
+    translatedEnglishText?: string | undefined;
+    allowNetworkBackfill?: boolean | undefined;
+  }) {
+    void resolveLogEnglishTranslation({
+      requestText: options.requestText,
+      sourceLanguage: options.sourceLanguage,
+      translatedEnglishText: options.translatedEnglishText,
+      allowNetworkBackfill: options.allowNetworkBackfill,
+    }).then((resolvedTranslation) => {
+      if (!resolvedTranslation) {
+        return;
+      }
+      updateLogEntryTranslation(options.entryId, resolvedTranslation);
+    });
   }
 
   async function submitInput(input: BedsideSubmissionInput) {
@@ -250,7 +289,21 @@ export function BedsideExperience({ model }: BedsideExperienceProps) {
           ? "Emergency submitted automatically."
           : "Request submitted successfully.",
       );
-      appendLogEntry(requestText, normalized, input.translatedEnglishText);
+      const entryId = appendLogEntry(
+        requestText,
+        normalized,
+        input.sourceLanguage,
+        input.translatedEnglishText,
+      );
+      backfillLogEntryTranslation({
+        entryId,
+        requestText,
+        sourceLanguage: input.sourceLanguage,
+        translatedEnglishText:
+          input.translatedEnglishText || normalized.translatedEnglishText,
+        allowNetworkBackfill:
+          normalized.source === "live_api" && normalized.responseClass !== "DEGRADED_MODE",
+      });
       if (!input.isEmergencyIntent && normalized.source === "live_api") {
         setDraft("");
         setRequestMode("text");
@@ -285,7 +338,19 @@ export function BedsideExperience({ model }: BedsideExperienceProps) {
           ? "Emergency request used the local fallback path."
           : "Request used the local fallback path.",
       );
-      appendLogEntry(requestText, fallbackResult, input.translatedEnglishText);
+      const entryId = appendLogEntry(
+        requestText,
+        fallbackResult,
+        input.sourceLanguage,
+        input.translatedEnglishText,
+      );
+      backfillLogEntryTranslation({
+        entryId,
+        requestText,
+        sourceLanguage: input.sourceLanguage,
+        translatedEnglishText: input.translatedEnglishText,
+        allowNetworkBackfill: false,
+      });
     } finally {
       setIsSubmitting(false);
     }
@@ -641,6 +706,8 @@ export function BedsideExperience({ model }: BedsideExperienceProps) {
                   <tr>
                     <th>{uiCopy.time}</th>
                     <th>{uiCopy.patientRequest}</th>
+                    <th>{uiCopy.englishTranslation}</th>
+                    <th>{uiCopy.category}</th>
                     <th>{uiCopy.response}</th>
                     <th>{uiCopy.emergencyLevel}</th>
                     <th>{uiCopy.needToDo}</th>
@@ -649,7 +716,7 @@ export function BedsideExperience({ model }: BedsideExperienceProps) {
                 <tbody>
                   {sessionLog.length === 0 ? (
                     <tr>
-                      <td className="log-empty" colSpan={5}>
+                      <td className="log-empty" colSpan={7}>
                         {uiCopy.noLogEntries}
                       </td>
                     </tr>
@@ -658,6 +725,8 @@ export function BedsideExperience({ model }: BedsideExperienceProps) {
                       <tr key={entry.id}>
                         <td>{entry.timestamp}</td>
                         <td>{entry.patientRequest}</td>
+                        <td>{entry.englishTranslation}</td>
+                        <td>{entry.category}</td>
                         <td>{entry.response}</td>
                         <td>
                           <span className={`log-level-pill ${entry.emergencyLevel}`}>

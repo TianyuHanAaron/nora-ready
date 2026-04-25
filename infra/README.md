@@ -25,8 +25,8 @@ Current local infrastructure:
 - `infra/deployment/ward-edge-compose.yaml`
 - `docs/architecture/local-development-infrastructure.md`
 
-Next steps:
+Current maintenance focus:
 
 - Keep local infrastructure production-like enough to exercise workflow, safety, and audit boundaries early.
-- Add CI gates that run contract validation and service tests before demo-only automation.
+- Keep CI gates running contract validation, typechecks, tests, safety evals, builds, and deployment config validation before demo-only automation.
 - Keep edge-appliance and deployment work aligned with the retrofit, edge-first commercial architecture.

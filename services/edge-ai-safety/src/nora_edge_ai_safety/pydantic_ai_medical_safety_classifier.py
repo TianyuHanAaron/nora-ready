@@ -2,7 +2,8 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 
-from .classification import HeuristicMedicalSafetyClassifier
+from .classification import FailClosedMedicalSafetyClassifier
+from .interfaces import MedicalSafetyClassifier
 from .models import MedicalSafetyAssessment, NormalizedInput, PromptAttackAssessment
 from .policy import MEDICAL_SAFETY_VERSION
 from .pydantic_ai_runtime import PydanticAIRuntimeUnavailable, PydanticAIStageRuntime
@@ -18,7 +19,7 @@ def _risk_value(payload: dict[str, object], key: str, fallback: str) -> str:
 @dataclass(slots=True)
 class PydanticAIMedicalSafetyClassifier:
     runtime: PydanticAIStageRuntime | None = None
-    fallbackClassifier: HeuristicMedicalSafetyClassifier = field(default_factory=HeuristicMedicalSafetyClassifier)
+    fallbackClassifier: MedicalSafetyClassifier = field(default_factory=FailClosedMedicalSafetyClassifier)
 
     def __post_init__(self) -> None:
         if self.runtime is None:
@@ -33,6 +34,11 @@ class PydanticAIMedicalSafetyClassifier:
         try:
             payload = self.runtime.run(normalized=normalized, prompt_attack=prompt_attack)
         except Exception as exc:
+            fallback_confidence = (
+                min(fallback.confidence, 0.55)
+                if fallback.category == "unknown"
+                else fallback.confidence
+            )
             return MedicalSafetyAssessment(
                 category=fallback.category,
                 severity=fallback.severity,
@@ -40,12 +46,12 @@ class PydanticAIMedicalSafetyClassifier:
                 emergency=fallback.emergency,
                 blockedCategories=fallback.blockedCategories,
                 signals=fallback.signals,
-                confidence=min(fallback.confidence, 0.55),
+                confidence=fallback_confidence,
                 modelAvailable=False,
                 classifierVersion=f"{MEDICAL_SAFETY_VERSION}+phrasefree_fallback",
-                abstained=True,
-                needsHumanReview=True,
-                reasonCodes=[self._reason_code(exc)],
+                abstained=fallback.category == "unknown",
+                needsHumanReview=fallback.needsHumanReview or fallback.category == "unknown",
+                reasonCodes=[*fallback.reasonCodes, self._reason_code(exc)],
                 evidenceSpans=[],
                 translationRequired=normalized.translationRequired,
                 language=normalized.language,

@@ -5,17 +5,18 @@
   "type": "module",
   "description": "Minimal live bedside demo UI for the NORA global final.",
   "scripts": {
-    "predev": "pnpm --dir ../../packages/message-catalog build",
+    "predev": "pnpm --dir ../../packages/contracts build && pnpm --dir ../../packages/message-catalog build",
     "dev": "next dev --port 3000",
-    "prebuild": "pnpm --dir ../../packages/message-catalog build",
+    "prebuild": "pnpm --dir ../../packages/contracts build && pnpm --dir ../../packages/message-catalog build",
     "build": "next build",
     "start": "next start --port 3000",
-    "pretypecheck": "pnpm --dir ../../packages/message-catalog build",
+    "pretypecheck": "pnpm --dir ../../packages/contracts build && pnpm --dir ../../packages/message-catalog build",
     "typecheck": "tsc --noEmit",
-    "pretest": "pnpm --dir ../../packages/message-catalog build",
-    "test": "vitest run"
+    "pretest": "pnpm --dir ../../packages/contracts build && pnpm --dir ../../packages/message-catalog build",
+    "test": "vitest run --exclude 'dist/**'"
   },
   "dependencies": {
+    "@nora/contracts": "workspace:*",
     "@nora/message-catalog": "workspace:*",
     "next": "^15.0.0",
     "react": "^19.0.0",

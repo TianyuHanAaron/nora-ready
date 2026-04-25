@@ -1,10 +1,14 @@
 import { NextResponse } from "next/server";
 
-import { buildTranslationPreview } from "../../../lib/translation-preview";
+import {
+  buildTranslationPreview,
+  prewarmTranslationRuntime,
+} from "../../../lib/translation-preview";
 
 type TranslationPreviewRequest = {
   text?: string;
   sourceLanguage?: string;
+  warmup?: boolean;
 };
 
 function parseRequest(body: unknown): TranslationPreviewRequest | null {
@@ -22,6 +26,7 @@ function parseRequest(body: unknown): TranslationPreviewRequest | null {
   return {
     text,
     sourceLanguage,
+    warmup: value.warmup === true,
   };
 }
 
@@ -33,15 +38,32 @@ export async function POST(request: Request) {
         translatedEnglishText: "",
         translationStatus: "unavailable",
         sourceLanguage: "English",
+        translationSource: "none",
       },
       { status: 400 },
     );
   }
 
-  const result = await buildTranslationPreview({
-    text: input.text ?? "",
-    sourceLanguage: input.sourceLanguage ?? "English",
-  });
+  if (input.warmup) {
+    const warmed = await prewarmTranslationRuntime(input.sourceLanguage ?? "English", {
+      signal: request.signal,
+    });
+    return NextResponse.json({
+      warmed,
+      sourceLanguage: input.sourceLanguage ?? "English",
+    });
+  }
+
+  const result = await buildTranslationPreview(
+    {
+      text: input.text ?? "",
+      sourceLanguage: input.sourceLanguage ?? "English",
+    },
+    {
+      purpose: "preview",
+      signal: request.signal,
+    },
+  );
 
   return NextResponse.json(result);
 }

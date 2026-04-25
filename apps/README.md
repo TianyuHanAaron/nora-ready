@@ -17,9 +17,8 @@ Rules:
 - Nurse-facing AI content must be labeled as AI-assisted.
 - App code should consume shared contracts from `packages/contracts/`.
 
-Next steps:
+Current maintenance focus:
 
-- Keep bedside and nurse workflows thin over contracts, safety outputs, and workflow state.
-- Build `bedside-ui/` and `nurse-dashboard/` before investing in `admin-console/` polish.
+- Keep bedside, nurse, and admin surfaces thin over contracts, safety outputs, and workflow state.
+- Keep live/demo fallback banners explicit so operators know when data is simulated.
 - Treat `demo-control/` as demo scaffolding that exercises real production-like flows instead of bypassing them.
-

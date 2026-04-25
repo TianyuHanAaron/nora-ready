@@ -2,6 +2,41 @@ import type { ScenarioPack, DemoScenario } from "./scenario-pack";
 import { loadScenarioPack } from "./scenario-pack";
 import { applyTaskTransitionResult } from "./task-state";
 import type {
+  LlmMode,
+  WorkflowExecutionMode,
+} from "../../../services/api/src/config";
+import type {
+  ResponseClass,
+  TemplateKey,
+} from "../../../packages/message-catalog/src/types";
+import {
+  TASK_PRIORITIES,
+  WORKFLOW_REQUEST_STATES,
+} from "../../../services/workflow/src/types";
+import type {
+  RequestCategory,
+  TaskPriority,
+  WorkflowRequestState,
+} from "../../../services/workflow/src/types";
+import {
+  AUDIT_ACTOR_TYPES,
+  AUDIT_OUTCOMES,
+  BRIDGE_DELIVERY_STATUSES,
+  NURSE_TASK_STATUSES,
+  SAFETY_IMPACTS,
+  TASK_DEVICE_STATUSES,
+} from "../../../services/api/src/domain/models";
+import type {
+  AuditActorType,
+  AuditOutcome,
+  KnownAuditAction,
+  AuditResourceType,
+  BridgeDeliveryStatus,
+  NurseTaskStatus,
+  SafetyImpact,
+  TaskDeviceStatus,
+} from "../../../services/api/src/domain/models";
+import type {
   DashboardAnnouncementItem,
   DashboardAuditItem,
   DashboardBridgeItem,
@@ -15,6 +50,7 @@ import type {
   DashboardTaskAction,
   ZoneKey,
 } from "./dashboard-types";
+import { responseClasses } from "../../../packages/message-catalog/src/catalog";
 
 type DataMode = "auto" | "live" | "demo";
 
@@ -30,8 +66,8 @@ type ViewerAccess = {
 type PlatformStatus = {
   databaseConfigured: boolean;
   databaseReachable: boolean;
-  workflowExecutionMode: string;
-  llmMode: string;
+  workflowExecutionMode: WorkflowExecutionMode | "simulation_only";
+  llmMode: LlmMode;
   policyVersion: string;
   brokerVersion: string;
 };
@@ -47,11 +83,11 @@ type LiveDashboardTask = {
   roomNumber: string;
   bedLabel: string;
   deviceSerialNumber?: string | null;
-  deviceStatus?: string | null;
-  zone: string;
-  priority: string;
-  status: string;
-  requestState: string;
+  deviceStatus?: TaskDeviceStatus | null;
+  zone: ZoneKey;
+  priority: TaskPriority;
+  status: NurseTaskStatus;
+  requestState: WorkflowRequestState;
   taskTitle: string;
   originalPatientWording: string;
   aiAssistedSummary: string;
@@ -61,7 +97,7 @@ type LiveDashboardTask = {
   structuredRequest?: {
     structuredRequestId: string;
     normalizedSummary: string;
-    requestCategory: string;
+    requestCategory: RequestCategory;
     patientNeed: string;
     clinicalConcern: boolean;
     requiresNurseVisibility: boolean;
@@ -71,9 +107,9 @@ type LiveDashboardTask = {
   } | null;
   approvedAnnouncements: Array<{
     id: string;
-    requestState: string;
-    responseClass: string;
-    templateKey: string;
+    requestState: WorkflowRequestState;
+    responseClass: ResponseClass;
+    templateKey: TemplateKey;
     displayText: string;
     speechText?: string | null;
     emittedAt: string;
@@ -84,7 +120,7 @@ type LiveDashboardTask = {
     id: string;
     commandType: string;
     destination: string;
-    deliveryStatus: string;
+    deliveryStatus: BridgeDeliveryStatus;
     attempts: number;
     lastAttemptAt: string | null;
     deliveredAt: string | null;
@@ -93,17 +129,28 @@ type LiveDashboardTask = {
   auditEvents: Array<{
     id: string;
     occurredAt: string;
-    actorType: string;
+    actorType: AuditActorType;
     actorId: string | null;
-    resourceType: string;
+    resourceType: AuditResourceType;
     resourceId: string;
     action: string;
-    outcome: string;
+    knownAction: KnownAuditAction | null;
+    outcome: AuditOutcome;
     summary: string;
-    safetyImpact: string;
+    safetyImpact: SafetyImpact;
     policyVersion: string | null;
   }>;
 };
+
+const taskPriorities = new Set<TaskPriority>(TASK_PRIORITIES);
+const workflowRequestStates = new Set<WorkflowRequestState>(WORKFLOW_REQUEST_STATES);
+const nurseTaskStatuses = new Set<NurseTaskStatus>(NURSE_TASK_STATUSES);
+const deviceStatuses = new Set<TaskDeviceStatus>(TASK_DEVICE_STATUSES);
+const bridgeDeliveryStatuses = new Set<BridgeDeliveryStatus>(BRIDGE_DELIVERY_STATUSES);
+const auditActorTypes = new Set<AuditActorType>(AUDIT_ACTOR_TYPES);
+const auditOutcomes = new Set<AuditOutcome>(AUDIT_OUTCOMES);
+const safetyImpacts = new Set<SafetyImpact>(SAFETY_IMPACTS);
+const approvedResponseClasses = new Set(responseClasses);
 
 type DashboardQueryData = {
   viewerAccess: ViewerAccess | null;
@@ -223,6 +270,7 @@ const DASHBOARD_QUERY = `
         resourceType
         resourceId
         action
+        knownAction
         outcome
         summary
         safetyImpact
@@ -331,6 +379,56 @@ function normalizeZone(zone: string): ZoneKey {
   return "green";
 }
 
+function normalizeTaskPriority(priority?: string): TaskPriority {
+  return taskPriorities.has(priority as TaskPriority)
+    ? (priority as TaskPriority)
+    : "p2_urgent";
+}
+
+function normalizeRequestState(requestState: string): WorkflowRequestState {
+  return workflowRequestStates.has(requestState as WorkflowRequestState)
+    ? (requestState as WorkflowRequestState)
+    : "nurse_notified";
+}
+
+function normalizeTaskStatus(status: string): NurseTaskStatus {
+  return nurseTaskStatuses.has(status as NurseTaskStatus)
+    ? (status as NurseTaskStatus)
+    : "new";
+}
+
+function normalizeDeviceStatus(deviceStatus?: string | null): TaskDeviceStatus {
+  return deviceStatuses.has(deviceStatus as TaskDeviceStatus)
+    ? (deviceStatus as TaskDeviceStatus)
+    : "unassigned";
+}
+
+function normalizeBridgeDeliveryStatus(
+  deliveryStatus?: string | null,
+): BridgeDeliveryStatus {
+  return bridgeDeliveryStatuses.has(deliveryStatus as BridgeDeliveryStatus)
+    ? (deliveryStatus as BridgeDeliveryStatus)
+    : "pending";
+}
+
+function normalizeAuditActorType(actorType?: string | null): AuditActorType {
+  return auditActorTypes.has(actorType as AuditActorType)
+    ? (actorType as AuditActorType)
+    : "system";
+}
+
+function normalizeAuditOutcome(outcome?: string | null): AuditOutcome {
+  return auditOutcomes.has(outcome as AuditOutcome)
+    ? (outcome as AuditOutcome)
+    : "success";
+}
+
+function normalizeSafetyImpact(safetyImpact?: string | null): SafetyImpact {
+  return safetyImpacts.has(safetyImpact as SafetyImpact)
+    ? (safetyImpact as SafetyImpact)
+    : "amber";
+}
+
 function formatTimestamp(value: string): string {
   const date = new Date(value);
 
@@ -352,18 +450,20 @@ function normalizeLifecycleStatus(
   requestState: string,
   zone: ZoneKey,
 ): DashboardLifecycleStatus {
-  if (zone === "red" && requestState === "escalated") {
+  const normalizedRequestState = normalizeRequestState(requestState);
+
+  if (zone === "red" && normalizedRequestState === "escalated") {
     return "flagged";
   }
 
-  if (requestState === "completed") {
+  if (normalizedRequestState === "completed") {
     return "finished";
   }
 
   if (
-    requestState === "confirmed" ||
-    requestState === "in_progress" ||
-    requestState === "staff_on_the_way"
+    normalizedRequestState === "confirmed" ||
+    normalizedRequestState === "in_progress" ||
+    normalizedRequestState === "staff_on_the_way"
   ) {
     return "accepted";
   }
@@ -372,7 +472,7 @@ function normalizeLifecycleStatus(
 }
 
 function isActiveQueueTask(task: LiveDashboardTask): boolean {
-  return task.requestState !== "completed";
+  return normalizeRequestState(task.requestState) !== "completed";
 }
 
 function buildLifecycleActor(
@@ -383,7 +483,7 @@ function buildLifecycleActor(
 } {
   const operatorAudit = [...task.auditEvents]
     .reverse()
-    .find((event) => event.actorType !== "service" && event.actorId);
+    .find((event) => normalizeAuditActorType(event.actorType) !== "service" && event.actorId);
   const latestAudit = [...task.auditEvents].reverse()[0];
 
   return {
@@ -449,16 +549,17 @@ function buildAnnouncementItems(
 
   return announcements.map((announcement) => ({
     id: announcement.id,
-    title: `${announcement.requestState.replaceAll("_", " ")} · ${announcement.responseClass}`,
+    title: `${normalizeRequestState(announcement.requestState).replaceAll("_", " ")} · ${approvedResponseClasses.has(announcement.responseClass) ? announcement.responseClass : "DEGRADED_MODE"}`,
     detail: `${formatTimestamp(announcement.emittedAt)} · ${announcement.displayText}`,
     tone: zone,
   }));
 }
 
 function availableTaskActions(task: LiveDashboardTask): DashboardTaskAction[] {
+  const requestState = normalizeRequestState(task.requestState);
   const actions: DashboardTaskAction[] = [];
 
-  if (task.requestState !== "confirmed") {
+  if (requestState !== "confirmed") {
     actions.push({
       id: `${task.id}-confirm`,
       label: "Confirm request",
@@ -466,7 +567,7 @@ function availableTaskActions(task: LiveDashboardTask): DashboardTaskAction[] {
     });
   }
 
-  if (task.requestState !== "staff_on_the_way") {
+  if (requestState !== "staff_on_the_way") {
     actions.push({
       id: `${task.id}-on-the-way`,
       label: "Mark on the way",
@@ -474,7 +575,7 @@ function availableTaskActions(task: LiveDashboardTask): DashboardTaskAction[] {
     });
   }
 
-  if (task.requestState !== "completed") {
+  if (requestState !== "completed") {
     actions.push({
       id: `${task.id}-complete`,
       label: "Mark completed",
@@ -575,6 +676,7 @@ export function buildEmergencyLocks(
 
 function buildDemoTask(scenario: DemoScenario): DashboardTask {
   const zone = normalizeZone(scenario.expected.zone);
+  const priority = normalizeTaskPriority(scenario.expected.nurseTaskPriority);
 
   const task: DashboardTask = {
     id: scenario.scenarioId,
@@ -582,8 +684,8 @@ function buildDemoTask(scenario: DemoScenario): DashboardTask {
     correlationId: `${scenario.scenarioId}-correlation`,
     title: scenario.title,
     zone,
-    priority: scenario.expected.nurseTaskPriority ?? "system-proof",
-    status: "demo-backed",
+    priority,
+    status: "new",
     requestState:
       zone === "red" ? "escalated" : zone === "amber" ? "nurse_notified" : "received",
     location: locationMap[scenario.scenarioId] ?? "Ward A · demo bed",
@@ -614,8 +716,7 @@ function buildDemoTask(scenario: DemoScenario): DashboardTask {
         : zone === "amber"
           ? "Assess patient"
           : "Continue routine workflow",
-    isEmergencyLockSource:
-      zone === "red" && scenario.expected.nurseTaskPriority === "p1_critical",
+    isEmergencyLockSource: zone === "red" && priority === "p1_critical",
     timestampLabel: "Demo beat",
     timestampValue: `Beat ${scenario.demoBeat}`,
     auditItems: [],
@@ -630,7 +731,23 @@ function buildDemoTask(scenario: DemoScenario): DashboardTask {
     bridgeItems: buildBridgeFallbackItems(zone),
     availableActions:
       zone === "red"
-        ? []
+        ? [
+            {
+              id: `${scenario.scenarioId}-confirm`,
+              label: "Confirm request",
+              targetRequestState: "confirmed",
+            },
+            {
+              id: `${scenario.scenarioId}-on-the-way`,
+              label: "Mark on the way",
+              targetRequestState: "staff_on_the_way",
+            },
+            {
+              id: `${scenario.scenarioId}-complete`,
+              label: "Mark completed",
+              targetRequestState: "completed",
+            },
+          ]
         : [
             {
               id: `${scenario.scenarioId}-confirm`,
@@ -663,8 +780,8 @@ function buildLiveAuditItems(task: LiveDashboardTask): DashboardAuditItem[] {
 
   return task.auditEvents.map((event) => ({
     id: event.id,
-    title: `${event.action.replaceAll("_", " ")} · ${event.outcome}`,
-    detail: `${formatTimestamp(event.occurredAt)} · ${event.summary}`,
+    title: `${event.action.replaceAll("_", " ")} · ${normalizeAuditOutcome(event.outcome)}`,
+    detail: `${formatTimestamp(event.occurredAt)} · ${normalizeSafetyImpact(event.safetyImpact)} impact · ${event.summary}`,
   }));
 }
 
@@ -680,41 +797,51 @@ function buildLiveBridgeItems(task: LiveDashboardTask): DashboardBridgeItem[] {
     ];
   }
 
-  return task.bridgeDeliveries.map((delivery) => ({
+  return task.bridgeDeliveries.map((delivery) => {
+    const normalizedDeliveryStatus = normalizeBridgeDeliveryStatus(
+      delivery.deliveryStatus,
+    );
+
+    return {
     id: delivery.id,
     title: `${delivery.commandType} -> ${delivery.destination}`,
     detail: delivery.deliveredAt
       ? `Delivered ${formatTimestamp(delivery.deliveredAt)} after ${delivery.attempts} attempt(s).`
       : delivery.lastAttemptAt
-        ? `${delivery.deliveryStatus} after ${delivery.attempts} attempt(s), last tried ${formatTimestamp(delivery.lastAttemptAt)}.`
-        : `${delivery.deliveryStatus} with ${delivery.attempts} attempt(s) recorded.`,
+        ? `${normalizedDeliveryStatus} after ${delivery.attempts} attempt(s), last tried ${formatTimestamp(delivery.lastAttemptAt)}.`
+        : `${normalizedDeliveryStatus} with ${delivery.attempts} attempt(s) recorded.`,
     tone:
-      delivery.deliveryStatus === "failed"
+      normalizedDeliveryStatus === "failed"
         ? "red"
-        : delivery.deliveryStatus === "retrying"
+        : normalizedDeliveryStatus === "retrying"
           ? "amber"
           : "neutral",
-  }));
+    };
+  });
 }
 
 export function buildDashboardTaskFromLiveTask(
   task: LiveDashboardTask,
 ): DashboardTask {
   const zone = normalizeZone(task.zone);
+  const requestState = normalizeRequestState(task.requestState);
+  const priority = normalizeTaskPriority(task.priority);
+  const status = normalizeTaskStatus(task.status);
+  const deviceStatus = normalizeDeviceStatus(task.deviceStatus);
   return {
     id: task.id,
     bedsideRequestId: task.bedsideRequestId,
     correlationId: task.correlationId,
     title: task.taskTitle,
     zone,
-    priority: task.priority,
-    status: task.status,
-    requestState: task.requestState,
+    priority,
+    status,
+    requestState,
     location: `${task.wardName} · ${task.roomNumber}${task.bedLabel}`,
     deviceLabel: task.deviceSerialNumber
-      ? `${task.deviceSerialNumber} · ${task.deviceStatus ?? "unknown"}`
+      ? `${task.deviceSerialNumber} · ${deviceStatus}`
       : "Device status unavailable",
-    deviceStatus: task.deviceStatus ?? "unassigned",
+    deviceStatus,
     originalText: task.originalPatientWording,
     structuredSummary:
       task.structuredRequest?.normalizedSummary ?? task.operationalSummary,
@@ -725,16 +852,14 @@ export function buildDashboardTaskFromLiveTask(
     nextAction: task.recommendedAction,
     compactNote: task.operationalSummary || task.safetyReason,
     actionHint: task.recommendedAction,
-    isEmergencyLockSource: zone === "red" && task.requestState === "escalated",
+    isEmergencyLockSource: zone === "red" && requestState === "escalated",
     timestampLabel: "Created",
     timestampValue: formatTimestamp(task.createdAt),
     auditItems: buildLiveAuditItems(task),
     announcementItems: buildAnnouncementItems(task.approvedAnnouncements, zone),
     bridgeItems: buildLiveBridgeItems(task),
     availableActions:
-      task.requestState === "completed" || zone === "red"
-        ? []
-        : availableTaskActions(task),
+      requestState === "completed" ? [] : availableTaskActions(task),
   };
 }
 

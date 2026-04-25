@@ -16,7 +16,7 @@
     "build": "tsc -p tsconfig.json",
     "start": "node dist/src/sim-main.js",
     "pretest": "pnpm --dir ../../packages/message-catalog build",
-    "test": "vitest run",
+    "test": "vitest run --exclude 'dist/**'",
     "pretypecheck": "pnpm --dir ../../packages/message-catalog build",
     "typecheck": "tsc -p tsconfig.json --noEmit"
   },

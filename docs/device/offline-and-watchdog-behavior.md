@@ -90,7 +90,7 @@ The watchdog should supervise:
 
 ## Heartbeat And Probe Contracts
 
-Step 18 now defines explicit local watchdog contracts in `device/watchdog/src/types.ts`.
+The current watchdog package defines explicit local watchdog contracts in `device/watchdog/src/types.ts`.
 
 Heartbeat contract:
 

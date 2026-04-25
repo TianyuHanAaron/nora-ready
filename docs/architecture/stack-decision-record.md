@@ -4,7 +4,7 @@ Status: Draft v0.1
 Owner: Architecture  
 Last updated: 2026-04-15
 
-This file records the major stack choices from Step 6 so future changes are deliberate.
+This file records the major stack choices so future changes are deliberate.
 
 ## ADR-001: TypeScript Plus Python, Not One Language
 
@@ -130,4 +130,3 @@ Consequences:
 
 - Edge AI service must use model adapters.
 - Safety evals decide model promotion.
-

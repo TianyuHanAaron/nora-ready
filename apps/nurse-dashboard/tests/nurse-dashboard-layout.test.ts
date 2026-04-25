@@ -17,6 +17,9 @@ describe("NurseDashboardSurface redesign layout", () => {
     expect(source).toContain("dashboard-log-drawer");
     expect(source).toContain("lifecycle-log-table");
     expect(source).toContain("/api/surface");
+    expect(source).toContain('void refreshSurface();');
+    expect(source).toContain('"visibilitychange"');
+    expect(source).toContain('"focus"');
     expect(source).not.toContain("task-focus-panel");
     expect(source).not.toContain("evidence-zone");
     expect(source).not.toContain("finished-task-region");

@@ -13,8 +13,7 @@ ALTER TABLE policy_boundaries
     'EMERGENCY_ESCALATED',
     'DEGRADED_MODE',
     'REDIRECT_TO_STAFF',
-    'REQUEST_NOT_UNDERSTOOD',
-    'UNSUPPORTED_REQUEST'
+    'REQUEST_NOT_UNDERSTOOD'
   ]::text[];
 
 ALTER TABLE policy_boundaries

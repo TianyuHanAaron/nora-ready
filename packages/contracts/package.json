@@ -4,8 +4,25 @@
   "private": true,
   "description": "Canonical JSON Schemas and examples for NORA cross-service events.",
   "type": "module",
+  "exports": {
+    "./demo-scenario-pack": {
+      "types": "./dist/demo-scenario-pack.d.ts",
+      "import": "./dist/demo-scenario-pack.js"
+    },
+    "./schemas/*": "./schemas/*",
+    "./examples/*": "./examples/*"
+  },
   "scripts": {
+    "prebuild": "pnpm --dir ../../services/workflow build",
+    "build": "tsc -p tsconfig.json",
+    "pretypecheck": "pnpm --dir ../../services/workflow build",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
     "validate": "node scripts/validate-contracts.mjs"
+  },
+  "dependencies": {
+    "@nora/workflow": "workspace:*"
+  },
+  "devDependencies": {
+    "typescript": "^6.0.2"
   }
 }
-

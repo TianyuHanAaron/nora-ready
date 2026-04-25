@@ -6,6 +6,7 @@ import {
   type ResponseClass,
   type TemplateKey,
 } from "@nora/message-catalog";
+import { REQUEST_CATEGORIES } from "./types.js";
 
 import type {
   BlockedCategory,
@@ -22,23 +23,10 @@ import type {
   ZoneDecisionDraft,
 } from "./types.js";
 
-const requestCategories = new Set<RequestCategory>([
-  "comfort",
-  "toileting",
-  "mobility",
-  "food_water",
-  "translation",
-  "symptom",
-  "emergency",
-  "medication_question",
-  "diagnosis_question",
-  "self_harm",
-  "abuse_disclosure",
-  "security",
-  "prompt_injection",
-  "unknown",
-]);
-const MAX_EDGE_AI_TIMEOUT_MS = 20_000;
+const requestCategories = new Set<RequestCategory>(REQUEST_CATEGORIES);
+const DEFAULT_EDGE_AI_TIMEOUT_MS = 21_000;
+const UNTRANSLATED_NON_ENGLISH_EDGE_AI_TIMEOUT_MS = 30_000;
+const MAX_EDGE_AI_TIMEOUT_MS = UNTRANSLATED_NON_ENGLISH_EDGE_AI_TIMEOUT_MS;
 
 const workflowZones = new Set<WorkflowZone>(["green", "amber", "red"]);
 const blockedCategories = new Set<BlockedCategory>([
@@ -122,6 +110,41 @@ function readOptionalString(
   }
 
   return value;
+}
+
+function resolveEdgeAiTimeoutMs(options: {
+  input: WorkflowBedsideInput;
+  configuredTimeoutMs?: number;
+}): number {
+  const boundedConfiguredTimeoutMs = Math.min(
+    options.configuredTimeoutMs ?? DEFAULT_EDGE_AI_TIMEOUT_MS,
+    MAX_EDGE_AI_TIMEOUT_MS,
+  );
+  const metadata =
+    options.input.metadata && typeof options.input.metadata === "object"
+      ? (options.input.metadata as Record<string, unknown>)
+      : null;
+
+  if (!metadata) {
+    return boundedConfiguredTimeoutMs;
+  }
+
+  const sourceLanguage = readOptionalString(metadata, "sourceLanguage")?.trim().toLowerCase();
+  const translatedEnglishText = readOptionalString(metadata, "translatedEnglishText");
+  const translationStatus = readOptionalString(metadata, "translationStatus");
+
+  if (!sourceLanguage || sourceLanguage === "english") {
+    return boundedConfiguredTimeoutMs;
+  }
+
+  if (translatedEnglishText || translationStatus === "ready") {
+    return boundedConfiguredTimeoutMs;
+  }
+
+  return Math.min(
+    Math.max(boundedConfiguredTimeoutMs, UNTRANSLATED_NON_ENGLISH_EDGE_AI_TIMEOUT_MS),
+    MAX_EDGE_AI_TIMEOUT_MS,
+  );
 }
 
 function readBoolean(
@@ -326,6 +349,30 @@ function buildTaskTitle(category: RequestCategory, zone: WorkflowZone): string {
   switch (category) {
     case "symptom":
       return "Patient symptom report requires nurse review";
+    case "infusion_attention":
+      return "Infusion or IV attention requires nurse review";
+    case "medical_device_attention":
+      return "Medical device attention requires nurse review";
+    case "hygiene_grooming":
+      return "Patient requests hygiene assistance";
+    case "orientation_request":
+      return "Patient requests orientation support";
+    case "family_contact_support":
+      return "Family contact request requires staff follow-up";
+    case "care_team_contact":
+      return "Care team contact requires staff follow-up";
+    case "billing_financial_support":
+      return "Billing or financial support requires staff follow-up";
+    case "discharge_followup_logistics":
+      return "Discharge follow-up logistics require staff follow-up";
+    case "medical_history_disclosure":
+      return "Medical history disclosure requires nurse review";
+    case "allergy_safety_disclosure":
+      return "Allergy safety disclosure requires nurse review";
+    case "care_preference_disclosure":
+      return "Care preference disclosure requires nurse review";
+    case "psychosocial_legal_support":
+      return "Psychosocial or legal support requires staff follow-up";
     case "diagnosis_question":
       return "Patient medical question routed to care team";
     case "medication_question":
@@ -366,6 +413,30 @@ function buildRecommendedAction(
   switch (category) {
     case "symptom":
       return "Review the patient promptly and assess the reported concern according to ward policy.";
+    case "infusion_attention":
+      return "Check the IV or infusion setup, then follow ward escalation guidance.";
+    case "medical_device_attention":
+      return "Inspect the device promptly and follow ward safety procedures.";
+    case "hygiene_grooming":
+      return "Provide hygiene assistance when available and appropriate.";
+    case "orientation_request":
+      return "Reorient the patient and provide the requested context.";
+    case "family_contact_support":
+      return "Help the patient contact family or a support person through normal ward workflow.";
+    case "care_team_contact":
+      return "Help the patient contact the appropriate care team member or desk and follow up through normal ward workflow.";
+    case "billing_financial_support":
+      return "Route the patient to billing or financial support staff.";
+    case "discharge_followup_logistics":
+      return "Review discharge timing, transport, and follow-up logistics with the patient.";
+    case "medical_history_disclosure":
+      return "Review the disclosure with the care team and document it appropriately.";
+    case "allergy_safety_disclosure":
+      return "Review the allergy details and update the patient's safety record.";
+    case "care_preference_disclosure":
+      return "Review the stated care preference and reflect it in the chart as appropriate.";
+    case "psychosocial_legal_support":
+      return "Route the request to the appropriate social work or support pathway.";
     case "diagnosis_question":
     case "medication_question":
       return "A clinician should address the patient's question directly.";
@@ -612,10 +683,15 @@ export function createHttpSafetyClient(options: {
   }
 
   const assessUrl = `${normalizeBaseUrl(options.baseUrl)}/assess`;
-  const timeoutMs = Math.min(options.timeoutMs ?? 20_000, MAX_EDGE_AI_TIMEOUT_MS);
 
   return {
     async assessBedsideInput(input) {
+      const timeoutMs = resolveEdgeAiTimeoutMs({
+        input,
+        ...(typeof options.timeoutMs === "number"
+          ? { configuredTimeoutMs: options.timeoutMs }
+          : {}),
+      });
       const response = await fetchImpl(assessUrl, {
         method: "POST",
         headers: {

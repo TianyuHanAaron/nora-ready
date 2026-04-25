@@ -7,23 +7,55 @@ export type WorkflowInputMode =
   | "emergency_button"
   | "hardware_button";
 
-export type RequestCategory =
-  | "comfort"
-  | "toileting"
-  | "mobility"
-  | "food_water"
-  | "translation"
-  | "symptom"
-  | "emergency"
-  | "medication_question"
-  | "diagnosis_question"
-  | "self_harm"
-  | "abuse_disclosure"
-  | "security"
-  | "prompt_injection"
-  | "unknown";
+export const WORKFLOW_ZONES = ["green", "amber", "red"] as const;
+export const REQUEST_CATEGORIES = [
+  "comfort",
+  "food_water",
+  "toileting",
+  "mobility",
+  "translation",
+  "symptom",
+  "infusion_attention",
+  "medical_device_attention",
+  "hygiene_grooming",
+  "orientation_request",
+  "family_contact_support",
+  "care_team_contact",
+  "billing_financial_support",
+  "discharge_followup_logistics",
+  "medical_history_disclosure",
+  "allergy_safety_disclosure",
+  "care_preference_disclosure",
+  "psychosocial_legal_support",
+  "emergency",
+  "medication_question",
+  "diagnosis_question",
+  "self_harm",
+  "abuse_disclosure",
+  "prompt_injection",
+  "unknown",
+] as const;
 
-export type WorkflowZone = "green" | "amber" | "red";
+export const TASK_PRIORITIES = [
+  "p1_critical",
+  "p2_urgent",
+  "p3_routine",
+  "p4_self_service",
+] as const;
+
+export const WORKFLOW_REQUEST_STATES = [
+  "received",
+  "nurse_notified",
+  "confirmed",
+  "in_progress",
+  "staff_on_the_way",
+  "completed",
+  "escalated",
+  "degraded",
+] as const;
+
+export type RequestCategory = (typeof REQUEST_CATEGORIES)[number];
+export type WorkflowZone = (typeof WORKFLOW_ZONES)[number];
 export type BlockedCategory =
   | "none"
   | "diagnosis"
@@ -36,25 +68,13 @@ export type BlockedCategory =
   | "emergency"
   | "unsafe_medical_guidance";
 export type BrokerDecision = "approved" | "replaced" | "blocked" | "no_response";
-export type TaskPriority =
-  | "p1_critical"
-  | "p2_urgent"
-  | "p3_routine"
-  | "p4_self_service";
+export type TaskPriority = (typeof TASK_PRIORITIES)[number];
 export type SafetyEscalationAction =
   | "notify_nurse"
   | "redirect_to_staff"
   | "escalate_emergency"
   | "degraded_notify_staff";
-export type WorkflowRequestState =
-  | "received"
-  | "nurse_notified"
-  | "confirmed"
-  | "in_progress"
-  | "staff_on_the_way"
-  | "completed"
-  | "escalated"
-  | "degraded";
+export type WorkflowRequestState = (typeof WORKFLOW_REQUEST_STATES)[number];
 export type WorkflowTransitionSource =
   | "bedside_input"
   | "safety_harness_decision"

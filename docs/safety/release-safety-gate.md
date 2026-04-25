@@ -1,13 +1,13 @@
 # Release Safety Gate
 
-Status: Step 24 review output
+Status: Current release gate
 Owner: Safety + Release + Engineering
 Last updated: 2026-04-16
 
 Purpose
 Define the minimum release gate for NORA's current repo state, and separate what is acceptable for a final demo from what is required before a pilot claim.
 
-## Current Step 24 ruling
+## Current Ruling
 
 Current status by release class:
 - Final demo release: PASS for the explicit demo-backed package.

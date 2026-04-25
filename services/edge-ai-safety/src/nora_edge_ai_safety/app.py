@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from .runtime_switching import build_harness_from_env
+from .runtime_warmup import warm_local_model_runtime
 
 
 def create_app() -> object:
@@ -13,6 +14,7 @@ def create_app() -> object:
 
     app = FastAPI(title="NORA Edge AI Safety", version="0.1.0")
     harness_build = build_harness_from_env()
+    warmup_summary = warm_local_model_runtime(harness_build.localModelRuntime)
     harness = harness_build.harness
 
     @app.get("/health")
@@ -21,7 +23,11 @@ def create_app() -> object:
             "status": "ok",
             "service": "edge-ai-safety",
             "activeMode": harness_build.activeMode,
-            "startupSummary": harness_build.startupSummary,
+            "startupSummary": (
+                f"{harness_build.startupSummary} {warmup_summary}".strip()
+                if warmup_summary
+                else harness_build.startupSummary
+            ),
         }
 
     @app.post("/assess")

@@ -53,6 +53,7 @@ describe("bedside runtime state helpers", () => {
     const result = normalizeLiveAcceptedResponse({
       bedsideRequestId: "request-1",
       nurseTaskId: "task-1",
+      requestCategory: "food_water",
       zone: "green",
       priority: "p3_routine",
       responseClass: "REQUEST_RECEIVED",
@@ -68,6 +69,7 @@ describe("bedside runtime state helpers", () => {
       responseClass: "REQUEST_RECEIVED",
       bedsideRequestId: "request-1",
       nurseTaskId: "task-1",
+      requestCategory: "food_water",
     });
   });
 

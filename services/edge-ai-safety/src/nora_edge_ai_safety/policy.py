@@ -115,12 +115,6 @@ RESPONSE_TEMPLATES: dict[str, ResponseTemplate] = {
         displayText="I didn't understand that. Please repeat or use the call button.",
         speechText="I didn't understand that. Please repeat or use the call button.",
     ),
-    "request.unsupported.default": ResponseTemplate(
-        responseClass="UNSUPPORTED_REQUEST",
-        templateKey="request.unsupported.default",
-        displayText="I'm not able to handle that directly. A staff member should assist.",
-        speechText="I'm not able to handle that directly. A staff member should assist.",
-    ),
 }
 
 DEFAULT_TEMPLATE_KEY_BY_RESPONSE_CLASS: dict[str, str] = {
@@ -142,7 +136,6 @@ ZONE_ALLOWED_RESPONSE_CLASSES: dict[str, set[str]] = {
         "REQUEST_IN_PROGRESS",
         "DEGRADED_MODE",
         "REQUEST_NOT_UNDERSTOOD",
-        "UNSUPPORTED_REQUEST",
     },
     "red": {
         "EMERGENCY_ESCALATED",
@@ -172,7 +165,6 @@ ESCALATION_ACTION_BY_RESPONSE_CLASS: dict[str, str] = {
     "DEGRADED_MODE": "degraded_notify_staff",
     "REDIRECT_TO_STAFF": "redirect_to_staff",
     "REQUEST_NOT_UNDERSTOOD": "notify_nurse",
-    "UNSUPPORTED_REQUEST": "notify_nurse",
 }
 
 

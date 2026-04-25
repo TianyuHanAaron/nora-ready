@@ -1,4 +1,4 @@
-.PHONY: infra-config infra-up infra-tools infra-down infra-clean infra-logs infra-ps contracts-validate ci-verify deploy-config-demo deploy-config-pilot deploy-config-edge deploy-check-local
+.PHONY: infra-config infra-up infra-tools infra-down infra-clean infra-logs infra-ps contracts-validate ci-verify deploy-config-demo deploy-config-pilot deploy-config-edge deploy-check-local local-ollama local-safety local-api local-bedside local-nurse local-token-nurse local-token-ward-manager
 
 infra-config:
 	docker compose config
@@ -38,3 +38,24 @@ deploy-config-edge:
 
 deploy-check-local:
 	pnpm deploy:check:local
+
+local-ollama:
+	bash scripts/local/ollama.sh
+
+local-safety:
+	bash scripts/local/safety.sh
+
+local-api:
+	bash scripts/local/api.sh
+
+local-bedside:
+	bash scripts/local/bedside.sh
+
+local-nurse:
+	bash scripts/local/nurse-dashboard.sh
+
+local-token-nurse:
+	bash scripts/local/mint-operator-token.sh nurse
+
+local-token-ward-manager:
+	bash scripts/local/mint-operator-token.sh ward_manager

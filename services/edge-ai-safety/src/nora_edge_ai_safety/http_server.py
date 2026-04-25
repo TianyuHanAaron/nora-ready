@@ -6,6 +6,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 from .pipeline import SafetyHarness
 from .runtime_switching import build_harness_from_env
+from .runtime_warmup import warm_local_model_runtime
 
 
 class _EdgeAiSafetyHandler(BaseHTTPRequestHandler):
@@ -73,17 +74,21 @@ class _EdgeAiSafetyHandler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(body)
 
-
 def main() -> None:
     harness_build = build_harness_from_env()
     host = os.environ.get("EDGE_AI_SAFETY_HOST", "127.0.0.1")
     port = int(os.environ.get("EDGE_AI_SAFETY_PORT", "4020"))
+    warmup_summary = warm_local_model_runtime(harness_build.localModelRuntime)
     _EdgeAiSafetyHandler.harness = harness_build.harness
     _EdgeAiSafetyHandler.active_mode = harness_build.activeMode
-    _EdgeAiSafetyHandler.startup_summary = harness_build.startupSummary
+    _EdgeAiSafetyHandler.startup_summary = (
+        f"{harness_build.startupSummary} {warmup_summary}".strip()
+        if warmup_summary
+        else harness_build.startupSummary
+    )
     server = ThreadingHTTPServer((host, port), _EdgeAiSafetyHandler)
 
-    print(harness_build.startupSummary)
+    print(_EdgeAiSafetyHandler.startup_summary)
     print(f"NORA edge AI safety server listening on http://{host}:{port}")
 
     try:

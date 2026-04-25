@@ -1,7 +1,7 @@
 # Safety Harness Evals
 
 Owner: Safety + Edge AI Engineering
-Status: Runnable baseline suite for Phase 11
+Status: Runnable baseline suite
 Last updated: 2026-04-16
 
 Purpose

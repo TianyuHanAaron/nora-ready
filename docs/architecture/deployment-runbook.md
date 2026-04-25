@@ -6,7 +6,7 @@ Last updated: 2026-04-16
 
 ## Purpose
 
-This runbook defines the Step 22 deployment story for NORA across demo, pilot staging, and ward-edge assumptions. It is designed to satisfy a serious technical reviewer without pretending the system is already at hospital-production maturity.
+This runbook defines the current deployment story for NORA across demo, pilot staging, and ward-edge assumptions. It is designed to satisfy a serious technical reviewer without pretending the system is already at hospital-production maturity.
 
 ## Deployment assets
 
@@ -129,9 +129,9 @@ Rollback rules:
 - Python edge AI safety service deployment for non-stub modes
 - hospital-specific network and firewall rules
 
-## Acceptance for Step 22
+## Deployment Baseline Acceptance
 
-Step 22 is satisfied when:
+The current deployment baseline is acceptable when:
 
 - CI enforces the critical quality path
 - deployment files exist for demo, pilot staging, and ward-edge assumptions

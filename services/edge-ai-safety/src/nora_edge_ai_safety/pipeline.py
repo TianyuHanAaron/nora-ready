@@ -6,8 +6,8 @@ from uuid import uuid4
 from .adapters import OptionalNemoGuardrailsAdapter, coerce_nemo_orchestration_trace
 from .audit import DefaultAuditEmitter, DeterministicDecisionBroker
 from .classification import (
-    HeuristicMedicalSafetyClassifier,
-    HeuristicPromptAttackDetector,
+    FailClosedMedicalSafetyClassifier,
+    FailClosedPromptAttackDetector,
     PolicyAllowedResponseSelector,
     PolicyTemplateSafetyValidator,
     PolicyZoneClassifier,
@@ -49,8 +49,8 @@ class SafetyHarness:
     def __init__(self, config: HarnessConfig) -> None:
         self.config = config
         self.normalizer = config.normalizer or RuleBasedInputNormalizer()
-        self.prompt_attack_detector = config.promptAttackDetector or HeuristicPromptAttackDetector()
-        self.medical_safety_classifier = config.medicalSafetyClassifier or HeuristicMedicalSafetyClassifier()
+        self.prompt_attack_detector = config.promptAttackDetector or FailClosedPromptAttackDetector()
+        self.medical_safety_classifier = config.medicalSafetyClassifier or FailClosedMedicalSafetyClassifier()
         self.structured_extractor = config.structuredExtractor or TwoPassStructuredExtractor()
         self.zone_classifier = config.zoneClassifier or PolicyZoneClassifier()
         self.allowed_response_selector = config.allowedResponseSelector or PolicyAllowedResponseSelector()

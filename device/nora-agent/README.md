@@ -40,8 +40,8 @@ Run:
 - `pnpm --dir device/nora-agent build`
 - `pnpm --dir device/nora-agent start`
 
-Next steps:
+Current hardening focus:
 - Add durable on-disk spool for embedded Linux deployment.
 - Add GPIO/button, audio capture, and relay adapter interfaces behind the current abstractions.
-- Add signed device enrollment against `services/api` when the admin console exists.
+- Add signed device enrollment against `services/api` and `apps/admin-console`.
 - Add systemd unit templates and boot-time health reporting for pilot appliances.

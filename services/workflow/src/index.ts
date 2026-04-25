@@ -4,6 +4,12 @@ export { createWorkflowOrchestrator } from "./orchestrator.js";
 export { createWorkflowServer } from "./server.js";
 export { createHttpSafetyClient } from "./http-safety-client.js";
 export {
+  REQUEST_CATEGORIES,
+  TASK_PRIORITIES,
+  WORKFLOW_REQUEST_STATES,
+  WORKFLOW_ZONES,
+} from "./types.js";
+export {
   applyWorkflowLifecycleEvent,
   createWorkflowAssessmentFromSafety,
 } from "./state-machine.js";

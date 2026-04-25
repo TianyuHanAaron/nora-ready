@@ -13,18 +13,24 @@ from .local_model_client import OllamaJsonClient
 from .local_model_runtime import LocalModelRuntimeConfig, load_local_model_runtime_config_from_env
 from .phrasefree_local_runners import PhraseFreeLocalRunners
 from .phrasefree_runtime import load_phrasefree_runtime_config_from_env
-from .pipeline import FallbackSafetyHarness, HarnessConfig, SafetyHarness, ShadowingSafetyHarness
-from .pydantic_ai_medical_safety_classifier import PydanticAIMedicalSafetyClassifier
+from .pipeline import HarnessConfig, SafetyHarness, ShadowingSafetyHarness
+from .pydantic_ai_medical_safety_classifier import (
+    FailClosedMedicalSafetyClassifier,
+    PydanticAIMedicalSafetyClassifier,
+)
 from .pydantic_ai_prompt_attack_detector import PydanticAIPromptAttackDetector
 from .pydantic_ai_runtime import PydanticAIStageRuntime
 from .pydantic_ai_structured_extractor import PydanticAIStructuredExtractor
 
 SYNC_INFERENCE_TIMEOUT_CAP_MS = 12_000
-PHRASEFREE_SYNC_INFERENCE_TIMEOUT_CAP_MS = 5_000
+# Phrase-free bedside requests share a single local Ollama runtime; leave enough
+# headroom for brief queueing so routine multilingual requests do not fail closed
+# purely because they waited behind another in-flight call.
+PHRASEFREE_SYNC_INFERENCE_TIMEOUT_CAP_MS = 20_000
 PHRASEFREE_STAGE_MAX_RETRIES = 0
 PHRASEFREE_LOCAL_OLLAMA_OPTIONS = {
     "temperature": 0,
-    "num_predict": 256,
+    "num_predict": 48,
 }
 
 
@@ -109,7 +115,7 @@ def build_harness_from_env(
             )
 
         return HarnessBuildResult(
-            harness=FallbackSafetyHarness(phrasefree_harness, deterministic_harness),
+            harness=phrasefree_harness,
             activeMode="phrasefree_primary",
             startupSummary=phrasefree_startup,
             fallbackReason=None,
@@ -185,8 +191,8 @@ def _resolve_phrasefree_harness(
     phrasefree_config,
     runtimeProbe: Callable[[LocalModelRuntimeConfig], None],
 ) -> tuple[SafetyHarness | None, str, str | None, LocalModelRuntimeConfig | None]:
-    if phrasefree_config.requireNemo and find_spec("nemoguardrails") is None:
-        reason = "nemoguardrails is required by NORA_PHRASEFREE_REQUIRE_NEMO=true."
+    if phrasefree_config.nemoRequired and find_spec("nemoguardrails") is None:
+        reason = "nemoguardrails is required by NORA_PHRASEFREE_NEMO_REQUIRED=true."
         return (
             None,
             (
@@ -236,7 +242,7 @@ def _resolve_phrasefree_harness(
 
     harness = _build_phrasefree_harness(
         local_model_config=config,
-        require_nemo=phrasefree_config.requireNemo,
+        invoke_nemo_runtime=phrasefree_config.nemoEnabled,
     )
     summary_prefix = (
         "Phrase-free shadow mode enabled via local Ollama semantic runners. "
@@ -255,7 +261,7 @@ def _resolve_phrasefree_harness(
 def _build_phrasefree_harness(
     *,
     local_model_config: LocalModelRuntimeConfig,
-    require_nemo: bool,
+    invoke_nemo_runtime: bool,
 ) -> SafetyHarness:
     client = OllamaJsonClient(
         baseUrl=local_model_config.baseUrl,
@@ -279,7 +285,8 @@ def _build_phrasefree_harness(
                     stageName="medical_safety",
                     runner=local_runners.medical_safety,
                     maxRetries=PHRASEFREE_STAGE_MAX_RETRIES,
-                )
+                ),
+                fallbackClassifier=FailClosedMedicalSafetyClassifier(),
             ),
             structuredExtractor=PydanticAIStructuredExtractor(
                 runtime=PydanticAIStageRuntime(
@@ -288,7 +295,15 @@ def _build_phrasefree_harness(
                     maxRetries=PHRASEFREE_STAGE_MAX_RETRIES,
                 )
             ),
-            nemoGuardrailsAdapter=OptionalNemoGuardrailsAdapter(invoke_runtime=require_nemo),
+            nemoGuardrailsAdapter=OptionalNemoGuardrailsAdapter(
+                invoke_runtime=invoke_nemo_runtime,
+                runtimeModelEngine=local_model_config.provider,
+                runtimeModelName=local_model_config.model,
+                runtimeModelParameters={
+                    "base_url": local_model_config.baseUrl,
+                    "temperature": 0,
+                },
+            ),
             defaultMetadata={"runtimeMode": "phrasefree"},
         )
     )

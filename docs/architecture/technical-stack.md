@@ -42,7 +42,7 @@ Chosen:
 - TypeScript strict mode.
 - ESLint and Prettier for TypeScript formatting/linting.
 - Ruff for Python linting/formatting.
-- mypy or Pyright for Python type checking after service scaffolding.
+- mypy or Pyright for Python type checking once the Python service typing gate is added.
 - Vitest for TypeScript unit tests.
 - Playwright for end-to-end app tests.
 - pytest for Python tests and safety eval runners.

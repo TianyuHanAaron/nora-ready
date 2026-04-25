@@ -18,7 +18,7 @@ Live data flow:
 Environment:
 
 - `NORA_DASHBOARD_DATA_MODE=auto|live|demo`
-- `NORA_API_GRAPHQL_URL=http://127.0.0.1:4400/graphql`
+- `NORA_API_GRAPHQL_URL=http://127.0.0.1:4000/graphql`
 - `NORA_OPERATOR_BEARER_TOKEN=<jwt from services/api>`
 - `NORA_DASHBOARD_WARD_CODE=WARD-A` optional
 - `NORA_DASHBOARD_TASK_LIMIT=24` optional
@@ -28,7 +28,7 @@ Local commands:
 
 - `pnpm --dir services/api dev`
 - `pnpm --dir services/api token:operator nurse NORA-DEMO WARD-A`
-- `NORA_API_GRAPHQL_URL=http://127.0.0.1:4400/graphql NORA_OPERATOR_BEARER_TOKEN=<token> pnpm --dir apps/nurse-dashboard dev`
+- `NORA_API_GRAPHQL_URL=http://127.0.0.1:4000/graphql NORA_OPERATOR_BEARER_TOKEN=<token> pnpm --dir apps/nurse-dashboard dev`
 - `pnpm --dir apps/nurse-dashboard build`
 - `pnpm --dir apps/nurse-dashboard typecheck`
 - `pnpm --dir apps/nurse-dashboard test`

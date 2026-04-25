@@ -52,6 +52,29 @@ export function useBedsideTranslationPreview({
     buildReadyState("", normalizedSourceLanguage),
   );
   const latestRequestRef = useRef(0);
+  const warmedLanguagesRef = useRef<Set<string>>(new Set());
+
+  useEffect(() => {
+    if (
+      normalizedSourceLanguage === DEFAULT_BEDSIDE_LANGUAGE.label ||
+      warmedLanguagesRef.current.has(normalizedSourceLanguage)
+    ) {
+      return;
+    }
+
+    warmedLanguagesRef.current.add(normalizedSourceLanguage);
+    void fetch("/api/translation-preview", {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+      },
+      body: JSON.stringify({
+        text: "",
+        sourceLanguage: normalizedSourceLanguage,
+        warmup: true,
+      }),
+    }).catch(() => undefined);
+  }, [normalizedSourceLanguage]);
 
   useEffect(() => {
     const trimmedDraft = deferredDraft.trim();

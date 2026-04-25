@@ -24,7 +24,6 @@ export const responseClasses: ResponseClass[] = [
   "DEGRADED_MODE",
   "REDIRECT_TO_STAFF",
   "REQUEST_NOT_UNDERSTOOD",
-  "UNSUPPORTED_REQUEST",
 ];
 
 export const templateKeys: TemplateKey[] = [
@@ -40,7 +39,6 @@ export const templateKeys: TemplateKey[] = [
   "system.degraded.buffering",
   "redirect.staff.default",
   "request.not_understood.default",
-  "request.unsupported.default",
 ];
 
 export const defaultTemplateKeyByResponseClass: Record<ResponseClass, TemplateKey> = {
@@ -55,7 +53,6 @@ export const defaultTemplateKeyByResponseClass: Record<ResponseClass, TemplateKe
   DEGRADED_MODE: "system.degraded.default",
   REDIRECT_TO_STAFF: "redirect.staff.default",
   REQUEST_NOT_UNDERSTOOD: "request.not_understood.default",
-  UNSUPPORTED_REQUEST: "request.unsupported.default",
 };
 
 export const requiredResponseClasses: ResponseClass[] = [
@@ -65,7 +62,6 @@ export const requiredResponseClasses: ResponseClass[] = [
   "DEGRADED_MODE",
   "REDIRECT_TO_STAFF",
   "REQUEST_NOT_UNDERSTOOD",
-  "UNSUPPORTED_REQUEST",
 ];
 
 export const responseClassCatalog: ResponseClassCatalogEntry[] = [
@@ -136,13 +132,6 @@ export const responseClassCatalog: ResponseClassCatalogEntry[] = [
     defaultTemplateKey: "request.not_understood.default",
     description:
       "Safety-locked fallback for unclear or incomplete bedside input without inventing freeform bedside copy.",
-    required: true,
-  },
-  {
-    responseClass: "UNSUPPORTED_REQUEST",
-    defaultTemplateKey: "request.unsupported.default",
-    description:
-      "Safety-locked fallback for requests outside the supported bedside operational boundary.",
     required: true,
   },
 ];
@@ -239,13 +228,6 @@ export const messageCatalog: Record<
       templateKey: "request.not_understood.default",
       displayText: "I didn't understand that. Please repeat or use the call button.",
       speechText: "I didn't understand that. Please repeat or use the call button.",
-    },
-    "request.unsupported.default": {
-      locale: "en-AU",
-      responseClass: "UNSUPPORTED_REQUEST",
-      templateKey: "request.unsupported.default",
-      displayText: "I'm not able to handle that directly. A staff member should assist.",
-      speechText: "I'm not able to handle that directly. A staff member should assist.",
     },
   },
 };

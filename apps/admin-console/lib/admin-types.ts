@@ -1,7 +1,31 @@
+import type {
+  ResponseClass,
+  SupportedLocale,
+  TemplateKey,
+} from "@nora/message-catalog";
+import type {
+  LlmMode,
+  WorkflowExecutionMode,
+} from "../../../services/api/src/config";
+import type {
+  AuditActorType,
+  AuditOutcome,
+  AuditResourceType,
+  KnownAuditAction,
+  OperatorActorType,
+  OperatorRole,
+  EscalationMode,
+  IntegrationAdapterMode,
+  IntegrationFallbackMode,
+  IntegrationSecretStatus,
+  SafetyImpact,
+  TaskDeviceStatus,
+} from "../../../services/api/src/domain/models";
+
 export type ViewerAccess = {
   actorId: string;
-  actorType: string;
-  role: string;
+  actorType: OperatorActorType;
+  role: OperatorRole;
   organizationCode: string;
   wardCode: string | null;
   permissions: string[];
@@ -10,8 +34,8 @@ export type ViewerAccess = {
 export type PlatformStatus = {
   databaseConfigured: boolean;
   databaseReachable: boolean;
-  workflowExecutionMode: string;
-  llmMode: string;
+  workflowExecutionMode: WorkflowExecutionMode | "simulation_only";
+  llmMode: LlmMode;
   policyVersion: string;
   brokerVersion: string;
 };
@@ -25,7 +49,7 @@ export type AdminFacilityRow = {
   roomNumber: string;
   bedLabel: string;
   deviceSerialNumber: string | null;
-  deviceStatus: string;
+  deviceStatus: TaskDeviceStatus;
   firmwareVersion: string | null;
   lastSeenAt: string | null;
 };
@@ -36,10 +60,10 @@ export type IntegrationAdapterConfig = {
   adapterKey: string;
   displayName: string;
   adapterType: string;
-  mode: string;
+  mode: IntegrationAdapterMode;
   enabled: boolean;
   endpointUrl: string | null;
-  secretStatus: string;
+  secretStatus: IntegrationSecretStatus;
   secretRef: string | null;
   notes: string | null;
   updatedAt: string;
@@ -51,12 +75,12 @@ export type PolicyBoundaryConfig = {
   translationEnabled: boolean;
   voiceInputEnabled: boolean;
   clarifierLimit: number;
-  enabledLocales: string[];
-  enabledResponseClasses: string[];
+  enabledLocales: SupportedLocale[];
+  enabledResponseClasses: ResponseClass[];
   messageCatalogVersion: string;
   responseClassCatalogVersion: string;
-  escalationMode: string;
-  integrationFallbackMode: string;
+  escalationMode: EscalationMode;
+  integrationFallbackMode: IntegrationFallbackMode;
   policyVersion: string;
   brokerVersion: string;
   updatedAt: string;
@@ -64,16 +88,16 @@ export type PolicyBoundaryConfig = {
 };
 
 export type ResponseClassGovernance = {
-  responseClass: string;
-  defaultTemplateKey: string;
+  responseClass: ResponseClass;
+  defaultTemplateKey: TemplateKey;
   description: string;
   required: boolean;
 };
 
 export type MessageTemplate = {
-  locale: string;
-  responseClass: string;
-  templateKey: string;
+  locale: SupportedLocale;
+  responseClass: ResponseClass;
+  templateKey: TemplateKey;
   displayText: string;
   speechText: string | null;
 };
@@ -81,7 +105,7 @@ export type MessageTemplate = {
 export type MessageCatalogSnapshot = {
   messageCatalogVersion: string;
   responseClassCatalogVersion: string;
-  supportedLocales: string[];
+  supportedLocales: SupportedLocale[];
   responseClasses: ResponseClassGovernance[];
   templates: MessageTemplate[];
 };
@@ -89,19 +113,20 @@ export type MessageCatalogSnapshot = {
 export type AuditEvent = {
   id: string;
   occurredAt: string;
-  actorType: string;
+  actorType: AuditActorType;
   actorId: string | null;
-  resourceType: string;
+  resourceType: AuditResourceType;
   resourceId: string;
   action: string;
-  outcome: string;
+  knownAction: KnownAuditAction | null;
+  outcome: AuditOutcome;
   summary: string;
-  safetyImpact: string;
+  safetyImpact: SafetyImpact;
   policyVersion: string | null;
 };
 
 export type RoleCapability = {
-  role: string;
+  role: OperatorRole;
   label: string;
   scope: string;
   permissions: string[];

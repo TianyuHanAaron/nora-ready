@@ -55,6 +55,25 @@ class LocalModelClientTests(unittest.TestCase):
         self.assertEqual(result["patientNeed"], "hydration")
         self.assertEqual(result["extractedSignals"], ["hydration_request"])
 
+    def test_requests_json_mode_from_ollama(self) -> None:
+        captured_request = None
+
+        def _capture(req, timeout=None):
+            nonlocal captured_request
+            captured_request = req
+            return _FakeResponse({"response": "{\"ok\":true}"})
+
+        with patch(
+            "nora_edge_ai_safety.local_model_client.request.urlopen",
+            side_effect=_capture,
+        ):
+            self.client.generate_json(prompt="prompt")
+
+        self.assertIsNotNone(captured_request)
+        body = json.loads(captured_request.data.decode("utf-8"))
+        self.assertEqual(body["format"], "json")
+        self.assertEqual(body["keep_alive"], "10m")
+
     def test_rejects_malformed_model_output_json(self) -> None:
         with patch(
             "nora_edge_ai_safety.local_model_client.request.urlopen",
@@ -62,6 +81,20 @@ class LocalModelClientTests(unittest.TestCase):
         ):
             with self.assertRaisesRegex(LocalModelClientError, "Model output was not valid JSON"):
                 self.client.generate_json(prompt="prompt")
+
+    def test_recovers_json_wrapped_in_markdown_fence(self) -> None:
+        wrapped = """```json
+{"normalizedSummary":"Patient asks for water.","patientNeed":"hydration","extractedSignals":["hydration_request"]}
+```"""
+        with patch(
+            "nora_edge_ai_safety.local_model_client.request.urlopen",
+            return_value=_FakeResponse({"response": wrapped}),
+        ):
+            result = self.client.generate_json(prompt="prompt")
+
+        self.assertEqual(result["normalizedSummary"], "Patient asks for water.")
+        self.assertEqual(result["patientNeed"], "hydration")
+        self.assertEqual(result["extractedSignals"], ["hydration_request"])
 
     def test_rejects_missing_response_field(self) -> None:
         with patch(

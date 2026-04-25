@@ -137,18 +137,10 @@ The nurse dashboard live mode needs `NORA_OPERATOR_BEARER_TOKEN`.
 Run:
 
 ```bash
-set -a
-source .env
-set +a
-pnpm --dir services/api token:operator nurse NORA-DEMO WARD-A
+pnpm local:token:nurse
 ```
 
-Copy the printed token into `.env`:
-
-```txt
-NORA_OPERATOR_BEARER_TOKEN=<paste-token-here>
-```
-
+That command now updates `NORA_OPERATOR_BEARER_TOKEN=` in `.env` for you.
 If you changed the ward in `.env`, mint the token for that same ward.
 
 ### 8. Quick preflight checks
@@ -164,59 +156,52 @@ pnpm safety:test
 
 Open a separate terminal for each long-running process.
 
-Before each command below:
-
-```bash
-cd /Users/hantianyu/nora
-set -a
-source .env
-set +a
-```
-
 ### Terminal 1: Ollama
 
 ```bash
-ollama serve
+pnpm local:ollama
 ```
 
 ### Terminal 2: Edge AI safety service
 
 ```bash
-cd /Users/hantianyu/nora
-set -a
-source .env
-set +a
-pnpm safety:serve
+pnpm local:safety
 ```
 
 ### Terminal 3: API
 
 ```bash
-cd /Users/hantianyu/nora
-set -a
-source .env
-set +a
-pnpm dev:api
+pnpm local:api
 ```
 
 ### Terminal 4: Bedside UI
 
 ```bash
-cd /Users/hantianyu/nora
-set -a
-source .env
-set +a
-pnpm dev:bedside
+pnpm local:bedside
 ```
 
 ### Terminal 5: Nurse dashboard
 
 ```bash
-cd /Users/hantianyu/nora
-set -a
-source .env
-set +a
-pnpm dev:nurse
+pnpm local:nurse
+```
+
+These shortcuts automatically:
+
+- source `.env`
+- prefer Homebrew Node 24 when it is installed at `/opt/homebrew/opt/node@24`
+- use the repo `.venv` for the edge AI safety service when it exists
+- start bedside on `3100` and nurse dashboard on `3101` by default
+
+If you prefer `make`, the same shortcuts are also available as:
+
+```bash
+make local-ollama
+make local-safety
+make local-api
+make local-bedside
+make local-nurse
+make local-token-nurse
 ```
 
 ### Optional: run the workflow service directly
@@ -257,11 +242,17 @@ pnpm demo:surfaces
 
 ## Local URLs
 
-- bedside UI: `http://127.0.0.1:3000`
-- nurse dashboard: `http://127.0.0.1:3001`
+- bedside UI via `pnpm local:bedside`: `http://127.0.0.1:3100`
+- nurse dashboard via `pnpm local:nurse`: `http://127.0.0.1:3101`
 - API health: `http://127.0.0.1:4000/health`
 - safety health: `http://127.0.0.1:4020/health`
 - Ollama tags: `http://127.0.0.1:11434/api/tags`
+
+The package-level Next.js scripts still use their app defaults:
+
+- bedside UI via `pnpm dev:bedside` or `pnpm demo:surfaces`: `http://127.0.0.1:3000`
+- nurse dashboard via `pnpm dev:nurse` or `pnpm demo:surfaces`: `http://127.0.0.1:3001`
+- admin console: `http://127.0.0.1:3002`
 
 ## Health Checks
 
@@ -269,8 +260,8 @@ pnpm demo:surfaces
 curl -s http://127.0.0.1:11434/api/tags
 curl -s http://127.0.0.1:4020/health
 curl -s http://127.0.0.1:4000/health
-curl -s http://127.0.0.1:3000/api/health
-curl -s http://127.0.0.1:3001/api/health
+curl -s http://127.0.0.1:3100/api/health
+curl -s http://127.0.0.1:3101/api/health
 ```
 
 ## How To Kill Already Running Servers
@@ -278,7 +269,7 @@ curl -s http://127.0.0.1:3001/api/health
 Check which ports are occupied:
 
 ```bash
-lsof -nP -iTCP:11434 -iTCP:4020 -iTCP:4000 -iTCP:3000 -iTCP:3001 -sTCP:LISTEN
+lsof -nP -iTCP:11434 -iTCP:4020 -iTCP:4000 -iTCP:3100 -iTCP:3101 -iTCP:3000 -iTCP:3001 -iTCP:3002 -sTCP:LISTEN
 ```
 
 Stop each service cleanly:
@@ -287,8 +278,11 @@ Stop each service cleanly:
 kill $(lsof -tiTCP:11434 -sTCP:LISTEN)
 kill $(lsof -tiTCP:4020 -sTCP:LISTEN)
 kill $(lsof -tiTCP:4000 -sTCP:LISTEN)
+kill $(lsof -tiTCP:3100 -sTCP:LISTEN)
+kill $(lsof -tiTCP:3101 -sTCP:LISTEN)
 kill $(lsof -tiTCP:3000 -sTCP:LISTEN)
 kill $(lsof -tiTCP:3001 -sTCP:LISTEN)
+kill $(lsof -tiTCP:3002 -sTCP:LISTEN)
 ```
 
 If one refuses to stop, force it:
@@ -297,8 +291,11 @@ If one refuses to stop, force it:
 kill -9 $(lsof -tiTCP:11434 -sTCP:LISTEN)
 kill -9 $(lsof -tiTCP:4020 -sTCP:LISTEN)
 kill -9 $(lsof -tiTCP:4000 -sTCP:LISTEN)
+kill -9 $(lsof -tiTCP:3100 -sTCP:LISTEN)
+kill -9 $(lsof -tiTCP:3101 -sTCP:LISTEN)
 kill -9 $(lsof -tiTCP:3000 -sTCP:LISTEN)
 kill -9 $(lsof -tiTCP:3001 -sTCP:LISTEN)
+kill -9 $(lsof -tiTCP:3002 -sTCP:LISTEN)
 ```
 
 ## Recommended Order For A Clean Restart

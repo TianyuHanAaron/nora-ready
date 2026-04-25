@@ -44,7 +44,7 @@ Device/runtime states surfaced in the UI:
 Environment:
 
 - `NORA_BEDSIDE_DATA_MODE=auto|live|demo`
-- `NORA_API_BASE_URL=http://127.0.0.1:4400`
+- `NORA_API_BASE_URL=http://127.0.0.1:4000`
 - `NORA_MACHINE_SHARED_TOKEN=<shared device ingest token>`
 - `NORA_MACHINE_ID=bedside-ui`
 - `NORA_DEVICE_ID=bedside-401a`

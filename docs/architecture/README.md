@@ -2,13 +2,22 @@
 
 System design and engineering decisions.
 
+Current project shape:
+
+- `apps/` contains the bedside UI, nurse dashboard, admin console, and demo control surface.
+- `services/` contains the API, workflow engine, edge AI safety service, bridge, and integration simulator.
+- `packages/` contains shared contracts, the message catalog, policy notes, clinical-rule notes, and the reserved UI package area.
+- `device/` contains the device agent, watchdog, kiosk notes, and hardware simulator.
+- `evals/` contains the safety, red-team, and multilingual evaluation suites.
+- `infra/` contains local infrastructure, CI notes, deployment compose files, and edge-appliance notes.
+
 Current runtime model:
 
-- edge AI safety performs structured extraction and risk classification
-- workflow owns request lifecycle state
-- the message catalog owns approved bedside wording
-- the deterministic broker remains final authority
-- bridge, dashboard, and device components operate on workflow state and approved announcements
+- edge AI safety performs structured extraction and risk classification.
+- workflow owns request lifecycle state.
+- the message catalog owns approved bedside wording.
+- the deterministic broker remains final authority.
+- bridge, dashboard, admin, and device components operate on workflow state and approved announcements.
 
 Current documents:
 
@@ -23,22 +32,13 @@ Current documents:
 - `security-boundaries.md`
 - `technical-stack.md`
 - `stack-decision-record.md`
-- `repo-migration-roadmap.md`
-- `build-sequence.md`
 - `module-ownership.md`
 - `event-contracts.md`
 - `audit-event-model.md`
 - `local-development-infrastructure.md`
 - `observability-and-alerting.md`
-- `backend-api-foundation.md`
-- `backend-workflow-bootstrap.md`
 - `workflow-service-and-safety-handoff.md`
 - `admin-and-configuration.md`
-
-Open follow-on documents:
-
-- `backend-api.md`
-- `audit-and-retention.md`
 
 Architecture rule:
 

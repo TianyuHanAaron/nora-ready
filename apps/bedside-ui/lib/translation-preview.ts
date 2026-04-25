@@ -7,7 +7,13 @@ import {
 
 export { DEFAULT_BEDSIDE_LANGUAGE, POPULAR_BEDSIDE_LANGUAGES, normalizeLanguageName };
 
-const TRANSLATION_TIMEOUT_MS = 4000;
+const PREVIEW_TRANSLATION_TIMEOUT_MS = 30000;
+const SUBMIT_TRANSLATION_TIMEOUT_MS = 15000;
+const WARMUP_TRANSLATION_TIMEOUT_MS = 60000;
+const OLLAMA_KEEP_ALIVE = "10m";
+
+type TranslationPurpose = "preview" | "submit" | "warmup";
+type TranslationSource = "preview" | "submit_fallback" | "none";
 
 type TranslationPreviewInput = {
   text: string;
@@ -18,11 +24,21 @@ type TranslationPreviewResult = {
   translatedEnglishText: string;
   translationStatus: BedsideTranslationStatus;
   sourceLanguage: string;
+  translationSource?: TranslationSource;
 };
 
 type TranslationPreviewOptions = {
   environment?: Record<string, string | undefined>;
   fetchImpl?: typeof fetch;
+  purpose?: TranslationPurpose;
+  signal?: AbortSignal;
+};
+
+type SubmissionTranslationInput = {
+  rawText: string;
+  sourceLanguage?: string;
+  translatedEnglishText?: string;
+  translationStatus?: BedsideTranslationStatus;
 };
 
 function readTranslationRuntimeConfig(environment: Record<string, string | undefined>) {
@@ -45,35 +61,71 @@ function buildTranslationPrompt(input: TranslationPreviewInput) {
   ].join("\n");
 }
 
+function buildWarmupPrompt(sourceLanguage: string) {
+  return [
+    "You are warming a hospital bedside translation helper.",
+    "Return only valid JSON with exactly one key: ready.",
+    "Keep the translation model loaded for the next request.",
+    `Source language: ${sourceLanguage}`,
+  ].join("\n");
+}
+
+function buildReadyTranslation(
+  translatedEnglishText: string,
+  sourceLanguage: string,
+  translationSource: TranslationSource,
+): TranslationPreviewResult {
+  return {
+    translatedEnglishText,
+    translationStatus: "ready",
+    sourceLanguage,
+    translationSource,
+  };
+}
+
 function unavailableTranslation(sourceLanguage: string): TranslationPreviewResult {
   return {
     translatedEnglishText: "",
     translationStatus: "unavailable",
     sourceLanguage,
+    translationSource: "none",
   };
+}
+
+function getTranslationTimeoutMs(purpose: TranslationPurpose) {
+  if (purpose === "submit") {
+    return SUBMIT_TRANSLATION_TIMEOUT_MS;
+  }
+  if (purpose === "warmup") {
+    return WARMUP_TRANSLATION_TIMEOUT_MS;
+  }
+  return PREVIEW_TRANSLATION_TIMEOUT_MS;
+}
+
+function getTranslationNumPredict(purpose: TranslationPurpose) {
+  if (purpose === "submit") {
+    return 96;
+  }
+  if (purpose === "warmup") {
+    return 8;
+  }
+  return 16;
 }
 
 export async function buildTranslationPreview(
   input: TranslationPreviewInput,
   options: TranslationPreviewOptions = {},
 ): Promise<TranslationPreviewResult> {
+  const purpose = options.purpose ?? "preview";
   const sourceLanguage = normalizeLanguageName(input.sourceLanguage || DEFAULT_BEDSIDE_LANGUAGE.label);
   const text = input.text.trim();
 
   if (!text) {
-    return {
-      translatedEnglishText: "",
-      translationStatus: "ready",
-      sourceLanguage,
-    };
+    return buildReadyTranslation("", sourceLanguage, "none");
   }
 
   if (sourceLanguage === "English") {
-    return {
-      translatedEnglishText: text,
-      translationStatus: "ready",
-      sourceLanguage,
-    };
+    return buildReadyTranslation(text, sourceLanguage, "none");
   }
 
   const runtime = readTranslationRuntimeConfig(options.environment ?? process.env);
@@ -83,7 +135,17 @@ export async function buildTranslationPreview(
 
   const fetchImpl = options.fetchImpl ?? fetch;
   const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), TRANSLATION_TIMEOUT_MS);
+  const upstreamSignal = options.signal;
+  const timeout = setTimeout(() => controller.abort(), getTranslationTimeoutMs(purpose));
+  const abortFromUpstream = () => controller.abort();
+
+  if (upstreamSignal) {
+    if (upstreamSignal.aborted) {
+      controller.abort();
+    } else {
+      upstreamSignal.addEventListener("abort", abortFromUpstream, { once: true });
+    }
+  }
 
   try {
     const response = await fetchImpl(`${runtime.baseUrl.replace(/\/$/, "")}/api/generate`, {
@@ -94,13 +156,15 @@ export async function buildTranslationPreview(
       body: JSON.stringify({
         model: runtime.model,
         stream: false,
+        format: "json",
+        keep_alive: OLLAMA_KEEP_ALIVE,
         prompt: buildTranslationPrompt({
           text,
           sourceLanguage,
         }),
         options: {
           temperature: 0,
-          num_predict: 96,
+          num_predict: getTranslationNumPredict(purpose),
         },
       }),
       signal: controller.signal,
@@ -125,16 +189,114 @@ export async function buildTranslationPreview(
       return unavailableTranslation(sourceLanguage);
     }
 
-    return {
+    return buildReadyTranslation(
       translatedEnglishText,
-      translationStatus: "ready",
       sourceLanguage,
-    };
+      purpose === "submit" ? "submit_fallback" : "preview",
+    );
   } catch {
     return unavailableTranslation(sourceLanguage);
   } finally {
     clearTimeout(timeout);
+    upstreamSignal?.removeEventListener("abort", abortFromUpstream);
   }
 }
 
-export type { TranslationPreviewInput, TranslationPreviewResult };
+export async function resolveSubmissionTranslation(
+  input: SubmissionTranslationInput,
+  options: TranslationPreviewOptions = {},
+): Promise<TranslationPreviewResult> {
+  const sourceLanguage = normalizeLanguageName(input.sourceLanguage || DEFAULT_BEDSIDE_LANGUAGE.label);
+  const rawText = input.rawText.trim();
+
+  if (!rawText) {
+    return buildReadyTranslation("", sourceLanguage, "none");
+  }
+
+  if (sourceLanguage === "English") {
+    return buildReadyTranslation(rawText, sourceLanguage, "none");
+  }
+
+  const existingTranslation = input.translatedEnglishText?.trim() ?? "";
+  if (existingTranslation && input.translationStatus === "ready") {
+    return buildReadyTranslation(existingTranslation, sourceLanguage, "preview");
+  }
+
+  return buildTranslationPreview(
+    {
+      text: rawText,
+      sourceLanguage,
+    },
+    {
+      ...options,
+      purpose: "submit",
+    },
+  );
+}
+
+export async function prewarmTranslationRuntime(
+  sourceLanguage: string,
+  options: TranslationPreviewOptions = {},
+): Promise<boolean> {
+  const normalizedSourceLanguage = normalizeLanguageName(
+    sourceLanguage || DEFAULT_BEDSIDE_LANGUAGE.label,
+  );
+  if (normalizedSourceLanguage === DEFAULT_BEDSIDE_LANGUAGE.label) {
+    return false;
+  }
+
+  const runtime = readTranslationRuntimeConfig(options.environment ?? process.env);
+  if (!runtime) {
+    return false;
+  }
+
+  const fetchImpl = options.fetchImpl ?? fetch;
+  const controller = new AbortController();
+  const upstreamSignal = options.signal;
+  const timeout = setTimeout(() => controller.abort(), getTranslationTimeoutMs("warmup"));
+  const abortFromUpstream = () => controller.abort();
+
+  if (upstreamSignal) {
+    if (upstreamSignal.aborted) {
+      controller.abort();
+    } else {
+      upstreamSignal.addEventListener("abort", abortFromUpstream, { once: true });
+    }
+  }
+
+  try {
+    const response = await fetchImpl(`${runtime.baseUrl.replace(/\/$/, "")}/api/generate`, {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+      },
+      body: JSON.stringify({
+        model: runtime.model,
+        stream: false,
+        format: "json",
+        keep_alive: OLLAMA_KEEP_ALIVE,
+        prompt: buildWarmupPrompt(normalizedSourceLanguage),
+        options: {
+          temperature: 0,
+          num_predict: getTranslationNumPredict("warmup"),
+        },
+      }),
+      signal: controller.signal,
+    });
+
+    await response.text().catch(() => "");
+    return response.ok;
+  } catch {
+    return false;
+  } finally {
+    clearTimeout(timeout);
+    upstreamSignal?.removeEventListener("abort", abortFromUpstream);
+  }
+}
+
+export type {
+  SubmissionTranslationInput,
+  TranslationPreviewInput,
+  TranslationPreviewResult,
+  TranslationSource,
+};

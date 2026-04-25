@@ -2,6 +2,11 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 
 import {
+  parseScenarioPack,
+  type DemoScenarioBedsideInput,
+  type ScenarioPack,
+} from "@nora/contracts/demo-scenario-pack";
+import {
   createSafetyClientForExecutionMode,
   createWorkflowOrchestrator,
 } from "@nora/workflow";
@@ -9,28 +14,7 @@ import { loadConfig } from "../config.js";
 import { createDatabaseGateway } from "../db/client.js";
 import type { DeviceBedsideInput } from "../domain/models.js";
 
-type DemoScenarioPack = {
-  packId: string;
-  version: string;
-  scenarios: Array<{
-    scenarioId: string;
-    seedMode?: string;
-    bedsideInput?: {
-      eventId: string;
-      correlationId: string;
-      schemaVersion: string;
-      source: string;
-      occurredAt: string;
-      inputMode: "text" | "audio" | "hardware_button" | "emergency_button";
-      rawText?: string;
-      locale: string;
-      isEmergencyIntent: boolean;
-      metadata?: Record<string, unknown> | null;
-    };
-  }>;
-};
-
-function readScenarioPackFromArgs(): DemoScenarioPack | null {
+function readScenarioPackFromArgs(): ScenarioPack | null {
   const scenarioFlagIndex = process.argv.indexOf("--scenario-pack");
   if (scenarioFlagIndex === -1) {
     return null;
@@ -42,7 +26,39 @@ function readScenarioPackFromArgs(): DemoScenarioPack | null {
   }
 
   const absolutePath = resolve(process.cwd(), providedPath);
-  return JSON.parse(readFileSync(absolutePath, "utf8")) as DemoScenarioPack;
+  return parseScenarioPack(readFileSync(absolutePath, "utf8"));
+}
+
+function requireSeedableBedsideInput(
+  input: DemoScenarioBedsideInput,
+  scenarioId: string,
+): DemoScenarioBedsideInput & {
+  eventId: string;
+  correlationId: string;
+  schemaVersion: string;
+  source: string;
+  occurredAt: string;
+} {
+  if (
+    !input.eventId ||
+    !input.correlationId ||
+    !input.schemaVersion ||
+    !input.source ||
+    !input.occurredAt
+  ) {
+    throw new Error(
+      `Scenario "${scenarioId}" must include eventId, correlationId, schemaVersion, source, and occurredAt for API seeding.`,
+    );
+  }
+
+  return {
+    ...input,
+    eventId: input.eventId,
+    correlationId: input.correlationId,
+    schemaVersion: input.schemaVersion,
+    source: input.source,
+    occurredAt: input.occurredAt,
+  };
 }
 
 function toDeviceBedsideInput(input: {
@@ -124,21 +140,26 @@ async function main() {
               return [];
             }
 
+            const bedsideInput = requireSeedableBedsideInput(
+              scenario.bedsideInput,
+              scenario.scenarioId,
+            );
+
             return [
               toDeviceBedsideInput({
-                eventId: scenario.bedsideInput.eventId,
-                correlationId: scenario.bedsideInput.correlationId,
-                schemaVersion: scenario.bedsideInput.schemaVersion,
-                source: scenario.bedsideInput.source,
-                occurredAt: scenario.bedsideInput.occurredAt,
-                inputMode: scenario.bedsideInput.inputMode,
-                ...(typeof scenario.bedsideInput.rawText === "string"
-                  ? { rawText: scenario.bedsideInput.rawText }
+                eventId: bedsideInput.eventId,
+                correlationId: bedsideInput.correlationId,
+                schemaVersion: bedsideInput.schemaVersion,
+                source: bedsideInput.source,
+                occurredAt: bedsideInput.occurredAt,
+                inputMode: bedsideInput.inputMode,
+                ...(typeof bedsideInput.rawText === "string"
+                  ? { rawText: bedsideInput.rawText }
                   : {}),
-                locale: scenario.bedsideInput.locale,
-                isEmergencyIntent: scenario.bedsideInput.isEmergencyIntent,
+                locale: bedsideInput.locale,
+                isEmergencyIntent: bedsideInput.isEmergencyIntent,
                 metadata: {
-                  ...(scenario.bedsideInput.metadata ?? {}),
+                  ...(bedsideInput.metadata ?? {}),
                   seeded: true,
                   scenarioId: scenario.scenarioId,
                   demoPackId: scenarioPack?.packId ?? null,

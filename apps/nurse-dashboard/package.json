@@ -5,13 +5,18 @@
   "type": "module",
   "description": "Minimal live nurse dashboard demo UI for the NORA global final.",
   "scripts": {
+    "predev": "pnpm --dir ../../packages/contracts build",
     "dev": "next dev --port 3001",
+    "prebuild": "pnpm --dir ../../packages/contracts build",
     "build": "next build",
     "start": "next start --port 3001",
+    "pretypecheck": "pnpm --dir ../../packages/contracts build",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run"
+    "pretest": "pnpm --dir ../../packages/contracts build",
+    "test": "vitest run --exclude 'dist/**'"
   },
   "dependencies": {
+    "@nora/contracts": "workspace:*",
     "next": "^15.0.0",
     "react": "^19.0.0",
     "react-dom": "^19.0.0"

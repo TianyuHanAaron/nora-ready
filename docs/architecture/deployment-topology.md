@@ -6,7 +6,7 @@ Last updated: 2026-04-15
 
 This document defines deployment topologies for local development, global demo, controlled pilot simulation, and future hospital pilot.
 
-Executable Step 22 deployment assets now live in:
+Executable deployment assets now live in:
 
 - `infra/deployment/demo-compose.yaml`
 - `infra/deployment/pilot-staging-compose.yaml`
@@ -253,7 +253,7 @@ Required health checks:
 - Device bed assignment status.
 - Offline buffer size.
 
-Current Step 22 runtime coverage:
+Current runtime coverage:
 
 - API, workflow, bridge, and integration simulator expose `/health`, `/ready`, and `/metrics`.
 - Bedside UI, nurse dashboard, and admin console expose `/api/health` for synthetic deployment checks.

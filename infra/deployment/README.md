@@ -1,6 +1,6 @@
 # Deployment
 
-Deployment assets and runbook entry points for Step 22.
+Deployment assets and runbook entry points for demo, pilot-staging, and ward-edge assumptions.
 
 ## Current assets
 

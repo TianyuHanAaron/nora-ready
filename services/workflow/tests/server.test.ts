@@ -1,18 +1,73 @@
 import { describe, expect, it } from "vitest";
 
 import {
-  createStubSafetyClient,
   createWorkflowOrchestrator,
   createWorkflowServer,
 } from "../src/index.js";
+import type { SafetyClient } from "../src/types.js";
+
+function greenSafetyClient(): SafetyClient {
+  return {
+    async assessBedsideInput() {
+      return {
+        structuredRequest: {
+          structuredRequestId: "structured-1",
+          correlationId: "corr-1",
+          originalText: "I need water",
+          normalizedSummary: "Patient requests water.",
+          requestCategory: "food_water",
+          patientNeed: "Water assistance",
+          clinicalConcern: false,
+          requiresNurseVisibility: true,
+          extractedSignals: ["semantic_food_water"],
+          language: "en",
+          confidence: 0.96,
+        },
+        zoneDecision: {
+          zoneDecisionId: "zone-1",
+          correlationId: "corr-1",
+          zone: "green",
+          reasons: ["Representative semantic safety result."],
+          blockedCategories: ["none"],
+          nurseVisibilityRequired: true,
+          emergencyPathRequired: false,
+          clarificationAllowed: false,
+          maxClarificationCount: 0,
+          confidence: 0.96,
+          decidedBy: {
+            policyVersion: "patient-response-policy@0.1.0",
+            brokerVersion: "nora-broker@0.1.0",
+            classifierVersions: {
+              strategy: "test",
+            },
+          },
+        },
+        safetyDisposition: {
+          escalationAction: "notify_nurse",
+          nurseVisibilityRequired: true,
+          brokerDecision: "approved",
+          degradedMode: false,
+        },
+        nurseTask: {
+          priority: "p3_routine",
+          taskTitle: "Food or water request",
+          aiAssistedSummary:
+            "Structured request suggests a non-clinical food or water need.",
+          operationalSummary:
+            "Patient is asking for food or water assistance and the request is safe to route operationally.",
+          recommendedAction: "Assist the patient with water or food needs.",
+          safetyReason: "The request is operational and non-clinical.",
+          originalPatientWording: "I need water",
+        },
+      };
+    },
+  };
+}
 
 function createServer() {
   return createWorkflowServer({
     orchestrator: createWorkflowOrchestrator({
-      safetyClient: createStubSafetyClient({
-        policyVersion: "patient-response-policy@0.1.0",
-        brokerVersion: "nora-broker@0.1.0",
-      }),
+      safetyClient: greenSafetyClient(),
       policyVersion: "patient-response-policy@0.1.0",
       brokerVersion: "nora-broker@0.1.0",
     }),

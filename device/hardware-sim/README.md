@@ -36,7 +36,7 @@ Scenario focus:
 - Show agent heartbeat loss escalating from targeted restart to degraded mode.
 - Show operator alerting when the offline buffer exceeds the safety threshold.
 
-Next steps:
+Current hardening focus:
 - Add scripted power loss, microphone failure, and touchscreen freeze scenarios.
-- Emit simulator output to demo-control when that app exists.
+- Emit simulator output through demo-control when demo orchestration needs live simulator status.
 - Add optional JSON fixtures for repeatable investor/judging demo timelines.

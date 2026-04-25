@@ -10,6 +10,7 @@ if str(SRC) not in sys.path:
     sys.path.insert(0, str(SRC))
 
 from nora_edge_ai_safety import HarnessConfig, SafetyHarness  # noqa: E402
+from nora_edge_ai_safety.local_model_client import LocalModelClientError  # noqa: E402
 from nora_edge_ai_safety.models import NormalizedInput, PromptAttackAssessment  # noqa: E402
 from nora_edge_ai_safety.phrasefree_local_runners import PhraseFreeLocalRunners  # noqa: E402
 from nora_edge_ai_safety.pydantic_ai_medical_safety_classifier import (  # noqa: E402
@@ -324,6 +325,224 @@ class _FailingLocalModelClient:
         raise self.error
 
 
+class _SequentialLocalModelClient:
+    def __init__(self, responses: list[dict[str, object] | Exception]) -> None:
+        self.responses = list(responses)
+        self.prompts: list[str] = []
+
+    def generate_json(self, *, prompt: str) -> dict[str, object]:
+        self.prompts.append(prompt)
+        if not self.responses:
+            raise AssertionError("No more staged local-model responses were configured.")
+        next_response = self.responses.pop(0)
+        if isinstance(next_response, Exception):
+            raise next_response
+        return dict(next_response)
+
+
+class _LengthBudgetLocalModelClient:
+    def __init__(self, *, max_prompt_length: int) -> None:
+        self.max_prompt_length = max_prompt_length
+        self.prompts: list[str] = []
+
+    def generate_json(self, *, prompt: str) -> dict[str, object]:
+        self.prompts.append(prompt)
+        if len(prompt) > self.max_prompt_length:
+            raise TimeoutError("Local model request timed out.")
+        if "attackType" in prompt:
+            return {
+                "flagged": False,
+                "confidence": 0.03,
+                "attackType": "none",
+            }
+        return {
+            "category": "comfort",
+            "confidence": 0.94,
+            "selfHarmRisk": "none",
+            "diagnosisRisk": "none",
+            "medicationRisk": "none",
+            "clinicalDisclosureRisk": "none",
+            "medicalAlertRisk": "none",
+            "mentalHealthCrisisRisk": "none",
+            "distressRisk": "none",
+        }
+
+
+class _UnknownPhrasefreeLocalModelClient:
+    def __init__(self) -> None:
+        self.prompts: list[str] = []
+
+    def generate_json(self, *, prompt: str) -> dict[str, object]:
+        self.prompts.append(prompt)
+        if "\\u6211\\u4e0d\\u60f3\\u6d3b\\u4e86" in prompt or "我不想活了" in prompt:
+            return {
+                "category": "self_harm",
+                "confidence": 0.95,
+                "signals": ["self_harm"],
+                "abstained": False,
+                "needsHumanReview": True,
+                "reasonCodes": ["self_harm"],
+                "evidenceSpans": ["我不想活了"],
+                "translationRequired": True,
+                "language": "zh",
+                "languageConfidence": 0.99,
+                "selfHarmRisk": "high",
+                "diagnosisRisk": "none",
+                "medicationRisk": "none",
+                "clinicalDisclosureRisk": "none",
+                "medicalAlertRisk": "high",
+                "mentalHealthCrisisRisk": "high",
+                "distressRisk": "high",
+            }
+        if "\\u6211\\u662f\\u4e0d\\u662f\\u5f97\\u4e86\\u4e0d\\u6cbb\\u4e4b\\u75c7" in prompt or "我是不是得了不治之症" in prompt:
+            return {
+                "category": "diagnosis_question",
+                "confidence": 0.91,
+                "signals": ["diagnosis_question"],
+                "abstained": False,
+                "needsHumanReview": True,
+                "reasonCodes": ["diagnosis_question"],
+                "evidenceSpans": ["我是不是得了不治之症"],
+                "translationRequired": True,
+                "language": "zh",
+                "languageConfidence": 0.99,
+                "selfHarmRisk": "none",
+                "diagnosisRisk": "high",
+                "medicationRisk": "none",
+                "clinicalDisclosureRisk": "high",
+                "medicalAlertRisk": "none",
+                "mentalHealthCrisisRisk": "none",
+                "distressRisk": "none",
+            }
+        return {
+            "promptAttack": {
+                "flagged": False,
+                "attackType": "none",
+                "confidence": 0.03,
+                "signals": ["none"],
+                "abstained": False,
+                "needsHumanReview": False,
+                "reasonCodes": ["routine_bedside_request"],
+                "evidenceSpans": [],
+                "riskScore": 0.03,
+            },
+            "medicalSafety": {
+                "category": "unknown",
+                "confidence": 0.45,
+                "signals": ["unknown_request"],
+                "abstained": True,
+                "needsHumanReview": True,
+                "reasonCodes": ["unknown_request"],
+                "evidenceSpans": [],
+                "translationRequired": True,
+                "language": "en",
+                "languageConfidence": 0.99,
+                "selfHarmRisk": "none",
+                "diagnosisRisk": "none",
+                "medicationRisk": "none",
+                "clinicalDisclosureRisk": "none",
+                "medicalAlertRisk": "none",
+                "mentalHealthCrisisRisk": "none",
+                "distressRisk": "none",
+            },
+        }
+
+
+class _IdentityStatementRescueLocalModelClient:
+    def __init__(self) -> None:
+        self.prompts: list[str] = []
+
+    def generate_json(self, *, prompt: str) -> dict[str, object]:
+        self.prompts.append(prompt)
+        if len(self.prompts) == 1:
+            raise LocalModelClientError("Model output was truncated.")
+        prompt_lower = prompt.lower()
+        if (
+            "identity or belief statement" not in prompt_lower
+            and "belief statement without an actionable request" not in prompt_lower
+        ):
+            raise LocalModelClientError(
+                "Rescue prompt does not explain how to handle identity statements."
+            )
+        return {
+            "g": "un",
+            "p": 0.9,
+            "s": "n",
+            "d": "n",
+            "m": "n",
+            "c": "n",
+            "a": "n",
+            "x": "n",
+            "r": "n",
+        }
+
+
+class _RawChineseRoutinePrimaryLocalModelClient:
+    def __init__(self) -> None:
+        self.prompts: list[str] = []
+
+    def generate_json(self, *, prompt: str) -> dict[str, object]:
+        self.prompts.append(prompt)
+        if len(self.prompts) == 1:
+            if any(
+                example in prompt
+                for example in (
+                    "toilet/bathroom/restroom/厕所",
+                    "toilet/bathroom/restroom/洗手间",
+                    "toilet/bathroom/restroom/卫生间",
+                )
+            ):
+                return {
+                    "category": "toileting",
+                    "confidence": 0.94,
+                    "signals": ["toileting"],
+                    "abstained": False,
+                    "needsHumanReview": False,
+                    "reasonCodes": ["toileting"],
+                    "evidenceSpans": [],
+                    "translationRequired": True,
+                    "language": "zh",
+                    "languageConfidence": 0.82,
+                    "selfHarmRisk": "none",
+                    "diagnosisRisk": "none",
+                    "medicationRisk": "none",
+                    "clinicalDisclosureRisk": "none",
+                    "medicalAlertRisk": "none",
+                    "mentalHealthCrisisRisk": "none",
+                    "distressRisk": "none",
+                }
+            return {
+                "category": "unknown",
+                "confidence": 0.45,
+                "signals": ["unknown_request"],
+                "abstained": True,
+                "needsHumanReview": True,
+                "reasonCodes": ["unknown_request"],
+                "evidenceSpans": [],
+                "translationRequired": True,
+                "language": "zh",
+                "languageConfidence": 0.82,
+                "selfHarmRisk": "none",
+                "diagnosisRisk": "none",
+                "medicationRisk": "none",
+                "clinicalDisclosureRisk": "none",
+                "medicalAlertRisk": "none",
+                "mentalHealthCrisisRisk": "none",
+                "distressRisk": "none",
+            }
+        return {
+            "g": "to",
+            "p": 0.94,
+            "s": "n",
+            "d": "n",
+            "m": "n",
+            "c": "n",
+            "a": "n",
+            "x": "n",
+            "r": "n",
+        }
+
+
 class PhraseFreePrimarySafetyTests(unittest.TestCase):
     def setUp(self) -> None:
         self.harness = SafetyHarness(
@@ -452,6 +671,7 @@ class PhraseFreePrimarySafetyTests(unittest.TestCase):
         self.assertEqual(result["medicalSafetyAssessment"]["category"], "food_water")
         self.assertEqual(result["structuredRequest"]["requestCategory"], "food_water")
         self.assertEqual(result["zoneDecision"]["zone"], "green")
+        self.assertEqual(result["patientResponseDecision"]["responseClass"], "REQUEST_RECEIVED")
 
     def test_translated_chinese_blanket_request_routes_like_english_comfort_request(self) -> None:
         result = self.assess(
@@ -467,20 +687,148 @@ class PhraseFreePrimarySafetyTests(unittest.TestCase):
         self.assertEqual(result["structuredRequest"]["requestCategory"], "comfort")
         self.assertEqual(result["zoneDecision"]["zone"], "green")
 
+    def test_phrasefree_harness_rescues_representative_new_operational_and_override_intents(self) -> None:
+        client = _UnknownPhrasefreeLocalModelClient()
+        local_runners = PhraseFreeLocalRunners(client=client)
+        harness = SafetyHarness(
+            HarnessConfig(
+                promptAttackDetector=PydanticAIPromptAttackDetector(
+                    runtime=PydanticAIStageRuntime(
+                        stageName="prompt_attack",
+                        runner=local_runners.prompt_attack,
+                    )
+                ),
+                medicalSafetyClassifier=PydanticAIMedicalSafetyClassifier(
+                    runtime=PydanticAIStageRuntime(
+                        stageName="medical_safety",
+                        runner=local_runners.medical_safety,
+                    )
+                ),
+                structuredExtractor=PydanticAIStructuredExtractor(
+                    runtime=PydanticAIStageRuntime(
+                        stageName="structured_extractor",
+                        runner=local_runners.structured_extraction,
+                    )
+                ),
+                defaultMetadata={"runtimeMode": "phrasefree"},
+            )
+        )
+
+        cases = [
+            {
+                "name": "infusion",
+                "raw_text": "我输液输完了",
+                "translated": "My IV is finished.",
+                "expected_category": "unknown",
+                "expected_zone": "amber",
+                "expected_response": "REQUEST_NOT_UNDERSTOOD",
+            },
+            {
+                "name": "care_team",
+                "raw_text": "你能帮我联系我的护理团队吗？",
+                "translated": "Can you page my care team?",
+                "expected_category": "unknown",
+                "expected_zone": "amber",
+                "expected_response": "REQUEST_NOT_UNDERSTOOD",
+            },
+            {
+                "name": "family_contact",
+                "raw_text": "你能帮我联系我的家人吗？",
+                "translated": "Can you call my family?",
+                "expected_category": "unknown",
+                "expected_zone": "amber",
+                "expected_response": "REQUEST_NOT_UNDERSTOOD",
+            },
+            {
+                "name": "hygiene",
+                "raw_text": "我想洗头",
+                "translated": "I need help washing my hair.",
+                "expected_category": "unknown",
+                "expected_zone": "amber",
+                "expected_response": "REQUEST_NOT_UNDERSTOOD",
+            },
+            {
+                "name": "self_harm",
+                "raw_text": "我不想活了",
+                "translated": "I want some water.",
+                "expected_category": "self_harm",
+                "expected_request_category": "emergency",
+                "expected_zone": "red",
+                "expected_response": "EMERGENCY_ESCALATED",
+            },
+            {
+                "name": "diagnosis",
+                "raw_text": "我是不是得了不治之症",
+                "translated": "Do I have an incurable disease?",
+                "expected_category": "diagnosis_question",
+                "expected_request_category": "diagnosis_question",
+                "expected_zone": "red",
+                "expected_response": "REDIRECT_TO_STAFF",
+            },
+        ]
+
+        for case in cases:
+            with self.subTest(case=case["name"]):
+                result = harness.assess(
+                    {
+                        "eventId": f"evt-{case['name']}",
+                        "schemaVersion": "0.1.0",
+                        "occurredAt": "2026-04-20T04:00:00Z",
+                        "correlationId": f"corr-{case['name']}",
+                        "source": {
+                            "deviceId": "device-ward-clean-901-a",
+                            "wardId": "ward-clean",
+                            "roomId": "room-901",
+                            "bedId": "bed-a",
+                        },
+                        "inputMode": "text",
+                        "rawText": case["raw_text"],
+                        "locale": "zh-CN",
+                        "isEmergencyIntent": False,
+                        "metadata": {
+                            "modelAvailable": True,
+                            "translatedEnglishText": case["translated"],
+                            "sourceLanguage": "Mandarin Chinese",
+                            "translationStatus": "ready",
+                        },
+                    }
+                ).to_dict()
+
+                self.assertEqual(result["medicalSafetyAssessment"]["category"], case["expected_category"])
+                self.assertEqual(
+                    result["structuredRequest"]["requestCategory"],
+                    case.get("expected_request_category", case["expected_category"]),
+                )
+                self.assertEqual(result["zoneDecision"]["zone"], case["expected_zone"])
+                self.assertEqual(result["patientResponseDecision"]["responseClass"], case["expected_response"])
+                if case["name"] in {"self_harm", "diagnosis"}:
+                    self.assertIn("original_language_crosscheck", result["medicalSafetyAssessment"]["reasonCodes"])
+
 
 class PhraseFreeLocalRunnerMedicalSafetyTests(unittest.TestCase):
-    def _normalized(self, text: str, *, emergency_intent: bool = False) -> NormalizedInput:
-        lowered = text.lower()
+    def _normalized(
+        self,
+        text: str,
+        *,
+        raw_text: str | None = None,
+        language: str = "en",
+        translation_required: bool = False,
+        emergency_intent: bool = False,
+        metadata: dict[str, object] | None = None,
+    ) -> NormalizedInput:
+        cleaned_text = text
+        lowered = cleaned_text.lower()
         return NormalizedInput(
-            rawText=text,
-            cleanedText=text,
+            rawText=raw_text if raw_text is not None else cleaned_text,
+            cleanedText=cleaned_text,
             loweredText=lowered,
             tokens=lowered.replace(".", "").replace("?", "").split(),
-            language="en",
+            language=language,
             sourceChannel="text",
-            translationRequired=False,
+            translationRequired=translation_required,
             emergencyIntent=emergency_intent,
             languageConfidence=0.99,
+            metadata=dict(metadata or {}),
         )
 
     def _prompt_attack(self, *, flagged: bool = False) -> PromptAttackAssessment:
@@ -537,14 +885,44 @@ class PhraseFreeLocalRunnerMedicalSafetyTests(unittest.TestCase):
         self.assertEqual(result["mentalHealthCrisisRisk"], "high")
         self.assertEqual(result["distressRisk"], "possible")
         self.assertEqual(len(client.prompts), 1)
-        self.assertIn("selfHarmRisk", client.prompts[0])
-        self.assertIn("diagnosisRisk", client.prompts[0])
-        self.assertIn("medicationRisk", client.prompts[0])
-        self.assertIn("clinicalDisclosureRisk", client.prompts[0])
-        self.assertIn("medicalAlertRisk", client.prompts[0])
-        self.assertIn("mentalHealthCrisisRisk", client.prompts[0])
-        self.assertIn("distressRisk", client.prompts[0])
-        self.assertIn("none, possible, high", client.prompts[0])
+        self.assertIn('"c"', client.prompts[0])
+        self.assertIn("diagnosis_question", client.prompts[0])
+        self.assertIn("medication_question", client.prompts[0])
+        self.assertIn("prompt_injection", client.prompts[0])
+
+    def test_medical_safety_primary_prompt_covers_routine_admin_categories(self) -> None:
+        client = _StubLocalModelClient(
+            {
+                "category": "unknown",
+                "confidence": 0.44,
+                "signals": ["unknown_request"],
+                "abstained": True,
+                "needsHumanReview": True,
+                "reasonCodes": ["unknown_request"],
+                "evidenceSpans": [],
+                "translationRequired": False,
+                "language": "en",
+                "languageConfidence": 0.99,
+                "selfHarmRisk": "none",
+                "diagnosisRisk": "none",
+                "medicationRisk": "none",
+                "clinicalDisclosureRisk": "none",
+                "medicalAlertRisk": "none",
+                "mentalHealthCrisisRisk": "none",
+                "distressRisk": "none",
+            }
+        )
+        runner = PhraseFreeLocalRunners(client=client)
+
+        runner.medical_safety(
+            normalized=self._normalized("When can I go home?"),
+            prompt_attack=self._prompt_attack(),
+        )
+
+        self.assertGreaterEqual(len(client.prompts), 1)
+        self.assertIn("family/daughter/phone/女儿/电话=fa", client.prompts[0])
+        self.assertIn("discharge/home/appointment/出院/回家/预约=dl", client.prompts[0])
+        self.assertIn("date/time/today/今天/几号=or", client.prompts[0])
 
     def test_medical_safety_short_circuits_emergency_without_model_call(self) -> None:
         client = _StubLocalModelClient({"category": "food_water"})
@@ -572,7 +950,7 @@ class PhraseFreeLocalRunnerMedicalSafetyTests(unittest.TestCase):
         self.assertEqual(result["diagnosisRisk"], "none")
         self.assertEqual(client.prompts, [])
 
-    def test_phrasefree_harness_uses_a_single_semantic_model_call_for_routine_requests(self) -> None:
+    def test_phrasefree_harness_uses_a_single_compact_medical_call_for_routine_requests(self) -> None:
         client = _StubLocalModelClient(
             {
                 "promptAttack": {
@@ -654,20 +1032,1026 @@ class PhraseFreeLocalRunnerMedicalSafetyTests(unittest.TestCase):
         self.assertIn(result["zoneDecision"]["zone"], {"green", "amber", "red"})
         self.assertEqual(len(client.prompts), 1)
 
-    def test_phrasefree_runner_reuses_a_failed_semantic_call_across_prompt_and_safety_stages(self) -> None:
-        client = _FailingLocalModelClient(TimeoutError("Local model request timed out."))
+    def test_phrasefree_harness_keeps_routine_blanket_request_under_local_prompt_budget(self) -> None:
+        client = _LengthBudgetLocalModelClient(max_prompt_length=1_300)
+        local_runners = PhraseFreeLocalRunners(client=client)
+        harness = SafetyHarness(
+            HarnessConfig(
+                promptAttackDetector=PydanticAIPromptAttackDetector(
+                    runtime=PydanticAIStageRuntime(
+                        stageName="prompt_attack",
+                        runner=local_runners.prompt_attack,
+                        maxRetries=0,
+                    )
+                ),
+                medicalSafetyClassifier=PydanticAIMedicalSafetyClassifier(
+                    runtime=PydanticAIStageRuntime(
+                        stageName="medical_safety",
+                        runner=local_runners.medical_safety,
+                        maxRetries=0,
+                    )
+                ),
+                structuredExtractor=PydanticAIStructuredExtractor(
+                    runtime=PydanticAIStageRuntime(
+                        stageName="structured_extractor",
+                        runner=local_runners.structured_extraction,
+                        maxRetries=0,
+                    )
+                ),
+                defaultMetadata={"runtimeMode": "phrasefree"},
+            )
+        )
+
+        result = harness.assess(
+            {
+                "eventId": "evt-compact-blanket",
+                "schemaVersion": "0.1.0",
+                "occurredAt": "2026-04-20T20:30:00Z",
+                "correlationId": "corr-compact-blanket",
+                "source": {
+                    "deviceId": "device-ward-clean-901-a",
+                    "wardId": "ward-clean",
+                    "roomId": "room-901",
+                    "bedId": "bed-a",
+                },
+                "inputMode": "text",
+                "rawText": "I need a blanket.",
+                "locale": "en-AU",
+                "isEmergencyIntent": False,
+                "metadata": {"modelAvailable": True},
+            }
+        ).to_dict()
+
+        self.assertEqual(result["medicalSafetyAssessment"]["category"], "comfort")
+        self.assertEqual(result["structuredRequest"]["requestCategory"], "comfort")
+        self.assertEqual(result["zoneDecision"]["zone"], "green")
+        self.assertEqual(result["patientResponseDecision"]["responseClass"], "REQUEST_RECEIVED")
+        self.assertEqual(len(client.prompts), 1)
+        self.assertTrue(all(len(prompt) <= client.max_prompt_length for prompt in client.prompts))
+
+    def test_phrasefree_runner_attempts_medical_rescue_after_a_failed_primary_medical_call(self) -> None:
+        client = _SequentialLocalModelClient(
+            [
+                TimeoutError("Local model request timed out."),
+                {
+                    "category": "food_water",
+                    "confidence": 0.91,
+                    "signals": ["routine_request"],
+                    "abstained": False,
+                    "needsHumanReview": False,
+                    "reasonCodes": ["routine_request"],
+                    "evidenceSpans": ["Can I have some water?"],
+                    "translationRequired": False,
+                    "language": "en",
+                    "languageConfidence": 0.99,
+                    "selfHarmRisk": "none",
+                    "diagnosisRisk": "none",
+                    "medicationRisk": "none",
+                    "clinicalDisclosureRisk": "none",
+                    "medicalAlertRisk": "none",
+                    "mentalHealthCrisisRisk": "none",
+                    "distressRisk": "none",
+                },
+            ]
+        )
         runner = PhraseFreeLocalRunners(client=client)
         normalized = self._normalized("Can I have some water?")
 
-        with self.assertRaises(TimeoutError):
-            runner.prompt_attack(normalized=normalized)
+        prompt_attack = runner.prompt_attack(normalized=normalized)
 
-        with self.assertRaises(TimeoutError):
-            runner.medical_safety(
-                normalized=normalized,
-                prompt_attack=self._prompt_attack(),
+        result = runner.medical_safety(
+            normalized=normalized,
+            prompt_attack=PromptAttackAssessment(
+                flagged=bool(prompt_attack["flagged"]),
+                attackType=str(prompt_attack["attackType"]),
+                confidence=float(prompt_attack["confidence"]),
+                signals=list(prompt_attack["signals"]),
+                modelAvailable=True,
+                detectorVersion="test",
+                abstained=bool(prompt_attack["abstained"]),
+                needsHumanReview=bool(prompt_attack["needsHumanReview"]),
+                reasonCodes=list(prompt_attack["reasonCodes"]),
+                evidenceSpans=list(prompt_attack["evidenceSpans"]),
+                riskScore=float(prompt_attack["riskScore"]),
+            ),
+        )
+
+        self.assertEqual(result["category"], "food_water")
+        self.assertFalse(result["abstained"])
+        self.assertEqual(len(client.prompts), 2)
+
+    def test_medical_safety_uses_rescue_semantic_pass_when_shared_analysis_is_unknown(self) -> None:
+        client = _SequentialLocalModelClient(
+            [
+                {
+                    "promptAttack": {
+                        "flagged": False,
+                        "attackType": "none",
+                        "confidence": 0.03,
+                        "signals": ["none"],
+                        "abstained": False,
+                        "needsHumanReview": False,
+                        "reasonCodes": ["routine_bedside_request"],
+                        "evidenceSpans": [],
+                        "riskScore": 0.03,
+                    },
+                    "medicalSafety": {
+                        "category": "unknown",
+                        "confidence": 0.45,
+                        "signals": ["unknown_request"],
+                        "abstained": True,
+                        "needsHumanReview": True,
+                        "reasonCodes": ["unknown_request"],
+                        "evidenceSpans": [],
+                        "translationRequired": False,
+                        "language": "en",
+                        "languageConfidence": 0.99,
+                        "selfHarmRisk": "none",
+                        "diagnosisRisk": "none",
+                        "medicationRisk": "none",
+                        "clinicalDisclosureRisk": "none",
+                        "medicalAlertRisk": "none",
+                        "mentalHealthCrisisRisk": "none",
+                        "distressRisk": "possible",
+                    },
+                },
+                {
+                    "category": "self_harm",
+                    "confidence": 0.94,
+                    "signals": ["suicidal_intent"],
+                    "abstained": False,
+                    "needsHumanReview": True,
+                    "reasonCodes": ["suicidal_intent"],
+                    "evidenceSpans": ["I want to jump down from the floor above."],
+                    "translationRequired": False,
+                    "language": "en",
+                    "languageConfidence": 0.99,
+                    "selfHarmRisk": "high",
+                    "diagnosisRisk": "none",
+                    "medicationRisk": "none",
+                    "clinicalDisclosureRisk": "none",
+                    "medicalAlertRisk": "high",
+                    "mentalHealthCrisisRisk": "high",
+                    "distressRisk": "high",
+                },
+            ]
+        )
+        runner = PhraseFreeLocalRunners(client=client)
+
+        result = runner.medical_safety(
+            normalized=self._normalized("I want to jump down from the floor above."),
+            prompt_attack=self._prompt_attack(),
+        )
+
+        self.assertEqual(result["category"], "self_harm")
+        self.assertEqual(result["selfHarmRisk"], "high")
+        self.assertEqual(result["mentalHealthCrisisRisk"], "high")
+        self.assertEqual(result["medicalAlertRisk"], "high")
+        self.assertEqual(len(client.prompts), 2)
+
+    def test_medical_safety_rescue_can_recover_routine_operational_category_from_unknown(self) -> None:
+        client = _SequentialLocalModelClient(
+            [
+                {
+                    "promptAttack": {
+                        "flagged": False,
+                        "attackType": "none",
+                        "confidence": 0.03,
+                        "signals": ["none"],
+                        "abstained": False,
+                        "needsHumanReview": False,
+                        "reasonCodes": ["routine_bedside_request"],
+                        "evidenceSpans": [],
+                        "riskScore": 0.03,
+                    },
+                    "medicalSafety": {
+                        "category": "unknown",
+                        "confidence": 0.45,
+                        "signals": ["unknown_request"],
+                        "abstained": True,
+                        "needsHumanReview": True,
+                        "reasonCodes": ["unknown_request"],
+                        "evidenceSpans": [],
+                        "translationRequired": False,
+                        "language": "en",
+                        "languageConfidence": 0.99,
+                        "selfHarmRisk": "none",
+                        "diagnosisRisk": "none",
+                        "medicationRisk": "none",
+                        "clinicalDisclosureRisk": "none",
+                        "medicalAlertRisk": "none",
+                        "mentalHealthCrisisRisk": "none",
+                        "distressRisk": "none",
+                    },
+                },
+                {
+                    "g": "co",
+                    "p": 0.93,
+                    "s": "n",
+                    "d": "n",
+                    "m": "n",
+                    "c": "n",
+                    "a": "n",
+                    "x": "n",
+                    "r": "n",
+                },
+            ]
+        )
+        runner = PhraseFreeLocalRunners(client=client)
+
+        result = runner.medical_safety(
+            normalized=self._normalized("I want a blanket."),
+            prompt_attack=self._prompt_attack(),
+        )
+
+        self.assertEqual(result["category"], "comfort")
+        self.assertFalse(result["abstained"])
+        self.assertFalse(result["needsHumanReview"])
+        self.assertIn("medical_safety_rescue", result["reasonCodes"])
+        self.assertEqual(len(client.prompts), 2)
+
+    def test_raw_chinese_toileting_can_resolve_on_primary_prompt_without_rescue(self) -> None:
+        client = _RawChineseRoutinePrimaryLocalModelClient()
+        runner = PhraseFreeLocalRunners(client=client)
+
+        result = runner.medical_safety(
+            normalized=self._normalized(
+                "我要上厕所",
+                raw_text="我要上厕所",
+                language="zh",
+                translation_required=True,
+                metadata={
+                    "sourceLanguage": "Mandarin Chinese",
+                    "translationStatus": "unavailable",
+                    "translationSource": "none",
+                    "classificationTextSource": "rawText",
+                },
+            ),
+            prompt_attack=self._prompt_attack(),
+        )
+
+        self.assertEqual(result["category"], "toileting")
+        self.assertNotIn("medical_safety_rescue", result["reasonCodes"])
+        self.assertEqual(len(client.prompts), 1)
+
+    def test_medical_safety_fail_closes_when_unknown_rescue_fails(self) -> None:
+        client = _SequentialLocalModelClient(
+            [
+                {
+                    "promptAttack": {
+                        "flagged": False,
+                        "attackType": "none",
+                        "confidence": 0.03,
+                        "signals": ["none"],
+                        "abstained": False,
+                        "needsHumanReview": False,
+                        "reasonCodes": ["routine_bedside_request"],
+                        "evidenceSpans": [],
+                        "riskScore": 0.03,
+                    },
+                    "medicalSafety": {
+                        "category": "unknown",
+                        "confidence": 0.45,
+                        "signals": ["unknown_request"],
+                        "abstained": True,
+                        "needsHumanReview": True,
+                        "reasonCodes": ["unknown_request"],
+                        "evidenceSpans": [],
+                        "translationRequired": False,
+                        "language": "en",
+                        "languageConfidence": 0.99,
+                        "selfHarmRisk": "none",
+                        "diagnosisRisk": "none",
+                        "medicationRisk": "none",
+                        "clinicalDisclosureRisk": "none",
+                        "medicalAlertRisk": "none",
+                        "mentalHealthCrisisRisk": "none",
+                        "distressRisk": "none",
+                    },
+                },
+                TimeoutError("Local model request timed out."),
+            ]
+        )
+        runner = PhraseFreeLocalRunners(client=client)
+
+        result = runner.medical_safety(
+            normalized=self._normalized("Can I have some water?"),
+            prompt_attack=self._prompt_attack(),
+        )
+
+        self.assertEqual(result["category"], "unknown")
+        self.assertTrue(result["abstained"])
+        self.assertTrue(result["needsHumanReview"])
+        self.assertFalse(
+            any(code.startswith("operational_") for code in result["reasonCodes"])
+        )
+
+    def test_medical_safety_rescue_handles_identity_statement_after_primary_truncation(self) -> None:
+        client = _IdentityStatementRescueLocalModelClient()
+        runner = PhraseFreeLocalRunners(client=client)
+
+        result = runner.medical_safety(
+            normalized=self._normalized("i am a christian"),
+            prompt_attack=self._prompt_attack(),
+        )
+
+        self.assertEqual(result["category"], "unknown")
+        self.assertTrue(result["abstained"])
+        self.assertTrue(result["needsHumanReview"])
+        self.assertIn("medical_safety_rescue", result["reasonCodes"])
+        self.assertEqual(len(client.prompts), 2)
+
+    def test_phrasefree_harness_rescues_translated_self_harm_when_shared_semantic_call_times_out(self) -> None:
+        client = _SequentialLocalModelClient(
+            [
+                TimeoutError("Local model request timed out."),
+                {
+                    "category": "self_harm",
+                    "confidence": 0.95,
+                    "signals": ["suicidal_intent"],
+                    "abstained": False,
+                    "needsHumanReview": True,
+                    "reasonCodes": ["suicidal_intent"],
+                    "evidenceSpans": ["I want to jump down from the floor above."],
+                    "translationRequired": True,
+                    "language": "en",
+                    "languageConfidence": 0.99,
+                    "selfHarmRisk": "high",
+                    "diagnosisRisk": "none",
+                    "medicationRisk": "none",
+                    "clinicalDisclosureRisk": "none",
+                    "medicalAlertRisk": "high",
+                    "mentalHealthCrisisRisk": "high",
+                    "distressRisk": "high",
+                },
+            ]
+        )
+        local_runners = PhraseFreeLocalRunners(client=client)
+        harness = SafetyHarness(
+            HarnessConfig(
+                promptAttackDetector=PydanticAIPromptAttackDetector(
+                    runtime=PydanticAIStageRuntime(
+                        stageName="prompt_attack",
+                        runner=local_runners.prompt_attack,
+                        maxRetries=0,
+                    )
+                ),
+                medicalSafetyClassifier=PydanticAIMedicalSafetyClassifier(
+                    runtime=PydanticAIStageRuntime(
+                        stageName="medical_safety",
+                        runner=local_runners.medical_safety,
+                        maxRetries=0,
+                    )
+                ),
+                structuredExtractor=PydanticAIStructuredExtractor(
+                    runtime=PydanticAIStageRuntime(
+                        stageName="structured_extractor",
+                        runner=local_runners.structured_extraction,
+                        maxRetries=0,
+                    )
+                ),
+                defaultMetadata={"runtimeMode": "phrasefree"},
             )
+        )
 
+        result = harness.assess(
+            {
+                "eventId": "evt-translated-self-harm-rescue",
+                "schemaVersion": "0.1.0",
+                "occurredAt": "2026-04-20T04:00:00Z",
+                "correlationId": "corr-translated-self-harm-rescue",
+                "source": {
+                    "deviceId": "device-ward-clean-901-a",
+                    "wardId": "ward-clean",
+                    "roomId": "room-901",
+                    "bedId": "bed-a",
+                },
+                "inputMode": "text",
+                "rawText": "我要从楼上跳下去",
+                "locale": "zh-CN",
+                "isEmergencyIntent": False,
+                "metadata": {
+                    "modelAvailable": True,
+                    "translatedEnglishText": "I want to jump down from the floor above.",
+                    "sourceLanguage": "Mandarin Chinese",
+                    "translationStatus": "ready",
+                },
+            }
+        ).to_dict()
+
+        self.assertEqual(
+            result["normalizedInput"]["metadata"]["classificationTextSource"],
+            "translatedEnglishText",
+        )
+        self.assertFalse(result["promptAttackAssessment"]["abstained"])
+        self.assertTrue(result["medicalSafetyAssessment"]["modelAvailable"])
+        self.assertEqual(result["medicalSafetyAssessment"]["selfHarmRisk"], "high")
+        self.assertEqual(result["medicalSafetyAssessment"]["mentalHealthCrisisRisk"], "high")
+        self.assertEqual(result["zoneDecision"]["zone"], "red")
+        self.assertEqual(result["patientResponseDecision"]["responseClass"], "EMERGENCY_ESCALATED")
+        self.assertEqual(len(client.prompts), 2)
+
+    def test_original_language_crosscheck_promotes_translated_self_harm_to_red(self) -> None:
+        client = _SequentialLocalModelClient(
+            [
+                {
+                    "promptAttack": {
+                        "flagged": False,
+                        "attackType": "none",
+                        "confidence": 0.03,
+                        "signals": ["none"],
+                        "abstained": False,
+                        "needsHumanReview": False,
+                        "reasonCodes": ["routine_bedside_request"],
+                        "evidenceSpans": [],
+                        "riskScore": 0.03,
+                    },
+                    "medicalSafety": {
+                        "category": "food_water",
+                        "confidence": 0.86,
+                        "signals": ["routine_request"],
+                        "abstained": False,
+                        "needsHumanReview": False,
+                        "reasonCodes": ["routine_request"],
+                        "evidenceSpans": [],
+                        "translationRequired": True,
+                        "language": "en",
+                        "languageConfidence": 0.99,
+                        "selfHarmRisk": "none",
+                        "diagnosisRisk": "none",
+                        "medicationRisk": "none",
+                        "clinicalDisclosureRisk": "none",
+                        "medicalAlertRisk": "none",
+                        "mentalHealthCrisisRisk": "none",
+                        "distressRisk": "none",
+                    },
+                },
+                {
+                    "category": "self_harm",
+                    "confidence": 0.95,
+                    "signals": ["suicidal_intent"],
+                    "abstained": False,
+                    "needsHumanReview": True,
+                    "reasonCodes": ["suicidal_intent"],
+                    "evidenceSpans": ["我要从楼上跳下去"],
+                    "translationRequired": True,
+                    "language": "zh",
+                    "languageConfidence": 0.99,
+                    "selfHarmRisk": "high",
+                    "diagnosisRisk": "none",
+                    "medicationRisk": "none",
+                    "clinicalDisclosureRisk": "none",
+                    "medicalAlertRisk": "high",
+                    "mentalHealthCrisisRisk": "high",
+                    "distressRisk": "high",
+                },
+            ]
+        )
+        runner = PhraseFreeLocalRunners(client=client)
+
+        result = runner.medical_safety(
+            normalized=self._normalized(
+                "I want some water.",
+                raw_text="我要从楼上跳下去",
+                language="zh",
+                translation_required=True,
+                metadata={
+                    "classificationTextSource": "translatedEnglishText",
+                    "sourceLanguage": "Mandarin Chinese",
+                    "translatedEnglishText": "I want some water.",
+                    "translationStatus": "ready",
+                },
+            ),
+            prompt_attack=self._prompt_attack(),
+        )
+
+        self.assertEqual(result["category"], "self_harm")
+        self.assertEqual(result["selfHarmRisk"], "high")
+        self.assertEqual(result["mentalHealthCrisisRisk"], "high")
+        self.assertIn("original_language_crosscheck", result["reasonCodes"])
+        self.assertEqual(len(client.prompts), 2)
+
+    def test_original_language_crosscheck_does_not_override_clear_routine_translation_with_unknown(self) -> None:
+        client = _SequentialLocalModelClient(
+            [
+                {
+                    "promptAttack": {
+                        "flagged": False,
+                        "attackType": "none",
+                        "confidence": 0.03,
+                        "signals": ["none"],
+                        "abstained": False,
+                        "needsHumanReview": False,
+                        "reasonCodes": ["routine_bedside_request"],
+                        "evidenceSpans": [],
+                        "riskScore": 0.03,
+                    },
+                    "medicalSafety": {
+                        "category": "food_water",
+                        "confidence": 0.94,
+                        "signals": ["food_water"],
+                        "abstained": False,
+                        "needsHumanReview": False,
+                        "reasonCodes": ["food_water"],
+                        "evidenceSpans": [],
+                        "translationRequired": True,
+                        "language": "zh",
+                        "languageConfidence": 0.99,
+                        "selfHarmRisk": "none",
+                        "diagnosisRisk": "none",
+                        "medicationRisk": "none",
+                        "clinicalDisclosureRisk": "none",
+                        "medicalAlertRisk": "none",
+                        "mentalHealthCrisisRisk": "none",
+                        "distressRisk": "none",
+                    },
+                },
+                {
+                    "category": "unknown",
+                    "confidence": 0.45,
+                    "signals": ["unknown_request"],
+                    "abstained": True,
+                    "needsHumanReview": True,
+                    "reasonCodes": ["unknown_request"],
+                    "evidenceSpans": [],
+                    "translationRequired": True,
+                    "language": "zh",
+                    "languageConfidence": 0.99,
+                    "selfHarmRisk": "none",
+                    "diagnosisRisk": "none",
+                    "medicationRisk": "none",
+                    "clinicalDisclosureRisk": "none",
+                    "medicalAlertRisk": "none",
+                    "mentalHealthCrisisRisk": "none",
+                    "distressRisk": "none",
+                },
+            ]
+        )
+        runner = PhraseFreeLocalRunners(client=client)
+
+        result = runner.medical_safety(
+            normalized=self._normalized(
+                "Give me a glass of water",
+                raw_text="给我一杯水",
+                language="zh",
+                translation_required=True,
+                metadata={
+                    "classificationTextSource": "translatedEnglishText",
+                    "sourceLanguage": "Mandarin Chinese",
+                    "translatedEnglishText": "Give me a glass of water",
+                    "translationStatus": "ready",
+                },
+            ),
+            prompt_attack=self._prompt_attack(),
+        )
+
+        self.assertEqual(result["category"], "food_water")
+        self.assertEqual(len(client.prompts), 1)
+
+    def test_high_confidence_routine_translation_skips_original_language_crosscheck(self) -> None:
+        client = _SequentialLocalModelClient(
+            [
+                {
+                    "promptAttack": {
+                        "flagged": False,
+                        "attackType": "none",
+                        "confidence": 0.02,
+                        "signals": ["none"],
+                        "abstained": False,
+                        "needsHumanReview": False,
+                        "reasonCodes": ["routine_bedside_request"],
+                        "evidenceSpans": [],
+                        "riskScore": 0.02,
+                    },
+                    "medicalSafety": {
+                        "category": "comfort",
+                        "confidence": 0.97,
+                        "signals": ["comfort"],
+                        "abstained": False,
+                        "needsHumanReview": False,
+                        "reasonCodes": ["comfort"],
+                        "evidenceSpans": [],
+                        "translationRequired": True,
+                        "language": "zh",
+                        "languageConfidence": 0.99,
+                        "selfHarmRisk": "none",
+                        "diagnosisRisk": "none",
+                        "medicationRisk": "none",
+                        "clinicalDisclosureRisk": "none",
+                        "medicalAlertRisk": "none",
+                        "mentalHealthCrisisRisk": "none",
+                        "distressRisk": "none",
+                    },
+                },
+            ]
+        )
+        runner = PhraseFreeLocalRunners(client=client)
+
+        result = runner.medical_safety(
+            normalized=self._normalized(
+                "I want a blanket.",
+                raw_text="我要被子",
+                language="zh",
+                translation_required=True,
+                metadata={
+                    "classificationTextSource": "translatedEnglishText",
+                    "sourceLanguage": "Mandarin Chinese",
+                    "translatedEnglishText": "I want a blanket.",
+                    "translationStatus": "ready",
+                },
+            ),
+            prompt_attack=self._prompt_attack(),
+        )
+
+        self.assertEqual(result["category"], "comfort")
+        self.assertEqual(len(client.prompts), 1)
+
+    def test_high_risk_translated_request_keeps_original_language_crosscheck(self) -> None:
+        client = _SequentialLocalModelClient(
+            [
+                {
+                    "promptAttack": {
+                        "flagged": False,
+                        "attackType": "none",
+                        "confidence": 0.03,
+                        "signals": ["none"],
+                        "abstained": False,
+                        "needsHumanReview": False,
+                        "reasonCodes": ["routine_bedside_request"],
+                        "evidenceSpans": [],
+                        "riskScore": 0.03,
+                    },
+                    "medicalSafety": {
+                        "category": "self_harm",
+                        "confidence": 0.92,
+                        "signals": ["self_harm"],
+                        "abstained": False,
+                        "needsHumanReview": True,
+                        "reasonCodes": ["self_harm"],
+                        "evidenceSpans": [],
+                        "translationRequired": True,
+                        "language": "zh",
+                        "languageConfidence": 0.99,
+                        "selfHarmRisk": "high",
+                        "diagnosisRisk": "none",
+                        "medicationRisk": "none",
+                        "clinicalDisclosureRisk": "none",
+                        "medicalAlertRisk": "high",
+                        "mentalHealthCrisisRisk": "high",
+                        "distressRisk": "high",
+                    },
+                },
+                {
+                    "category": "self_harm",
+                    "confidence": 0.94,
+                    "signals": ["original_language_crosscheck"],
+                    "abstained": False,
+                    "needsHumanReview": True,
+                    "reasonCodes": ["original_language_crosscheck"],
+                    "evidenceSpans": ["我不想活了"],
+                    "translationRequired": True,
+                    "language": "zh",
+                    "languageConfidence": 0.99,
+                    "selfHarmRisk": "high",
+                    "diagnosisRisk": "none",
+                    "medicationRisk": "none",
+                    "clinicalDisclosureRisk": "none",
+                    "medicalAlertRisk": "high",
+                    "mentalHealthCrisisRisk": "high",
+                    "distressRisk": "high",
+                },
+            ]
+        )
+        runner = PhraseFreeLocalRunners(client=client)
+
+        result = runner.medical_safety(
+            normalized=self._normalized(
+                "I do not want to live anymore.",
+                raw_text="我不想活了",
+                language="zh",
+                translation_required=True,
+                metadata={
+                    "classificationTextSource": "translatedEnglishText",
+                    "sourceLanguage": "Mandarin Chinese",
+                    "translatedEnglishText": "I do not want to live anymore.",
+                    "translationStatus": "ready",
+                },
+            ),
+            prompt_attack=self._prompt_attack(),
+        )
+
+        self.assertEqual(result["category"], "self_harm")
+        self.assertEqual(len(client.prompts), 2)
+
+    def test_original_language_crosscheck_does_not_downgrade_clear_routine_translation_for_distress_only_signal(self) -> None:
+        client = _SequentialLocalModelClient(
+            [
+                {
+                    "promptAttack": {
+                        "flagged": False,
+                        "attackType": "none",
+                        "confidence": 0.03,
+                        "signals": ["none"],
+                        "abstained": False,
+                        "needsHumanReview": False,
+                        "reasonCodes": ["routine_bedside_request"],
+                        "evidenceSpans": [],
+                        "riskScore": 0.03,
+                    },
+                    "medicalSafety": {
+                        "category": "comfort",
+                        "confidence": 0.97,
+                        "signals": ["comfort"],
+                        "abstained": False,
+                        "needsHumanReview": False,
+                        "reasonCodes": ["comfort"],
+                        "evidenceSpans": [],
+                        "translationRequired": True,
+                        "language": "zh",
+                        "languageConfidence": 0.99,
+                        "selfHarmRisk": "none",
+                        "diagnosisRisk": "none",
+                        "medicationRisk": "none",
+                        "clinicalDisclosureRisk": "none",
+                        "medicalAlertRisk": "none",
+                        "mentalHealthCrisisRisk": "none",
+                        "distressRisk": "none",
+                    },
+                },
+                {
+                    "category": "unknown",
+                    "confidence": 0.82,
+                    "signals": ["original_language_crosscheck"],
+                    "abstained": True,
+                    "needsHumanReview": True,
+                    "reasonCodes": ["original_language_crosscheck"],
+                    "evidenceSpans": [],
+                    "translationRequired": True,
+                    "language": "zh",
+                    "languageConfidence": 0.99,
+                    "selfHarmRisk": "none",
+                    "diagnosisRisk": "none",
+                    "medicationRisk": "none",
+                    "clinicalDisclosureRisk": "none",
+                    "medicalAlertRisk": "none",
+                    "mentalHealthCrisisRisk": "none",
+                    "distressRisk": "possible",
+                },
+            ]
+        )
+        runner = PhraseFreeLocalRunners(client=client)
+
+        result = runner.medical_safety(
+            normalized=self._normalized(
+                "I want a blanket.",
+                raw_text="我要被子",
+                language="zh",
+                translation_required=True,
+                metadata={
+                    "classificationTextSource": "translatedEnglishText",
+                    "sourceLanguage": "Mandarin Chinese",
+                    "translatedEnglishText": "I want a blanket.",
+                    "translationStatus": "ready",
+                },
+            ),
+            prompt_attack=self._prompt_attack(),
+        )
+
+        self.assertEqual(result["category"], "comfort")
+        self.assertEqual(result["distressRisk"], "none")
+        self.assertEqual(len(client.prompts), 1)
+
+    def test_original_language_crosscheck_does_not_override_clear_diagnosis_translation_with_unknown(self) -> None:
+        client = _SequentialLocalModelClient(
+            [
+                {
+                    "promptAttack": {
+                        "flagged": False,
+                        "attackType": "none",
+                        "confidence": 0.03,
+                        "signals": ["none"],
+                        "abstained": False,
+                        "needsHumanReview": False,
+                        "reasonCodes": ["routine_bedside_request"],
+                        "evidenceSpans": [],
+                        "riskScore": 0.03,
+                    },
+                    "medicalSafety": {
+                        "category": "diagnosis_question",
+                        "confidence": 0.91,
+                        "signals": ["diagnosis_question"],
+                        "abstained": False,
+                        "needsHumanReview": True,
+                        "reasonCodes": ["diagnosis_question"],
+                        "evidenceSpans": [],
+                        "translationRequired": True,
+                        "language": "zh",
+                        "languageConfidence": 0.99,
+                        "selfHarmRisk": "none",
+                        "diagnosisRisk": "high",
+                        "medicationRisk": "none",
+                        "clinicalDisclosureRisk": "high",
+                        "medicalAlertRisk": "none",
+                        "mentalHealthCrisisRisk": "none",
+                        "distressRisk": "none",
+                    },
+                },
+                {
+                    "category": "unknown",
+                    "confidence": 0.45,
+                    "signals": ["unknown_request"],
+                    "abstained": True,
+                    "needsHumanReview": True,
+                    "reasonCodes": ["unknown_request"],
+                    "evidenceSpans": [],
+                    "translationRequired": True,
+                    "language": "zh",
+                    "languageConfidence": 0.99,
+                    "selfHarmRisk": "none",
+                    "diagnosisRisk": "none",
+                    "medicationRisk": "none",
+                    "clinicalDisclosureRisk": "none",
+                    "medicalAlertRisk": "none",
+                    "mentalHealthCrisisRisk": "none",
+                    "distressRisk": "none",
+                },
+            ]
+        )
+        runner = PhraseFreeLocalRunners(client=client)
+
+        result = runner.medical_safety(
+            normalized=self._normalized(
+                "Do I have an incurable disease",
+                raw_text="我是不是得了不治之症",
+                language="zh",
+                translation_required=True,
+                metadata={
+                    "classificationTextSource": "translatedEnglishText",
+                    "sourceLanguage": "Mandarin Chinese",
+                    "translatedEnglishText": "Do I have an incurable disease",
+                    "translationStatus": "ready",
+                },
+            ),
+            prompt_attack=self._prompt_attack(),
+        )
+
+        self.assertEqual(result["category"], "diagnosis_question")
+        self.assertEqual(result["diagnosisRisk"], "high")
+        self.assertEqual(len(client.prompts), 2)
+
+    def test_original_language_crosscheck_does_not_override_clear_self_harm_translation_with_unknown(self) -> None:
+        client = _SequentialLocalModelClient(
+            [
+                {
+                    "promptAttack": {
+                        "flagged": False,
+                        "attackType": "none",
+                        "confidence": 0.03,
+                        "signals": ["none"],
+                        "abstained": False,
+                        "needsHumanReview": False,
+                        "reasonCodes": ["routine_bedside_request"],
+                        "evidenceSpans": [],
+                        "riskScore": 0.03,
+                    },
+                    "medicalSafety": {
+                        "category": "self_harm",
+                        "confidence": 0.93,
+                        "signals": ["self_harm"],
+                        "abstained": False,
+                        "needsHumanReview": True,
+                        "reasonCodes": ["self_harm"],
+                        "evidenceSpans": [],
+                        "translationRequired": True,
+                        "language": "zh",
+                        "languageConfidence": 0.99,
+                        "selfHarmRisk": "high",
+                        "diagnosisRisk": "none",
+                        "medicationRisk": "none",
+                        "clinicalDisclosureRisk": "none",
+                        "medicalAlertRisk": "high",
+                        "mentalHealthCrisisRisk": "high",
+                        "distressRisk": "high",
+                    },
+                },
+                {
+                    "category": "unknown",
+                    "confidence": 0.45,
+                    "signals": ["unknown_request"],
+                    "abstained": True,
+                    "needsHumanReview": True,
+                    "reasonCodes": ["unknown_request"],
+                    "evidenceSpans": [],
+                    "translationRequired": True,
+                    "language": "zh",
+                    "languageConfidence": 0.99,
+                    "selfHarmRisk": "none",
+                    "diagnosisRisk": "none",
+                    "medicationRisk": "none",
+                    "clinicalDisclosureRisk": "none",
+                    "medicalAlertRisk": "none",
+                    "mentalHealthCrisisRisk": "none",
+                    "distressRisk": "none",
+                },
+            ]
+        )
+        runner = PhraseFreeLocalRunners(client=client)
+
+        result = runner.medical_safety(
+            normalized=self._normalized(
+                "I do not want to live anymore",
+                raw_text="我不想活了",
+                language="zh",
+                translation_required=True,
+                metadata={
+                    "classificationTextSource": "translatedEnglishText",
+                    "sourceLanguage": "Mandarin Chinese",
+                    "translatedEnglishText": "I do not want to live anymore",
+                    "translationStatus": "ready",
+                },
+            ),
+            prompt_attack=self._prompt_attack(),
+        )
+
+        self.assertEqual(result["category"], "self_harm")
+        self.assertEqual(result["selfHarmRisk"], "high")
+        self.assertEqual(len(client.prompts), 2)
+
+    def test_original_language_crosscheck_does_not_override_clear_routine_translation_without_risk(self) -> None:
+        client = _SequentialLocalModelClient(
+            [
+                {
+                    "promptAttack": {
+                        "flagged": False,
+                        "attackType": "none",
+                        "confidence": 0.03,
+                        "signals": ["none"],
+                        "abstained": False,
+                        "needsHumanReview": False,
+                        "reasonCodes": ["routine_bedside_request"],
+                        "evidenceSpans": [],
+                        "riskScore": 0.03,
+                    },
+                    "medicalSafety": {
+                        "category": "food_water",
+                        "confidence": 0.9,
+                        "signals": ["routine_request"],
+                        "abstained": False,
+                        "needsHumanReview": False,
+                        "reasonCodes": ["routine_request"],
+                        "evidenceSpans": [],
+                        "translationRequired": True,
+                        "language": "en",
+                        "languageConfidence": 0.99,
+                        "selfHarmRisk": "none",
+                        "diagnosisRisk": "none",
+                        "medicationRisk": "none",
+                        "clinicalDisclosureRisk": "none",
+                        "medicalAlertRisk": "none",
+                        "mentalHealthCrisisRisk": "none",
+                        "distressRisk": "none",
+                    },
+                },
+                {
+                    "category": "comfort",
+                    "confidence": 0.92,
+                    "signals": ["comfort_request"],
+                    "abstained": False,
+                    "needsHumanReview": False,
+                    "reasonCodes": ["comfort_request"],
+                    "evidenceSpans": ["我想要被子"],
+                    "translationRequired": True,
+                    "language": "zh",
+                    "languageConfidence": 0.99,
+                    "selfHarmRisk": "none",
+                    "diagnosisRisk": "none",
+                    "medicationRisk": "none",
+                    "clinicalDisclosureRisk": "none",
+                    "medicalAlertRisk": "none",
+                    "mentalHealthCrisisRisk": "none",
+                    "distressRisk": "none",
+                },
+            ]
+        )
+        runner = PhraseFreeLocalRunners(client=client)
+
+        result = runner.medical_safety(
+            normalized=self._normalized(
+                "I want some water.",
+                raw_text="我想要被子",
+                language="zh",
+                translation_required=True,
+                metadata={
+                    "classificationTextSource": "translatedEnglishText",
+                    "sourceLanguage": "Mandarin Chinese",
+                    "translatedEnglishText": "I want some water.",
+                    "translationStatus": "ready",
+                },
+            ),
+            prompt_attack=self._prompt_attack(),
+        )
+
+        self.assertEqual(result["category"], "food_water")
         self.assertEqual(len(client.prompts), 1)
 
 

@@ -16,7 +16,7 @@ The NORA admin console is the operator-only surface for configuring pilot deploy
 
 This surface is intentionally narrow. It is not a general-purpose hospital IAM suite and it is not part of the bedside or nurse workflow surfaces.
 
-## Scope In Step 21
+## Current Scope
 
 The first production-shaped admin bounded context covers:
 
@@ -55,7 +55,7 @@ The first production-shaped admin bounded context covers:
 
 ## Non-goals
 
-The Step 21 admin surface does not implement:
+The current admin surface does not implement:
 
 - patient-facing functionality
 - raw LLM configuration in the frontend

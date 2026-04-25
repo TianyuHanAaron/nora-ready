@@ -8,7 +8,7 @@ Subdirectories:
 - `kiosk/`: kiosk deployment guidance for bedside UI launch and recovery.
 - `watchdog/`: watchdog and supervisor design notes.
 
-Current focus:
+Current maintenance focus:
 - make the first vertical slice physically demoable
 - preserve explicit bed/device identity
 - keep emergency fallback independent of AI completion

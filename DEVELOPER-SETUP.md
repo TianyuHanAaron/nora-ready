@@ -2,7 +2,7 @@
 
 Use this file when you need the minimum contributor setup and repo rules before making changes.
 
-If you are starting from zero, use [docs/BEGINNER-GUIDE.md](docs/BEGINNER-GUIDE.md) first.
+If you are starting from zero, use [BEGINNER-GUIDE.md](BEGINNER-GUIDE.md) first.
 
 ## Read First
 
@@ -73,10 +73,31 @@ pnpm demo:surfaces
 Use only after a healthy-stack rehearsal:
 
 ```bash
-PYTHONPATH=services/edge-ai-safety/src python3 -m nora_edge_ai_safety.http_server
-pnpm --dir services/api dev
-pnpm --dir apps/bedside-ui dev
-pnpm --dir apps/nurse-dashboard dev
+pnpm local:safety
+pnpm local:api
+pnpm local:bedside
+pnpm local:nurse
+```
+
+Useful local shortcuts:
+
+```bash
+pnpm local:ollama
+pnpm local:token:nurse
+pnpm local:token:ward-manager
+```
+
+The token shortcuts mint the token and write `NORA_OPERATOR_BEARER_TOKEN=` back into `.env`.
+
+Equivalent `make` targets are also available:
+
+```bash
+make local-ollama
+make local-safety
+make local-api
+make local-bedside
+make local-nurse
+make local-token-nurse
 ```
 
 ## Repository Boundaries

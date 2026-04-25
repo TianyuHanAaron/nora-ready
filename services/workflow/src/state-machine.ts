@@ -292,6 +292,9 @@ const allowedTransitions: Record<
   },
   completed: {},
   escalated: {
+    nurse_confirmed: "confirmed",
+    external_confirmation: "confirmed",
+    staff_on_the_way: "staff_on_the_way",
     completed: "completed",
     enter_degraded: "degraded",
   },

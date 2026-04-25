@@ -5,11 +5,15 @@
   "type": "module",
   "description": "Pilot admin console for NORA configuration, device enrollment, and audit review.",
   "scripts": {
+    "predev": "pnpm --dir ../../packages/message-catalog build",
     "dev": "next dev --port 3002",
+    "prebuild": "pnpm --dir ../../packages/message-catalog build",
     "build": "next build",
     "start": "next start --port 3002",
+    "pretypecheck": "pnpm --dir ../../packages/message-catalog build",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run"
+    "pretest": "pnpm --dir ../../packages/message-catalog build",
+    "test": "vitest run --exclude 'dist/**'"
   },
   "dependencies": {
     "@nora/message-catalog": "workspace:*",

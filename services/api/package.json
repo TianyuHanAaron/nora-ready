@@ -9,14 +9,14 @@
     "pnpm": ">=10 <11"
   },
   "scripts": {
-    "predev": "pnpm --dir ../../packages/message-catalog build && pnpm --dir ../workflow build",
+    "predev": "pnpm --dir ../../packages/contracts build && pnpm --dir ../../packages/message-catalog build && pnpm --dir ../workflow build",
     "dev": "tsx watch src/index.ts",
-    "prebuild": "pnpm --dir ../../packages/message-catalog build && pnpm --dir ../workflow build",
+    "prebuild": "pnpm --dir ../../packages/contracts build && pnpm --dir ../../packages/message-catalog build && pnpm --dir ../workflow build",
     "build": "tsc -p tsconfig.json",
     "start": "node dist/index.js",
-    "pretest": "pnpm --dir ../../packages/message-catalog build && pnpm --dir ../workflow build",
-    "test": "vitest run",
-    "pretypecheck": "pnpm --dir ../../packages/message-catalog build && pnpm --dir ../workflow build",
+    "pretest": "pnpm --dir ../../packages/contracts build && pnpm --dir ../../packages/message-catalog build && pnpm --dir ../workflow build",
+    "test": "vitest run --exclude 'dist/**'",
+    "pretypecheck": "pnpm --dir ../../packages/contracts build && pnpm --dir ../../packages/message-catalog build && pnpm --dir ../workflow build",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "db:generate": "drizzle-kit generate",
     "db:push": "drizzle-kit push",
@@ -25,6 +25,7 @@
     "token:operator": "tsx src/scripts/mint-operator-token.ts"
   },
   "dependencies": {
+    "@nora/contracts": "workspace:*",
     "@nora/message-catalog": "workspace:*",
     "@nora/workflow": "workspace:*",
     "@apollo/server": "^5.5.0",

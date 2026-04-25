@@ -6,7 +6,7 @@ Last updated: 2026-04-16
 
 ## Goal
 
-Make the Step 23 demo reproducible, honest, and resilient before the room opens.
+Make the current demo package reproducible, honest, and resilient before the room opens.
 
 ## Required assets
 

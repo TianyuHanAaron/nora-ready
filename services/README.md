@@ -18,9 +18,8 @@ Rules:
 - Every externally visible decision emits an audit event.
 - The edge AI safety service must fail closed.
 
-Next steps:
+Current maintenance focus:
 
 - Keep contract changes explicit and versioned before increasing service coupling.
-- Use `edge-ai-safety/` and `workflow/` to define the first safe vertical slice before adding new service surface area.
+- Keep `edge-ai-safety/`, `workflow/`, and `api/` aligned on the live software-prototype path.
 - Treat `integration-sim/` as a proving ground for retrofit delivery, not as evidence of universal nurse-call compatibility.
-

@@ -18,7 +18,7 @@
     "prestart": "pnpm build",
     "start": "node dist/src/main.js",
     "pretest": "pnpm --dir ../nora-agent build && pnpm --dir ../watchdog build",
-    "test": "vitest run",
+    "test": "vitest run --exclude 'dist/**'",
     "pretypecheck": "pnpm --dir ../nora-agent build && pnpm --dir ../watchdog build",
     "typecheck": "tsc -p tsconfig.json --noEmit"
   },
