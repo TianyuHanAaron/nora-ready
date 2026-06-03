@@ -19,6 +19,18 @@ The pain point is simple and expensive:
 
 NORA targets that gap. It does not try to be a clinician. It tries to be the structured coordination layer between each bed and the staff workflow: what was requested, what is unresolved, what has gone quiet, what needs follow-up, and what evidence exists afterward.
 
+A typical NORA scenario looks like this:
+
+1. A resident presses the bedside button or says, "I need help."
+2. NORA captures the original wording and turns it into a bounded operational event.
+3. The event is linked to a bed, room, device, and timestamp.
+4. The system checks whether the request is routine, unresolved, ambiguous, urgent, or unsafe to answer directly.
+5. Staff see a clearer bed-centred task instead of only a generic call alert.
+6. The resident receives only an approved status message, such as confirmation that the request was received.
+7. The action, status, and staff follow-up are retained as audit evidence.
+
+This is the reason NORA focuses on beds rather than abstract user profiles. In a real ward or aged-care home, staff coordinate around physical locations: Bed 12, Room 4, Wing B, or a resident's assigned room. Bed anchoring makes the workflow easier to understand, easier to audit, and easier to integrate with existing care operations.
+
 ## Why NORA Can Be A Startup
 
 NORA is more than a demo chatbot because the defensible part is not a prompt. The defensible part is the operational system around beds:
@@ -31,6 +43,61 @@ NORA is more than a demo chatbot because the defensible part is not a prompt. Th
 - device, silence, and workflow signals tied to a real care location
 
 That makes the venture story more credible for startup competitions and early pilot conversations. NORA offers a practical innovation story: use AI where it helps understanding, but keep the product claim focused on care coordination, auditability, privacy, and staff workflow fit.
+
+## Target Users And Buying Logic
+
+NORA is designed around several real stakeholders:
+
+- Patients and residents:
+  need a simple way to ask for help and confidence that the request was understood.
+- Nurses and care workers:
+  need to know what each bed needs before they spend time walking in blind.
+- Charge nurses and care managers:
+  need visibility into unresolved requests, repeated calls, silent gaps, and escalation pressure.
+- Facility operators:
+  need better service evidence, fewer unclear requests, and a way to review what happened after an incident or complaint.
+- IT, privacy, and governance teams:
+  need clear system boundaries, logs, deployment controls, and a product that does not overclaim as a clinical decision system.
+
+The first buyer conversation should not be "buy our AI nurse." It should be:
+
+> "NORA helps your team convert unclear bedside communication into structured operational workflow, while keeping humans in charge and preserving existing emergency channels."
+
+That is a more credible wedge because it targets an operational pain point that care facilities already understand.
+
+## Venture Application Narrative
+
+For a startup competition or accelerator application, NORA can be explained through five points:
+
+- Problem:
+  bedside communication is high-volume, low-context, multilingual, and hard to audit.
+- Solution:
+  turn requests and absence-of-expected interaction into structured bed-centred staff tasks.
+- Innovation:
+  combine bounded AI understanding, edge-ready input options, deterministic output control, and audit-first workflow.
+- Market wedge:
+  start as an augmentation layer beside existing nurse-call and care workflows instead of replacing critical infrastructure on day one.
+- Responsible AI position:
+  avoid diagnosis, prognosis, treatment advice, and clinical risk prediction claims; keep AI inside a bounded operational coordination role.
+
+The practical startup value is that NORA can begin as software, prove workflow usefulness quickly, and later expand into edge devices, facility-specific policies, integrations, and operational analytics.
+
+## Commercial Wedge And Adoption Path
+
+NORA's early commercial path should be incremental:
+
+1. Demo-backed workflow:
+   show the bedside request, nurse dashboard, safe response boundary, bridge simulator, and offline/degraded behavior.
+2. Controlled simulation:
+   test whether staff find the bed board clearer than generic call alerts.
+3. Shadow-mode pilot:
+   run NORA beside existing systems so staff can review outputs without relying on it as the primary call path.
+4. Assisted operational pilot:
+   use NORA as a secondary coordination signal while certified nurse-call and emergency processes remain primary.
+5. Site-specific integration:
+   connect to approved facility workflow channels only after technical, privacy, and governance review.
+
+Early value should be measured through operational indicators such as clearer request context, faster staff understanding, fewer ambiguous follow-ups, better unresolved-task tracking, and stronger audit evidence.
 
 ## Product Claim
 
@@ -131,7 +198,7 @@ In more detail:
 
 ## Architecture Direction
 
-NORA has two input implementation paths and one shared backend:
+NORA has three input implementation paths and one shared backend:
 
 - Version 1 web prototype:
   the bedside web UI uses speech, button, or silence inputs and can use cloud or mock ASR for fast workflow validation.
