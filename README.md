@@ -1,8 +1,36 @@
 # NORA
 
+[English](README.md) | [中文](README.zh-CN.md)
+
 NORA stands for Nurse Operations and Response Assistance.
 
 This repository contains the current NORA MVP: a bed-centred care coordination system that turns patient requests, silence patterns, and device events into structured, auditable staff workflow. NORA treats the bedside as an operational request-and-status surface, not as an open-ended bedside AI chat product.
+
+## Startup Venture Thesis
+
+NORA is a startup venture idea for aged-care and ward environments where staff are under pressure, bedside communication is fragmented, and existing nurse-call systems often tell staff that someone called without clearly explaining what they need.
+
+The pain point is simple and expensive:
+
+- Residents and patients often press a button, call out, or wait silently because they need help.
+- Nurses and care staff receive low-context alerts and must spend time discovering whether the need is water, toileting, mobility help, pain, confusion, translation, or something more urgent.
+- Language barriers, unclear wording, and missed follow-up can turn routine care into operational noise.
+- Facilities need innovation, but they cannot safely buy a vague "AI nurse" that diagnoses, recommends treatment, or replaces existing emergency infrastructure.
+
+NORA targets that gap. It does not try to be a clinician. It tries to be the structured coordination layer between each bed and the staff workflow: what was requested, what is unresolved, what has gone quiet, what needs follow-up, and what evidence exists afterward.
+
+## Why NORA Can Be A Startup
+
+NORA is more than a demo chatbot because the defensible part is not a prompt. The defensible part is the operational system around beds:
+
+- bed-centred workflow state
+- bounded request categories
+- approved patient-facing messages
+- staff feedback and correction loops
+- audit history for every request and response
+- device, silence, and workflow signals tied to a real care location
+
+That makes the venture story more credible for startup competitions and early pilot conversations. NORA offers a practical innovation story: use AI where it helps understanding, but keep the product claim focused on care coordination, auditability, privacy, and staff workflow fit.
 
 ## Product Claim
 
