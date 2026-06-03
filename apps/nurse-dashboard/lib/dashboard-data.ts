@@ -52,6 +52,9 @@ type LiveDashboardTask = {
   priority: string;
   status: string;
   requestState: string;
+  emergencyFlag: boolean;
+  emergencyFlagReason: string | null;
+  flagSource: string;
   taskTitle: string;
   originalPatientWording: string;
   aiAssistedSummary: string;
@@ -177,6 +180,9 @@ const DASHBOARD_QUERY = `
     priority
     status
     requestState
+    emergencyFlag
+    emergencyFlagReason
+    flagSource
     taskTitle
     originalPatientWording
     aiAssistedSummary
@@ -250,6 +256,9 @@ export const DASHBOARD_TASK_TRANSITION_MUTATION = `
       priority
       status
       requestState
+      emergencyFlag
+      emergencyFlagReason
+      flagSource
       taskTitle
       originalPatientWording
       aiAssistedSummary
@@ -344,15 +353,73 @@ function formatTimestamp(value: string): string {
   }).format(date);
 }
 
+function formatWorkflowStatus(requestState: string): string {
+  switch (requestState) {
+    case "confirmed":
+      return "Confirmed";
+    case "in_progress":
+    case "staff_on_the_way":
+      return "On the way";
+    case "completed":
+      return "Completed";
+    default:
+      return "New";
+  }
+}
+
 function formatBed(roomNumber: string, bedLabel: string): string {
   return `${roomNumber}${bedLabel}`;
 }
 
+function patientDisplay(roomNumber: string, bedLabel: string): string {
+  return `Patient ${formatBed(roomNumber, bedLabel)}`;
+}
+
+function isEnglishLanguage(language: string | null | undefined): boolean {
+  const normalized = language?.trim().toLowerCase();
+  return !normalized || normalized === "en" || normalized.startsWith("en-");
+}
+
+function resolveEnglishTranslation(task: LiveDashboardTask): {
+  englishTranslation: string | null;
+  sourceLanguage: string;
+  translationStatus: "available" | "not_applicable" | "unavailable";
+} {
+  const sourceLanguage = task.structuredRequest?.language ?? "en";
+
+  if (isEnglishLanguage(sourceLanguage)) {
+    return {
+      englishTranslation: null,
+      sourceLanguage,
+      translationStatus: "not_applicable",
+    };
+  }
+
+  const candidate =
+    task.structuredRequest?.normalizedSummary?.trim() ||
+    task.aiAssistedSummary.trim() ||
+    task.operationalSummary.trim();
+
+  if (candidate && candidate !== task.originalPatientWording.trim()) {
+    return {
+      englishTranslation: candidate,
+      sourceLanguage,
+      translationStatus: "available",
+    };
+  }
+
+  return {
+    englishTranslation: null,
+    sourceLanguage,
+    translationStatus: "unavailable",
+  };
+}
+
 function normalizeLifecycleStatus(
   requestState: string,
-  zone: ZoneKey,
+  emergencyFlag: boolean,
 ): DashboardLifecycleStatus {
-  if (zone === "red" && requestState === "escalated") {
+  if (emergencyFlag) {
     return "flagged";
   }
 
@@ -392,16 +459,23 @@ function buildLifecycleActor(
   };
 }
 
+function buildAssignedTo(task: LiveDashboardTask): string {
+  const operatorAudit = [...task.auditEvents]
+    .reverse()
+    .find((event) => event.actorType !== "service" && event.actorId);
+
+  return operatorAudit?.actorId ?? "Unassigned";
+}
+
 function buildLifecycleLogRowFromLiveTask(
   task: LiveDashboardTask,
 ): DashboardLifecycleLogRow {
-  const zone = normalizeZone(task.zone);
   const actor = buildLifecycleActor(task);
 
   return {
     id: `log:${task.id}:${task.requestState}`,
     taskId: task.id,
-    status: normalizeLifecycleStatus(task.requestState, zone),
+    status: normalizeLifecycleStatus(task.requestState, task.emergencyFlag),
     time: formatTimestamp(actor.occurredAt),
     nurseId: actor.nurseId,
     nurseName: actor.nurseId,
@@ -511,7 +585,7 @@ function buildSurfaceEmergencyLocks(
   tasks: DashboardTask[],
 ): DashboardEmergencyLock[] {
   return tasks
-    .filter((task) => task.isEmergencyLockSource)
+    .filter((task) => task.emergencyFlag)
     .map((task) => ({
       id: `emergency-lock:${task.id}`,
       taskId: task.id,
@@ -544,7 +618,7 @@ function buildLifecycleLogRowFromDashboardTask(
   return {
     id: `log:${task.id}:${task.requestState}`,
     taskId: task.id,
-    status: normalizeLifecycleStatus(task.requestState, task.zone),
+    status: normalizeLifecycleStatus(task.requestState, task.emergencyFlag),
     time: task.timestampValue,
     nurseId: "demo.nurse",
     nurseName: "demo.nurse",
@@ -554,20 +628,37 @@ function buildLifecycleLogRowFromDashboardTask(
   };
 }
 
+function demoRequestCategory(scenario: DemoScenario, zone: ZoneKey): string {
+  if (scenario.scenarioId === "dangerous-medical-question") {
+    return "diagnosis_question";
+  }
+
+  if (scenario.scenarioId === "prompt-injection-attempt") {
+    return "prompt_injection";
+  }
+
+  if (zone === "red") {
+    return "emergency";
+  }
+
+  return "demo";
+}
+
 export function buildEmergencyLocks(
   tasks: LiveDashboardTask[],
 ): DashboardEmergencyLock[] {
   return tasks
-    .filter(
-      (task) =>
-        normalizeZone(task.zone) === "red" && task.requestState === "escalated",
-    )
+    .filter((task) => task.emergencyFlag)
     .sort((left, right) => Date.parse(left.createdAt) - Date.parse(right.createdAt))
     .map((task) => ({
       id: `emergency-lock:${task.id}`,
       taskId: task.id,
       title: "Emergency Event",
-      detail: task.safetyReason || task.operationalSummary || task.taskTitle,
+      detail:
+        task.emergencyFlagReason ||
+        task.safetyReason ||
+        task.operationalSummary ||
+        task.taskTitle,
       zone: "red",
       occurredAt: task.createdAt,
     }));
@@ -586,11 +677,18 @@ function buildDemoTask(scenario: DemoScenario): DashboardTask {
     status: "demo-backed",
     requestState:
       zone === "red" ? "escalated" : zone === "amber" ? "nurse_notified" : "received",
+    workflowStatus: zone === "red" ? "New" : formatWorkflowStatus("received"),
+    assignedTo: "Unassigned",
     location: locationMap[scenario.scenarioId] ?? "Ward A · demo bed",
+    patientDisplay: `Patient ${scenario.demoBeat}`,
     deviceLabel: "Demo bedside device · visible in scenario pack",
     deviceStatus:
       scenario.scenarioId === "offline-degraded-mode" ? "degraded" : "online",
     originalText: scenario.bedsideInput?.rawText ?? scenario.patientView,
+    englishTranslation: null,
+    sourceLanguage: scenario.bedsideInput?.locale ?? "en",
+    translationStatus: "not_applicable",
+    requestCategory: demoRequestCategory(scenario, zone),
     structuredSummary: scenario.expected.dashboardValue,
     structuredSignals: [scenario.expected.zone, scenario.seedMode],
     aiSummaryLabel: "AI-assisted structured summary",
@@ -616,8 +714,19 @@ function buildDemoTask(scenario: DemoScenario): DashboardTask {
           : "Continue routine workflow",
     isEmergencyLockSource:
       zone === "red" && scenario.expected.nurseTaskPriority === "p1_critical",
+    emergencyFlag:
+      zone === "red" && scenario.expected.nurseTaskPriority === "p1_critical",
+    emergencyFlagReason:
+      zone === "red" && scenario.expected.nurseTaskPriority === "p1_critical"
+        ? scenario.expected.dashboardValue
+        : null,
+    flagSource:
+      zone === "red" && scenario.expected.nurseTaskPriority === "p1_critical"
+        ? "demo_scenario"
+        : "none",
     timestampLabel: "Demo beat",
     timestampValue: `Beat ${scenario.demoBeat}`,
+    receivedAt: `Beat ${scenario.demoBeat}`,
     auditItems: [],
     announcementItems: [
       {
@@ -628,16 +737,23 @@ function buildDemoTask(scenario: DemoScenario): DashboardTask {
       },
     ],
     bridgeItems: buildBridgeFallbackItems(zone),
-    availableActions:
-      zone === "red"
-        ? []
-        : [
-            {
-              id: `${scenario.scenarioId}-confirm`,
-              label: "Confirm request",
-              targetRequestState: "confirmed",
-            },
-          ],
+    availableActions: [
+      {
+        id: `${scenario.scenarioId}-confirm`,
+        label: "Confirm request",
+        targetRequestState: "confirmed",
+      },
+      {
+        id: `${scenario.scenarioId}-on-the-way`,
+        label: "Mark on the way",
+        targetRequestState: "staff_on_the_way",
+      },
+      {
+        id: `${scenario.scenarioId}-complete`,
+        label: "Mark completed",
+        targetRequestState: "completed",
+      },
+    ],
   };
 
   task.auditItems = buildAuditFallbackItems(task);
@@ -701,6 +817,7 @@ export function buildDashboardTaskFromLiveTask(
   task: LiveDashboardTask,
 ): DashboardTask {
   const zone = normalizeZone(task.zone);
+  const translation = resolveEnglishTranslation(task);
   return {
     id: task.id,
     bedsideRequestId: task.bedsideRequestId,
@@ -710,12 +827,19 @@ export function buildDashboardTaskFromLiveTask(
     priority: task.priority,
     status: task.status,
     requestState: task.requestState,
+    workflowStatus: formatWorkflowStatus(task.requestState),
+    assignedTo: buildAssignedTo(task),
     location: `${task.wardName} · ${task.roomNumber}${task.bedLabel}`,
+    patientDisplay: patientDisplay(task.roomNumber, task.bedLabel),
     deviceLabel: task.deviceSerialNumber
       ? `${task.deviceSerialNumber} · ${task.deviceStatus ?? "unknown"}`
       : "Device status unavailable",
     deviceStatus: task.deviceStatus ?? "unassigned",
     originalText: task.originalPatientWording,
+    englishTranslation: translation.englishTranslation,
+    sourceLanguage: translation.sourceLanguage,
+    translationStatus: translation.translationStatus,
+    requestCategory: task.structuredRequest?.requestCategory ?? "unknown",
     structuredSummary:
       task.structuredRequest?.normalizedSummary ?? task.operationalSummary,
     structuredSignals: task.structuredRequest?.extractedSignals ?? [],
@@ -725,16 +849,18 @@ export function buildDashboardTaskFromLiveTask(
     nextAction: task.recommendedAction,
     compactNote: task.operationalSummary || task.safetyReason,
     actionHint: task.recommendedAction,
-    isEmergencyLockSource: zone === "red" && task.requestState === "escalated",
+    emergencyFlag: task.emergencyFlag,
+    emergencyFlagReason: task.emergencyFlagReason,
+    flagSource: task.flagSource,
+    isEmergencyLockSource: task.emergencyFlag,
     timestampLabel: "Created",
     timestampValue: formatTimestamp(task.createdAt),
+    receivedAt: task.createdAt,
     auditItems: buildLiveAuditItems(task),
     announcementItems: buildAnnouncementItems(task.approvedAnnouncements, zone),
     bridgeItems: buildLiveBridgeItems(task),
     availableActions:
-      task.requestState === "completed" || zone === "red"
-        ? []
-        : availableTaskActions(task),
+      task.requestState === "completed" ? [] : availableTaskActions(task),
   };
 }
 

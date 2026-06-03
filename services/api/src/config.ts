@@ -91,6 +91,16 @@ export type AppConfig = {
 };
 
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
+  const hasExplicitWorkflowExecutionMode =
+    typeof env.WORKFLOW_EXECUTION_MODE === "string" &&
+    env.WORKFLOW_EXECUTION_MODE.trim().length > 0;
+
+  if (env.NODE_ENV !== "test" && !hasExplicitWorkflowExecutionMode) {
+    throw new Error(
+      "WORKFLOW_EXECUTION_MODE must be set explicitly outside test environments.",
+    );
+  }
+
   const parsed = envSchema.parse(env);
 
   return {

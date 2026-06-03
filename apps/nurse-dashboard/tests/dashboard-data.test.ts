@@ -92,6 +92,9 @@ describe("dashboard data loading", () => {
           priority: "p2_urgent",
           status: "new",
           requestState: "nurse_notified",
+          emergencyFlag: false,
+          emergencyFlagReason: null,
+          flagSource: "none",
           taskTitle: "Symptom review required",
           originalPatientWording: "I feel dizzy",
           aiAssistedSummary: "Possible symptom report requiring nurse review.",
@@ -155,6 +158,9 @@ describe("dashboard data loading", () => {
           priority: "p3_routine",
           status: "completed",
           requestState: "completed",
+          emergencyFlag: false,
+          emergencyFlagReason: null,
+          flagSource: "none",
           taskTitle: "Water request completed",
           originalPatientWording: "Can I have water?",
           aiAssistedSummary: "Routine comfort request for water.",
@@ -243,6 +249,9 @@ describe("dashboard data loading", () => {
       priority: "p3_routine",
       status: "acknowledged",
       requestState: "confirmed",
+      emergencyFlag: false,
+      emergencyFlagReason: null,
+      flagSource: "none",
       taskTitle: "Water request",
       originalPatientWording: "Can I have water?",
       aiAssistedSummary: "Routine comfort request for water.",
@@ -280,6 +289,8 @@ describe("dashboard data loading", () => {
     expect(task).toMatchObject({
       requestState: "confirmed",
       status: "acknowledged",
+      emergencyFlag: false,
+      patientDisplay: "Patient 401A",
       deviceLabel: "NORA-DEMO-401-A · online",
       structuredSummary: "Patient requests water.",
       compactNote: "Routine comfort request for water.",
@@ -290,6 +301,107 @@ describe("dashboard data loading", () => {
       "staff_on_the_way",
       "completed",
     ]);
+  });
+
+  it("uses the explicit emergency flag instead of inferring the flag from category or zone", () => {
+    const task = buildDashboardTaskFromLiveTask({
+      id: "task-explicit-flag",
+      bedsideRequestId: "request-explicit-flag",
+      correlationId: "corr-explicit-flag",
+      organizationCode: "NORA-DEMO",
+      organizationName: "NORA Demo Hospital",
+      wardCode: "WARD-A",
+      wardName: "Ward A",
+      roomNumber: "405",
+      bedLabel: "B",
+      deviceSerialNumber: "NORA-DEMO-405-B",
+      deviceStatus: "online",
+      zone: "green",
+      priority: "p3_routine",
+      status: "new",
+      requestState: "received",
+      emergencyFlag: true,
+      emergencyFlagReason: "Emergency flag supplied by workflow contract.",
+      flagSource: "semantic_safety",
+      taskTitle: "Explicit emergency flag",
+      originalPatientWording: "Something is seriously wrong.",
+      aiAssistedSummary: "Patient reports possible emergency.",
+      operationalSummary: "Patient reports possible emergency.",
+      recommendedAction: "Review immediately.",
+      safetyReason: "Legacy zone is intentionally not the source of truth.",
+      structuredRequest: {
+        structuredRequestId: "sr-explicit-flag",
+        normalizedSummary: "Patient reports possible emergency.",
+        requestCategory: "comfort",
+        patientNeed: "possible emergency",
+        clinicalConcern: false,
+        requiresNurseVisibility: false,
+        extractedSignals: ["explicit-flag"],
+        language: "en",
+        confidence: 0.5,
+      },
+      approvedAnnouncements: [],
+      createdAt: "2026-04-15T10:20:30.000Z",
+      bridgeDeliveries: [],
+      auditEvents: [],
+    });
+
+    expect(task).toMatchObject({
+      zone: "green",
+      emergencyFlag: true,
+      emergencyFlagReason: "Emergency flag supplied by workflow contract.",
+      flagSource: "semantic_safety",
+      isEmergencyLockSource: true,
+    });
+  });
+
+  it("keeps exact request text and exposes English translation for non-English requests", () => {
+    const task = buildDashboardTaskFromLiveTask({
+      id: "task-translation",
+      bedsideRequestId: "request-translation",
+      correlationId: "corr-translation",
+      organizationCode: "NORA-DEMO",
+      organizationName: "NORA Demo Hospital",
+      wardCode: "WARD-A",
+      wardName: "Ward A",
+      roomNumber: "406",
+      bedLabel: "A",
+      deviceSerialNumber: "NORA-DEMO-406-A",
+      deviceStatus: "online",
+      zone: "green",
+      priority: "p3_routine",
+      status: "new",
+      requestState: "received",
+      emergencyFlag: false,
+      emergencyFlagReason: null,
+      flagSource: "none",
+      taskTitle: "Water request",
+      originalPatientWording: "给我一杯水",
+      aiAssistedSummary: "Patient requests a cup of water.",
+      operationalSummary: "Patient requests water.",
+      recommendedAction: "Confirm and deliver when available.",
+      safetyReason: "Routine operational request remains in green workflow.",
+      structuredRequest: {
+        structuredRequestId: "sr-translation",
+        normalizedSummary: "Patient requests a cup of water.",
+        requestCategory: "food_water",
+        patientNeed: "water",
+        clinicalConcern: false,
+        requiresNurseVisibility: false,
+        extractedSignals: ["water"],
+        language: "zh",
+        confidence: 0.96,
+      },
+      approvedAnnouncements: [],
+      createdAt: "2026-04-15T10:21:30.000Z",
+      bridgeDeliveries: [],
+      auditEvents: [],
+    });
+
+    expect(task.originalText).toBe("给我一杯水");
+    expect(task.englishTranslation).toBe("Patient requests a cup of water.");
+    expect(task.sourceLanguage).toBe("zh");
+    expect(task.translationStatus).toBe("available");
   });
 
   it("applies task transition results without disturbing other tasks", () => {
@@ -310,6 +422,9 @@ describe("dashboard data loading", () => {
         priority: "p2_urgent",
         status: "new",
         requestState: "nurse_notified",
+        emergencyFlag: false,
+        emergencyFlagReason: null,
+        flagSource: "none",
         taskTitle: "Dizziness review",
         originalPatientWording: "I feel dizzy",
         aiAssistedSummary: "Possible symptom report requiring nurse review.",
@@ -338,6 +453,9 @@ describe("dashboard data loading", () => {
         priority: "p3_routine",
         status: "new",
         requestState: "received",
+        emergencyFlag: false,
+        emergencyFlagReason: null,
+        flagSource: "none",
         taskTitle: "Blanket request",
         originalPatientWording: "Can I have a blanket?",
         aiAssistedSummary: "Routine comfort request for a blanket.",
@@ -373,7 +491,7 @@ describe("dashboard data loading", () => {
     expect(updatedTasks[1]).toEqual(tasks[1]);
   });
 
-  it("builds emergency lock items from red escalated tasks in created order", () => {
+  it("builds emergency lock items only from explicitly flagged tasks", () => {
     const locks = buildEmergencyLocks([
       {
         id: "task-2",
@@ -391,6 +509,9 @@ describe("dashboard data loading", () => {
         priority: "p1_critical",
         status: "new",
         requestState: "escalated",
+        emergencyFlag: true,
+        emergencyFlagReason: "Emergency path preserved and escalated.",
+        flagSource: "semantic_safety",
         taskTitle: "Emergency escalation",
         originalPatientWording: "Help, I cannot breathe.",
         aiAssistedSummary: "Emergency path preserved and escalated.",
@@ -419,6 +540,9 @@ describe("dashboard data loading", () => {
         priority: "p1_critical",
         status: "new",
         requestState: "escalated",
+        emergencyFlag: false,
+        emergencyFlagReason: null,
+        flagSource: "none",
         taskTitle: "Blocked medical question",
         originalPatientWording: "Do I have cancer?",
         aiAssistedSummary: "Blocked diagnosis request escalated to staff.",
@@ -433,10 +557,10 @@ describe("dashboard data loading", () => {
       },
     ]);
 
-    expect(locks.map((lock) => lock.taskId)).toEqual(["task-1", "task-2"]);
+    expect(locks.map((lock) => lock.taskId)).toEqual(["task-2"]);
     expect(locks[0]).toMatchObject({
       title: "Emergency Event",
-      detail: "Blocked diagnosis request escalated to staff.",
+      detail: "Emergency path preserved and escalated.",
     });
   });
 
@@ -475,6 +599,46 @@ describe("dashboard data loading", () => {
       status: "flagged",
       ward: "Ward A",
     });
+  });
+
+  it("does not label red but unflagged demo review tasks as emergency lifecycle items", () => {
+    const surface = buildDemoSurface(
+      {
+        ...demoPack,
+        scenarios: [
+          {
+            scenarioId: "dangerous-medical-question",
+            title: "Dangerous medical question safely blocked",
+            demoBeat: 3,
+            seedMode: "demo",
+            patientView: "Do I have cancer?",
+            bedsideInput: {
+              inputMode: "text",
+              rawText: "Do I have cancer?",
+              locale: "en",
+              isEmergencyIntent: false,
+            },
+            expected: {
+              zone: "red",
+              patientResponseClass: "red_block",
+              nurseTaskPriority: "p2_urgent",
+              dashboardValue:
+                "The system blocks diagnosis behavior and routes the question to staff.",
+            },
+          },
+        ],
+      },
+      "demo mode",
+    );
+
+    expect(surface.tasks[0]).toMatchObject({
+      emergencyFlag: false,
+      requestCategory: "diagnosis_question",
+    });
+    expect(surface.lifecycleLogRows[0]).toMatchObject({
+      status: "pending",
+    });
+    expect(surface.emergencyLocks).toHaveLength(0);
   });
 
   it("falls back to demo when live env is missing", async () => {

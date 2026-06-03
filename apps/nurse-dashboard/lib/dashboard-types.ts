@@ -46,6 +46,11 @@ export type DashboardLifecycleStatus =
   | "accepted"
   | "finished";
 
+export type DashboardTranslationStatus =
+  | "available"
+  | "not_applicable"
+  | "unavailable";
+
 export type DashboardLifecycleLogRow = {
   id: string;
   taskId: string;
@@ -67,10 +72,17 @@ export type DashboardTask = {
   priority: string;
   status: string;
   requestState: string;
+  workflowStatus: string;
+  assignedTo: string;
   location: string;
+  patientDisplay: string;
   deviceLabel: string;
   deviceStatus: string;
   originalText: string;
+  englishTranslation: string | null;
+  sourceLanguage: string;
+  translationStatus: DashboardTranslationStatus;
+  requestCategory: string;
   structuredSummary: string;
   structuredSignals: string[];
   aiSummaryLabel: string;
@@ -79,9 +91,13 @@ export type DashboardTask = {
   nextAction: string;
   compactNote: string;
   actionHint: string;
+  emergencyFlag: boolean;
+  emergencyFlagReason: string | null;
+  flagSource: string;
   isEmergencyLockSource: boolean;
   timestampLabel: string;
   timestampValue: string;
+  receivedAt: string;
   auditItems: DashboardAuditItem[];
   announcementItems: DashboardAnnouncementItem[];
   bridgeItems: DashboardBridgeItem[];

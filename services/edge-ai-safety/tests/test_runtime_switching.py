@@ -244,7 +244,7 @@ class RuntimeSwitchingTests(unittest.TestCase):
         local_runners = result.harness.prompt_attack_detector.runtime.runner.__self__
         self.assertEqual(local_runners.client.options["num_predict"], 256)
         self.assertEqual(local_runners.client.options["temperature"], 0)
-        self.assertEqual(local_runners.client.timeoutMs, 5000)
+        self.assertEqual(local_runners.client.timeoutMs, 30000)
 
     def test_phrasefree_primary_mode_fails_over_to_deterministic_assessment_when_local_model_stalls(self) -> None:
         with patch.dict(

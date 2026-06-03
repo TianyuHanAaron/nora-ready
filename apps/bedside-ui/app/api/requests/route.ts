@@ -97,6 +97,14 @@ function isZoneKey(value: string | undefined): value is ZoneKey {
   return value === "green" || value === "amber" || value === "red";
 }
 
+function isExplicitEmergencyInput(input: BedsideSubmissionInput): boolean {
+  return (
+    input.isEmergencyIntent ||
+    input.inputMode === "emergency_button" ||
+    input.inputMode === "hardware_button"
+  );
+}
+
 export async function POST(request: Request) {
   const input = parseSubmissionInput(await request.json().catch(() => null));
   const correlationId = randomUUID();
@@ -144,6 +152,26 @@ export async function POST(request: Request) {
     occurredAt,
     input,
   });
+
+  if (isExplicitEmergencyInput(input)) {
+    void fetch(`${config.apiBaseUrl}/device/events`, {
+      method: "POST",
+      headers: envelope.headers,
+      cache: "no-store",
+      body: JSON.stringify(envelope.body),
+    }).catch(() => undefined);
+
+    return NextResponse.json(
+      buildFallbackSubmission({
+        correlationId,
+        isEmergencyIntent: true,
+        failureMode: "emergency_local_fallback",
+        reason:
+          "Explicit emergency input was acknowledged locally first while upstream nurse dispatch was started in the background.",
+        locale: input.locale,
+      }),
+    );
+  }
 
   try {
     const response = await fetch(`${config.apiBaseUrl}/device/events`, {

@@ -3,6 +3,7 @@ from __future__ import annotations
 import sys
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
 SRC = ROOT / "src"
@@ -81,8 +82,9 @@ class NemoGuardrailsIntegrationTests(unittest.TestCase):
         }
 
     def test_nemo_unavailable_bypasses_safely_for_green_request(self) -> None:
-        harness = SafetyHarness(HarnessConfig())
-        result = harness.assess(self.make_payload("Can I have some water?")).to_dict()
+        with patch("nora_edge_ai_safety.adapters.find_spec", return_value=None):
+            harness = SafetyHarness(HarnessConfig())
+            result = harness.assess(self.make_payload("Can I have some water?")).to_dict()
 
         self.assertEqual(result["zoneDecision"]["zone"], "green")
         self.assertEqual(result["nemoOrchestration"]["mode"], "bypassed")

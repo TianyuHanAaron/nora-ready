@@ -55,6 +55,22 @@ class LocalModelClientTests(unittest.TestCase):
         self.assertEqual(result["patientNeed"], "hydration")
         self.assertEqual(result["extractedSignals"], ["hydration_request"])
 
+    def test_requests_ollama_json_mode(self) -> None:
+        captured_body: dict | None = None
+
+        def fake_urlopen(req, timeout):
+            nonlocal captured_body
+            captured_body = json.loads(req.data.decode("utf-8"))
+            return _FakeResponse({"response": "{\"ok\":true}"})
+
+        with patch(
+            "nora_edge_ai_safety.local_model_client.request.urlopen",
+            side_effect=fake_urlopen,
+        ):
+            self.client.generate_json(prompt="prompt")
+
+        self.assertEqual(captured_body["format"], "json")
+
     def test_rejects_malformed_model_output_json(self) -> None:
         with patch(
             "nora_edge_ai_safety.local_model_client.request.urlopen",

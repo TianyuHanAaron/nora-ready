@@ -20,7 +20,7 @@ from .pydantic_ai_runtime import PydanticAIStageRuntime
 from .pydantic_ai_structured_extractor import PydanticAIStructuredExtractor
 
 SYNC_INFERENCE_TIMEOUT_CAP_MS = 12_000
-PHRASEFREE_SYNC_INFERENCE_TIMEOUT_CAP_MS = 5_000
+PHRASEFREE_SYNC_INFERENCE_TIMEOUT_CAP_MS = 30_000
 PHRASEFREE_STAGE_MAX_RETRIES = 0
 PHRASEFREE_LOCAL_OLLAMA_OPTIONS = {
     "temperature": 0,

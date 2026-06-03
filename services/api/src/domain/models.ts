@@ -133,6 +133,9 @@ export type AuditEventView = {
 };
 
 export type DashboardTaskView = NurseTaskView & {
+  emergencyFlag: boolean;
+  emergencyFlagReason: string | null;
+  flagSource: string;
   bridgeDeliveries: BridgeDeliveryView[];
   auditEvents: AuditEventView[];
 };

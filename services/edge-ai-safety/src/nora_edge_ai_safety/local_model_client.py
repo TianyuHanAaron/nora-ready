@@ -52,6 +52,7 @@ class OllamaJsonClient:
             "model": self.model,
             "prompt": prompt,
             "stream": False,
+            "format": "json",
             "options": self.options,
         }
         body = json.dumps(payload).encode("utf-8")

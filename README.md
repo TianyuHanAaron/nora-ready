@@ -2,13 +2,13 @@
 
 NORA stands for Nurse Operations and Response Assistance.
 
-This repository contains the current NORA software prototype: a bounded bedside communication system that turns patient requests into structured, safety-gated nurse workflow. NORA treats the bedside as an operational request-and-status surface, not as an open-ended bedside AI chat product.
+This repository contains the current NORA MVP: a bed-centred care coordination system that turns patient requests, silence patterns, and device events into structured, auditable staff workflow. NORA treats the bedside as an operational request-and-status surface, not as an open-ended bedside AI chat product.
 
 ## Product Claim
 
 The strongest v1 claim is:
 
-> NORA augments existing nurse-call workflows by converting vague bedside requests into structured, multilingual, safety-gated nurse tasks while preserving existing emergency escalation paths.
+> NORA augments existing nurse-call workflows by converting vague bedside requests and absence-of-expected interaction into structured, bed-anchored, auditable staff tasks while preserving existing emergency escalation paths.
 
 NORA uses AI for internal understanding, but patient-facing behavior is limited to approved request and status responses.
 
@@ -25,6 +25,19 @@ Binding product constraints live in:
 - `docs/product/`
 - `docs/safety/`
 - `docs/architecture/`
+
+## MVP Shape
+
+The MVP is intentionally practical:
+
+- A bedside web surface captures requests and approved patient-facing status messages.
+- A Fastify/NestJS-style TypeScript backend accepts device events and persists workflow state.
+- The workflow service turns each input into a bounded request lifecycle.
+- The Python edge AI safety service performs internal understanding, classification, structured extraction, and conservative fallback.
+- The nurse dashboard shows bed-centred requests, unresolved work, emergency flags, and detail-mode audit context.
+- The bridge and hardware simulators prove retrofit delivery, degraded mode, offline buffering, and emergency fallback behavior without claiming production hospital integration.
+
+The MVP value is not "AI diagnosis." The value is clearer staff coordination around beds: what was requested, what is unresolved, what became urgent, what went quiet, and what evidence exists afterward.
 
 ## Start Here
 
@@ -88,6 +101,36 @@ In more detail:
 7. Audit events, nurse tasks, and bridge outputs are written from that broker-governed result.
 8. The nurse dashboard polls the live task surface and the bedside only receives approved patient-facing wording from the message catalog path.
 
+## Architecture Direction
+
+NORA has two input implementation paths and one shared backend:
+
+- Version 1 web prototype:
+  the bedside web UI uses speech, button, or silence inputs and can use cloud or mock ASR for fast workflow validation.
+- Version 2A edge device:
+  a bedside or wearable device can run local VAD, ASR, normalization, and bounded tagging before sending a structured event.
+- Version 2B NVIDIA option:
+  the same edge-device concept can use NVIDIA Canary or Parakeet for ASR and Triton/NIM for model serving.
+
+All paths converge into the shared NORA core: event gateway, bed context resolver, operational assurance check, bed state and policy engine, action/audit store, and nurse dashboard.
+
+## Emergency-First Dashboard Contract
+
+The nurse dashboard is being shaped as a lean emergency-flagging surface. Its default live view should show:
+
+- location or bed
+- patient identifier
+- exact patient request
+- English translation when the request is not already English
+- received time
+- workflow status
+- assigned staff
+- a binary emergency flag
+
+The default dashboard must not require users to read category, zone, or recommended AI action columns to understand whether something is emergency-flagged. Those deeper AI and policy details remain available in clinical detail mode for audit and review.
+
+The contract field for the default flag is `emergencyFlag`. `emergencyFlagReason` and `flagSource` are detail-mode fields. Red staff-review cases such as diagnosis or medication questions may remain red internally without showing the dashboard emergency flag.
+
 ## Safety Rules That Must Stay True
 
 - AI is used for understanding, translation, classification, and structured extraction.
@@ -96,6 +139,7 @@ In more detail:
 - the deterministic broker remains the final authority over what reaches the patient.
 - emergency escalation must not depend on model completion.
 - uncertainty must fail toward staff visibility, not toward casual green handling.
+- nurse dashboard emergency display must use explicit `emergencyFlag`, not category or zone inference.
 
 ## Runtime Modes
 
@@ -105,6 +149,37 @@ In more detail:
   bedside + API + safety + nurse dashboard backed by local services and PostgreSQL
 - Phrase-free safety path:
   local Gemma/Ollama semantic understanding with deterministic fail-safe fallback
+
+## Launch The MVP
+
+Use the demo-backed path first when you want the fastest working experience:
+
+```bash
+pnpm install
+pnpm software:prototype:verify
+pnpm demo:surfaces
+```
+
+Then open:
+
+- Bedside UI: `http://localhost:3000`
+- Nurse dashboard: `http://localhost:3001`
+- Admin console, when started with `pnpm demo:surfaces -- --admin`: `http://localhost:3002`
+
+Use the live local path when you want the API, PostgreSQL, Redis, and safety service involved:
+
+```bash
+cp .env.example .env
+pnpm install
+pnpm infra:up
+pnpm local:token:nurse
+pnpm local:safety
+pnpm local:api
+pnpm local:bedside
+pnpm local:nurse
+```
+
+Run each `pnpm local:*` server command in its own terminal. The local scripts load the shared `.env`, keep ports consistent, and make it easier to restart one surface without losing the rest of the MVP.
 
 ## Version Baseline
 
@@ -145,6 +220,8 @@ Useful narrow checks:
 
 ```bash
 pnpm contracts:validate
+pnpm test:bedside
+pnpm test:nurse
 pnpm test:api
 pnpm test:workflow
 pnpm safety:test
@@ -169,6 +246,7 @@ pnpm software:prototype:verify
 
 - Demo-backed investor path: ready
 - Software prototype verification path: ready
+- Bed-centred MVP local launch path: ready for local development and demos
 - Live API-backed path: conditional and must be rehearsed on the actual target machine
 - Pilot readiness: not yet
 - Physical device readiness: not yet

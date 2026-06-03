@@ -1,0 +1,131 @@
+flowchart LR
+
+subgraph Inputs["Input Implementations - Stacked by Product Version"]
+  direction TB
+
+  subgraph V1["Row 1 - Version 1 Web Prototype"]
+    direction LR
+    v1_front["<b>Patient Web Frontend</b><br/>The patient uses a web page to speak, press a button, or stay silent"]
+    v1_asr["<b>ASR (Automatic Speech Recognition)</b><br/>Whisper API, hosted Whisper, or mock speech-to-text turns speech into text"]
+    v1_tagger["<b>Bounded Intent Tagger</b><br/>HF (Hugging Face) Transformers chooses one approved request type"]
+    v1_event["<b>Event Schema v1</b><br/>Packages the request into a standard JSON (JavaScript Object Notation) message"]
+    v1_front --> v1_asr --> v1_tagger --> v1_event
+  end
+
+  subgraph V2A["Row 2 - Version 2A Edge Device Model Agnostic"]
+    direction LR
+    v2a_input["<b>Bedside or Wearable Inputs</b><br/>A bedside device or wearable captures speech, button presses, and room location signals"]
+    v2a_speech["<b>Local Speech Pipeline</b><br/>VAD (Voice Activity Detection) with WebRTC or Silero, plus ASR with Whisper or HF Transformers"]
+    v2a_tagger["<b>Local Structuring</b><br/>Rules, tokenisers, and HF Transformers convert text into an approved request type"]
+    v2a_payload["<b>Edge Payload</b><br/>Sends structured JSON through gRPC (Google Remote Procedure Call), HTTP, or NATS"]
+    v2a_input --> v2a_speech --> v2a_tagger --> v2a_payload
+  end
+
+  subgraph V2B["Row 3 - Version 2B NVIDIA Committed Option"]
+    direction LR
+    v2b_input["<b>Bedside or Wearable Inputs</b><br/>Uses the same bedside or wearable device idea as Version 2A"]
+    v2b_speech["<b>NVIDIA Speech Pipeline</b><br/>VAD plus ASR using NVIDIA Canary or NVIDIA Parakeet"]
+    v2b_infer["<b>NVIDIA Inference Serving</b><br/>Runs AI models through Triton Inference Server or NIM (NVIDIA Inference Microservices)"]
+    v2b_payload["<b>Grounded Edge Payload</b><br/>Sends bounded JSON through gRPC or NATS, not free-form AI text"]
+    v2b_input --> v2b_speech --> v2b_infer --> v2b_payload
+  end
+
+  input_handoff["<b>Unified Event Handoff</b><br/>All versions send the same kind of structured event into the shared NORA backend"]
+  v1_event --> input_handoff
+  v2a_payload --> input_handoff
+  v2b_payload --> input_handoff
+end
+
+subgraph Core["Shared NORA Core - NestJS and TypeScript Production Pipeline"]
+  direction LR
+
+  gateway["<b>Event Gateway</b><br/>NestJS receives NATS events, with Kafka optional for heavier streaming"]
+  bed_context["<b>Bed Context Resolver</b><br/>Works out which bed, room, and facility the request belongs to"]
+  assurance_check["<b>Operational Assurance Check</b><br/>Checks that the event is valid, trusted, not duplicated, and within the approved request types"]
+  engine["<b>Bed State and Policy Engine</b><br/>Tracks open requests, missed check-ins, reminders, and facility-specific workflow rules"]
+  action_store["<b>Action and Audit Store</b><br/>Creates dashboard actions, approved patient status messages, PostgreSQL audit records, and Redis live state"]
+
+  gateway --> bed_context --> assurance_check --> engine --> action_store
+end
+
+subgraph Dashboard["Shared Nurse Dashboard - React and Next.js"]
+  direction LR
+
+  bed_board["<b>Bed Board</b><br/>Shows nurses which beds need attention now"]
+  work_item["<b>Work Item View</b><br/>Shows the original request, the structured summary, bed context, and available staff actions"]
+  audit_feedback["<b>Audit and Feedback View</b><br/>Lets staff review history, correct categories, and improve future behaviour"]
+
+  bed_board --> work_item --> audit_feedback
+end
+
+subgraph NurseOutput["Production Nurse Dashboard Output - What Staff Actually See"]
+  direction LR
+
+  default_queue["<b>Default Bed Queue</b><br/>5:30 PM | Room 12 - Bed A | Water request | New | 2 min ago<br/>6:20 PM | Room 9 - Bed C | Needs toilet help | New | 3 min ago<br/>6:45 PM | Room 8 - Bed B | Expected interaction missing | Reminder | 50 min since last interaction<br/>7:05 PM | Room 3 - Bed A | Device issue | Degraded | Speech model unavailable"]
+  clicked_detail["<b>Extended View On Click</b><br/>Original wording: 我想喝水<br/>Language: Mandarin<br/>Transcription: 我想喝水<br/>Translation: I want water<br/>Event source: Voice<br/>Captured: 10:42 AM<br/>Workflow history: New → Nurse notified"]
+  check_interval["<b>Check-In Interval Setting</b><br/>Scope: Ward / Bed / Shift<br/>Current policy: every 45 min<br/>Options: 30 min, 1 hr, 2 hr, 4 hr, 12 hr, custom<br/>Night mode: enabled"]
+  action_buttons["<b>Action Buttons</b><br/>Acknowledge | In progress | Resolved | Add note<br/>More: Escalate, Correct type, False reminder"]
+
+  default_queue --> clicked_detail --> check_interval --> action_buttons
+end
+
+subgraph Assurance["Assurance and Governance Layer"]
+  direction LR
+
+  observability["<b>Operational Observability</b><br/>OpenTelemetry, Prometheus, Grafana, Loki, Sentry, and NATS monitoring track system health"]
+  evals["<b>Regression Evaluation Suite</b><br/>pytest or unittest for Python, Vitest and Playwright for TypeScript and browser checks"]
+  release_gate["<b>Release and Governance Gate</b><br/>GitHub Actions or CircleCI blocks release if safety, audit, or product-boundary evidence fails"]
+
+  observability --> release_gate
+  evals --> release_gate
+end
+
+subgraph ObservabilityUI["NORA Observability UI - Operator View"]
+  direction TB
+
+  obs_panel["<b>Operator Status Panel</b><br/>Devices online: 23 / 24<br/>Whisper, Canary, Parakeet, Triton, or NIM healthy: Yes<br/>NATS event delay: 1.2 sec<br/>Degraded mode: 1 bed<br/>Room 3 - Bed A: speech model unavailable, button active, last sync 3 min ago<br/>Unsynced local events: 2<br/>Latest GitHub Actions or CircleCI release gate: passed"]
+end
+
+subgraph Boundary["Product Boundary - Standalone Positioning Note"]
+  direction TB
+
+  product_boundary["<b>NORA Product Boundary</b><br/>NORA is a bed-centred care coordination layer that turns requests and silence patterns into structured, auditable bed signals."]
+  not_medical_ai["<b>Not Clinical AI Decision Support</b><br/>NORA does not diagnose, predict deterioration, recommend treatment, or replace nurse-call infrastructure."]
+end
+
+subgraph Strategy["Final Goal, Rationale, and Practical Value"]
+  direction TB
+
+  final_goal["<b>Final Goal</b><br/>Make each bed easier to coordinate. NORA helps staff see what was requested, what is still unresolved, and when expected interaction has gone quiet."]
+  rationale["<b>Why This Design</b><br/>The backend is built around beds, states, and audit history. The input can start as a web prototype, move to an edge device, or use NVIDIA later without rebuilding the nurse workflow."]
+  regulatory_value["<b>Regulatory Pressure Value</b><br/>The design avoids positioning NORA as diagnosis, prognosis, treatment advice, or clinical risk prediction. This may help reduce unnecessary regulatory pressure while still keeping strong safety checks."]
+  competition_value["<b>Startup Competition Value</b><br/>The story is clearer and more innovative: NORA is not another chatbot. It is a bed-centred coordination system that turns requests and silence into useful operational signals."]
+  customer_value["<b>Customer Value</b><br/>Facilities get clearer request queues, better unresolved-task tracking, stronger audit evidence, and fewer vague calls where staff do not know what the resident needs."]
+  moat_value["<b>Defensible Moat</b><br/>Over time, NORA builds facility-specific operational data around beds, request patterns, silence patterns, staff feedback, and workflow rules. That is harder to copy than a simple AI prompt."]
+end
+
+input_handoff --> gateway
+action_store --> bed_board
+bed_board --> default_queue
+audit_feedback --> engine
+action_store --> observability
+action_store --> evals
+observability --> obs_panel
+
+classDef inputStyle fill:#EAF3FF,stroke:#2563EB,stroke-width:1px,color:#111827
+classDef coreStyle fill:#ECFDF5,stroke:#059669,stroke-width:1px,color:#111827
+classDef dashStyle fill:#FFF7ED,stroke:#EA580C,stroke-width:1px,color:#111827
+classDef nurseOutputStyle fill:#FEF9C3,stroke:#CA8A04,stroke-width:1px,color:#111827
+classDef assuranceStyle fill:#F5F3FF,stroke:#7C3AED,stroke-width:1px,color:#111827
+classDef obsStyle fill:#E0F2FE,stroke:#0284C7,stroke-width:1px,color:#111827
+classDef boundaryStyle fill:#FEF2F2,stroke:#DC2626,stroke-width:1px,color:#111827
+classDef strategyStyle fill:#F8FAFC,stroke:#475569,stroke-width:1px,color:#111827
+
+class v1_front,v1_asr,v1_tagger,v1_event,v2a_input,v2a_speech,v2a_tagger,v2a_payload,v2b_input,v2b_speech,v2b_infer,v2b_payload,input_handoff inputStyle
+class gateway,bed_context,assurance_check,engine,action_store coreStyle
+class bed_board,work_item,audit_feedback dashStyle
+class default_queue,clicked_detail,check_interval,action_buttons nurseOutputStyle
+class observability,evals,release_gate assuranceStyle
+class obs_panel obsStyle
+class product_boundary,not_medical_ai boundaryStyle
+class final_goal,rationale,regulatory_value,competition_value,customer_value,moat_value strategyStyle

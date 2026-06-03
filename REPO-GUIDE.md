@@ -95,6 +95,8 @@ nora/
 
 - `apps/nurse-dashboard/`
 - `apps/nurse-dashboard/README.md`
+- Default mode is the lean emergency-first queue surface.
+- Clinical detail mode is where category, internal zone, recommended action, safety reason, and model/runtime metadata should appear.
 
 ### Admin console
 
@@ -170,4 +172,5 @@ Keep these boundaries in mind:
 - NORA is a bounded bedside request-and-status system.
 - AI is used internally for understanding and classification.
 - The patient only sees approved responses.
+- Nurse dashboard emergency display should be driven by the explicit `emergencyFlag` contract, not by category or zone inference.
 - The bedside device direction is documented, but hardware integration remains a later step.

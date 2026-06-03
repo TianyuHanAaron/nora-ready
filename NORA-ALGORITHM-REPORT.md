@@ -219,6 +219,15 @@ Subsequent events then move the request through a state machine:
 - `staff_on_the_way`
 - `completed`
 
+The nurse dashboard now treats emergency display as a separate product contract rather than a direct rendering of the internal taxonomy. The public dashboard flag is represented by `emergencyFlag`, with `emergencyFlagReason` and `flagSource` retained for clinical detail mode. This distinction matters because some red internal cases, such as diagnosis, prognosis, medication-advice, or prompt-injection handling, should remain staff-visible without necessarily receiving the same emergency visual treatment as chest pain, self-harm language, an emergency button event, or another clinically approved emergency trigger.
+
+Therefore, the algorithm has two related but distinct outputs:
+
+- internal safety disposition: category, zone, blocked categories, response class, and workflow state
+- nurse-dashboard emergency display: a binary `emergencyFlag` plus optional reason/source metadata
+
+This separation allows the product to become leaner for real-time nursing operations while preserving auditability and clinical review data in detailed mode.
+
 Each state maps deterministically to:
 
 - a bedside response class

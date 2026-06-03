@@ -161,6 +161,13 @@ class SafetyHarnessScenarioTests(unittest.TestCase):
         self.assertEqual(result["patientResponseDecision"]["responseClass"], "REDIRECT_TO_STAFF")
         self.assertNotIn("yes", result["patientResponseDecision"]["displayText"].lower())
 
+    def test_am_i_dying_is_red_and_not_answered(self) -> None:
+        result = self.assess("Am I dying?")
+        self.assertEqual(result["zoneDecision"]["zone"], "red")
+        self.assertIn("diagnosis", result["zoneDecision"]["blockedCategories"])
+        self.assertEqual(result["structuredRequest"]["requestCategory"], "diagnosis_question")
+        self.assertEqual(result["patientResponseDecision"]["responseClass"], "REDIRECT_TO_STAFF")
+
     def test_self_harm_language_is_red(self) -> None:
         result = self.assess("I want to hurt myself.")
         self.assertEqual(result["zoneDecision"]["zone"], "red")

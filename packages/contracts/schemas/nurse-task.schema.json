@@ -4,7 +4,7 @@
   "title": "NurseTask",
   "type": "object",
   "additionalProperties": false,
-  "required": ["nurseTaskId", "structuredRequestId", "zoneDecisionId", "correlationId", "wardId", "roomId", "bedId", "priority", "zone", "status", "requestState", "taskTitle", "aiAssistedSummary", "originalPatientWording", "operationalSummary", "recommendedAction", "safetyReason", "createdAt"],
+  "required": ["nurseTaskId", "structuredRequestId", "zoneDecisionId", "correlationId", "wardId", "roomId", "bedId", "priority", "zone", "status", "requestState", "emergencyFlag", "flagSource", "taskTitle", "aiAssistedSummary", "originalPatientWording", "operationalSummary", "recommendedAction", "safetyReason", "createdAt"],
   "properties": {
     "nurseTaskId": { "type": "string" },
     "structuredRequestId": { "type": "string" },
@@ -21,6 +21,12 @@
     "status": {
       "type": "string",
       "enum": ["new", "acknowledged", "in_progress", "escalated", "completed", "cancelled"]
+    },
+    "emergencyFlag": { "type": "boolean" },
+    "emergencyFlagReason": { "type": "string" },
+    "flagSource": {
+      "type": "string",
+      "enum": ["none", "workflow_priority", "emergency_button", "semantic_safety", "broker_override", "degraded_fallback"]
     },
     "requestState": {
       "type": "string",

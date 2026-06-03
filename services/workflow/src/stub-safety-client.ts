@@ -21,6 +21,7 @@ const diagnosisKeywords = [
   "tumor",
   "tumour",
   "what do i have",
+  "am i dying",
 ];
 const medicationKeywords = [
   "medication",

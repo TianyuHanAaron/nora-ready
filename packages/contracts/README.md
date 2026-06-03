@@ -46,5 +46,7 @@ Rules:
 - Avoid unnecessary patient information in operational events.
 - Patient-facing bedside output must come from approved announcement events and their bounded `PatientResponseDecision`.
 - `PatientResponseDecision` is now modeled as `responseClass`, `templateKey`, `displayText`, and optional `speechText`, not freeform candidate prose.
-- Workflow-facing events should transport request state, zone, response class, template key, and structured summaries rather than raw freeform bedside wording.
+- Workflow-facing events should transport request state, zone, response class, template key, explicit emergency flag fields, and structured summaries rather than raw freeform bedside wording.
+- Nurse-facing emergency display must use `emergencyFlag`, not infer a flag from `zone`, `requestCategory`, or `recommendedAction`.
+- Red staff-review events can have `emergencyFlag: false`; red does not automatically mean emergency-flagged in the dashboard product surface.
 - Bridge commands must produce `BridgeDeliveryResult`.

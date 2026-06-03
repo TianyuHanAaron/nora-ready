@@ -6,7 +6,6 @@ import type {
   DashboardSurfaceData,
   DashboardTask,
   DashboardTaskAction,
-  ZoneKey,
 } from "../lib/dashboard-types";
 import {
   getActiveEmergencyLock,
@@ -26,34 +25,54 @@ function humanizeStatus(value: string): string {
 
 function buildEmptyStateMessage(
   surface: DashboardSurfaceData,
-  activeZone: ZoneKey | "all",
   visibleTaskCount: number,
 ): { title: string; detail: string } | null {
   if (visibleTaskCount === 0) {
-    if (activeZone === "all") {
-      return (
-        surface.emptyState ?? {
-          title: "No active nurse tasks are visible",
-          detail:
-            "The live operational rail is connected, but every visible task is already completed or outside the active queue.",
-        }
-      );
-    }
-
-    return {
-      title: `No ${activeZone} tasks are visible`,
-      detail:
-        "The live operational rail is connected, but no active tasks match the current urgency filter.",
-    };
+    return (
+      surface.emptyState ?? {
+        title: "No active nurse tasks are visible",
+        detail:
+          "The live operational rail is connected, but every visible task is already completed or outside the active queue.",
+      }
+    );
   }
 
   return null;
 }
 
+function formatReceivedTime(value: string): string {
+  if (value.startsWith("Beat ")) {
+    return value;
+  }
+
+  const date = new Date(value);
+
+  if (Number.isNaN(date.valueOf())) {
+    return value;
+  }
+
+  const exactTime = new Intl.DateTimeFormat("en-AU", {
+    hour: "numeric",
+    minute: "2-digit",
+  }).format(date);
+  const elapsedMinutes = Math.max(
+    0,
+    Math.floor((Date.now() - date.valueOf()) / 60_000),
+  );
+  const relative =
+    elapsedMinutes < 1
+      ? "just now"
+      : elapsedMinutes === 1
+        ? "1 min ago"
+        : `${elapsedMinutes} min ago`;
+
+  return `${exactTime} - ${relative}`;
+}
+
 export function NurseDashboardSurface({ surface }: NurseDashboardSurfaceProps) {
   const [surfaceState, setSurfaceState] = useState(surface);
-  const [activeZone, setActiveZone] = useState<ZoneKey | "all">("all");
   const [expandedTaskId, setExpandedTaskId] = useState<string | null>(null);
+  const [detailMode, setDetailMode] = useState(false);
   const [transitioningTo, setTransitioningTo] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
   const [acknowledgedLockIds, setAcknowledgedLockIds] = useState<string[]>([]);
@@ -64,8 +83,8 @@ export function NurseDashboardSurface({ surface }: NurseDashboardSurfaceProps) {
   }, [surface]);
 
   const visibleTasks = useMemo(
-    () => getVisibleTasks(surfaceState.tasks, activeZone),
-    [activeZone, surfaceState.tasks],
+    () => getVisibleTasks(surfaceState.tasks),
+    [surfaceState.tasks],
   );
 
   useEffect(() => {
@@ -192,11 +211,7 @@ export function NurseDashboardSurface({ surface }: NurseDashboardSurfaceProps) {
     surfaceState.metadata.find((chip) => chip.label === "Ward") ??
     surfaceState.metadata[0] ??
     null;
-  const emptyState = buildEmptyStateMessage(
-    surfaceState,
-    activeZone,
-    visibleTasks.length,
-  );
+  const emptyState = buildEmptyStateMessage(surfaceState, visibleTasks.length);
 
   return (
     <main className="single-rail-shell">
@@ -215,23 +230,25 @@ export function NurseDashboardSurface({ surface }: NurseDashboardSurfaceProps) {
         </header>
 
         <section className="single-rail-toolbar">
-          <div className="filter-row">
-            {(["all", "red", "amber", "green"] as const).map((filter) => (
-              <button
-                key={filter}
-                className={`filter-button${filter === activeZone ? " is-active" : ""}`}
-                disabled={interfaceLocked}
-                onClick={() => setActiveZone(filter)}
-                type="button"
-              >
-                {filter === "all" ? "All tasks" : `${filter} only`}
-              </button>
-            ))}
+          <div className="live-sync-copy">
+            Live bedside requests appear in received order.
           </div>
 
-          {surfaceState.mode === "live" ? (
-            <span className="info-chip neutral">Live refresh 1.5s</span>
-          ) : null}
+          <div className="toolbar-actions">
+            <button
+              aria-pressed={detailMode}
+              className={`dashboard-log-toggle${detailMode ? " is-active" : ""}`}
+              disabled={interfaceLocked}
+              onClick={() => setDetailMode((current) => !current)}
+              type="button"
+            >
+              Clinical detail mode
+            </button>
+
+            {surfaceState.mode === "live" ? (
+              <span className="info-chip neutral">Live refresh 1.5s</span>
+            ) : null}
+          </div>
         </section>
 
         {surfaceState.staleReason ? (
@@ -248,96 +265,188 @@ export function NurseDashboardSurface({ surface }: NurseDashboardSurfaceProps) {
               <p>{emptyState.detail}</p>
             </section>
           ) : (
-            visibleTasks.map((task) => {
-              const expanded = task.id === expandedTaskId;
+            <div className="queue-table" role="table" aria-label="Bedside requests">
+              <div className="queue-table-header" role="row">
+                <span role="columnheader">Location</span>
+                <span role="columnheader">Patient</span>
+                <span role="columnheader">Request</span>
+                <span role="columnheader">Received</span>
+                <span role="columnheader">Status</span>
+                <span role="columnheader">Assigned To</span>
+                <span role="columnheader">Flag</span>
+              </div>
 
-              return (
-                <article
-                  className={`queue-row zone-${task.zone}${expanded ? " is-expanded" : ""}`}
-                  key={task.id}
-                >
-                  <button
-                    className="queue-row-trigger"
-                    disabled={interfaceLocked}
-                    onClick={() => {
-                      setActionError(null);
-                      setExpandedTaskId((current) =>
-                        current === task.id ? null : task.id,
-                      );
-                    }}
-                    type="button"
+              {visibleTasks.map((task) => {
+                const expanded = task.id === expandedTaskId;
+
+                return (
+                  <article
+                    className={`queue-row${task.emergencyFlag ? " is-flagged" : ""}${expanded ? " is-expanded" : ""}`}
+                    key={task.id}
+                    role="row"
                   >
-                    <span className={`queue-accent zone-${task.zone}`} aria-hidden="true" />
+                    <button
+                      className="queue-row-trigger"
+                      disabled={interfaceLocked}
+                      onClick={() => {
+                        setActionError(null);
+                        setExpandedTaskId((current) =>
+                          current === task.id ? null : task.id,
+                        );
+                      }}
+                      type="button"
+                    >
+                      <span className="queue-location">{task.location}</span>
+                      <span className="queue-patient">{task.patientDisplay}</span>
 
-                    <div className="queue-row-body">
-                      <div className="queue-row-meta">
-                        <span>{task.location}</span>
-                        <span>{humanizeStatus(task.requestState)}</span>
-                        <span>{task.zone}</span>
+                      <span className="queue-request">
+                        <span className="queue-row-text">{task.originalText}</span>
+                        {task.englishTranslation ? (
+                          <span className="queue-translation">
+                            {task.englishTranslation}
+                          </span>
+                        ) : null}
+                        {task.englishTranslation ? (
+                          <span className="translation-badge">
+                            Translated from {task.sourceLanguage}
+                          </span>
+                        ) : null}
+                      </span>
+
+                      <span className="queue-received">
+                        {formatReceivedTime(task.receivedAt)}
+                      </span>
+                      <span className="queue-status">{task.workflowStatus}</span>
+                      <span className="queue-assigned">{task.assignedTo}</span>
+                      <span className="queue-flag">
+                        {task.emergencyFlag ? (
+                          <span className="status-pill red">Flagged</span>
+                        ) : (
+                          <span className="flag-empty" aria-label="Not flagged">
+                            -
+                          </span>
+                        )}
+                      </span>
+                    </button>
+
+                    {expanded ? (
+                      <div className="queue-row-panel">
+                        {task.availableActions.length > 0 ? (
+                          <div className="workflow-action-row">
+                            {task.availableActions.map((action) => (
+                              <button
+                                key={action.id}
+                                className="workflow-action"
+                                disabled={interfaceLocked || transitioningTo !== null}
+                                onClick={() => void runTaskAction(task, action)}
+                                type="button"
+                              >
+                                {transitioningTo === action.id
+                                  ? "Updating..."
+                                  : action.label}
+                              </button>
+                            ))}
+                          </div>
+                        ) : null}
+
+                        {detailMode ? (
+                          <div className="queue-row-panel-grid">
+                            <section className="queue-panel-section">
+                              <span className="metadata-label">Category</span>
+                              <p>{task.requestCategory}</p>
+                            </section>
+
+                            <section className="queue-panel-section">
+                              <span className="metadata-label">Internal urgency zone</span>
+                              <p>{task.zone}</p>
+                            </section>
+
+                            <section className="queue-panel-section">
+                              <span className="metadata-label">Recommended action</span>
+                              <p>{task.nextAction}</p>
+                            </section>
+
+                            <section className="queue-panel-section">
+                              <span className="metadata-label">
+                                Safety / escalation reason
+                              </span>
+                              <p>
+                                {task.emergencyFlagReason ??
+                                  task.safetyReason ??
+                                  "No safety reason recorded."}
+                              </p>
+                            </section>
+
+                            <section className="queue-panel-section">
+                              <span className="metadata-label">
+                                Emergency decision source
+                              </span>
+                              <p>{task.flagSource}</p>
+                            </section>
+
+                            <section className="queue-panel-section">
+                              <span className="metadata-label">Translation status</span>
+                              <p>
+                                {task.translationStatus} · {task.sourceLanguage}
+                              </p>
+                            </section>
+
+                            <section className="queue-panel-section">
+                              <span className="metadata-label">
+                                Normalized English summary
+                              </span>
+                              <p>{task.structuredSummary}</p>
+                            </section>
+
+                            <section className="queue-panel-section">
+                              <span className="metadata-label">
+                                Extracted clinical signals
+                              </span>
+                              <p>
+                                {task.structuredSignals.length > 0
+                                  ? task.structuredSignals.join(", ")
+                                  : "No extracted signals recorded."}
+                              </p>
+                            </section>
+
+                            <section className="queue-panel-section">
+                              <span className="metadata-label">Device/runtime</span>
+                              <p>{task.deviceLabel}</p>
+                            </section>
+
+                            <section className="queue-panel-section">
+                              <span className="metadata-label">Request ID</span>
+                              <p>{task.bedsideRequestId}</p>
+                            </section>
+
+                            <section className="queue-panel-section">
+                              <span className="metadata-label">Latest audit event</span>
+                              <p>
+                                {task.auditItems[0]?.detail ??
+                                  "No audit history is visible for this task yet."}
+                              </p>
+                            </section>
+
+                            <section className="queue-panel-section">
+                              <span className="metadata-label">Broker / bridge action</span>
+                              <p>
+                                {task.bridgeItems[0]?.detail ??
+                                  task.announcementItems[0]?.detail ??
+                                  "No broker or bridge detail recorded."}
+                              </p>
+                            </section>
+                          </div>
+                        ) : null}
+
+                        {actionError ? (
+                          <p className="panel-copy action-error">{actionError}</p>
+                        ) : null}
                       </div>
-                      <p className="queue-row-text">{task.originalText}</p>
-                      <p className="queue-row-note">{task.compactNote}</p>
-                    </div>
-
-                    <div className="queue-row-side">
-                      <span className={`status-pill ${task.zone}`}>{task.priority}</span>
-                      <span className="queue-row-action-hint">{task.actionHint}</span>
-                    </div>
-                  </button>
-
-                  {expanded ? (
-                    <div className="queue-row-panel">
-                      <div className="queue-row-panel-grid">
-                        <section className="queue-panel-section">
-                          <span className="metadata-label">Safety reason</span>
-                          <p>{task.safetyReason}</p>
-                        </section>
-
-                        <section className="queue-panel-section">
-                          <span className="metadata-label">Location</span>
-                          <p>{task.location}</p>
-                        </section>
-
-                        <section className="queue-panel-section">
-                          <span className="metadata-label">Device/runtime</span>
-                          <p>{task.deviceLabel}</p>
-                        </section>
-
-                        <section className="queue-panel-section">
-                          <span className="metadata-label">Audit/history</span>
-                          <p>
-                            {task.auditItems[0]?.detail ??
-                              "No audit history is visible for this task yet."}
-                          </p>
-                        </section>
-                      </div>
-
-                      {task.availableActions.length > 0 ? (
-                        <div className="workflow-action-row">
-                          {task.availableActions.map((action) => (
-                            <button
-                              key={action.id}
-                              className="workflow-action"
-                              disabled={interfaceLocked || transitioningTo !== null}
-                              onClick={() => void runTaskAction(task, action)}
-                              type="button"
-                            >
-                              {transitioningTo === action.id
-                                ? "Updating..."
-                                : action.label}
-                            </button>
-                          ))}
-                        </div>
-                      ) : null}
-
-                      {actionError ? (
-                        <p className="panel-copy action-error">{actionError}</p>
-                      ) : null}
-                    </div>
-                  ) : null}
-                </article>
-              );
-            })
+                    ) : null}
+                  </article>
+                );
+              })}
+            </div>
           )}
         </section>
 

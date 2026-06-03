@@ -96,7 +96,7 @@ describe("http safety client", () => {
 
     await client.assessBedsideInput(buildInput({ rawText: "Can I have some water?" }));
 
-    expect(timeoutSpy).toHaveBeenCalledWith(20000);
+    expect(timeoutSpy).toHaveBeenCalledWith(30000);
   });
 
   it("maps the Python edge safety response into a safety assessment for workflow", async () => {

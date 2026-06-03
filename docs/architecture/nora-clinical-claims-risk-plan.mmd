@@ -1,0 +1,74 @@
+flowchart TB
+
+subgraph Plan["NORA Design Plan"]
+  direction TB
+
+  claims["<b>Clinical Claims</b><br/>NORA can flag medical emergency events.<br/>NORA can help with fall detection."]
+  hurdles["<b>Main Hurdles</b><br/>1. TGA regulation hurdle<br/>2. Legal and liability hurdle<br/>3. Market competition hurdle<br/>4. Nurse-facing ergonomics concerns"]
+
+  claims --> hurdles
+
+  tga_trigger["<b>TGA Classification Trigger</b><br/>If NORA claims clinically meaningful outputs, TGA may classify NORA as medical-device software.<br/><br/>Evidence: clinical workflow software can be excluded only if it is not intended to diagnose, screen, prevent, monitor, predict, make a prognosis, alleviate, treat, or make treatment recommendations or decisions about a disease or condition.<br/><br/>Source: TGA clinical workflow management software exclusion guidance."]
+
+  tga_requirements["<b>TGA Regulation Hurdle - What TGA Requires</b><br/>1. Clinical Evaluation Report: real patient data, clinician-labelled ground truth, false-negative and false-positive rates.<br/>2. Clinical Investigation Report: controlled clinical investigation and responsible approval.<br/>3. AI Model Validation Report: locked AI model version, validated training, validation, and test datasets, and evidence that model changes do not break safety.<br/>4. Risk Management File: proven risk controls.<br/>5. Usability Engineering File: nurse usability testing and alert interpretation testing.<br/>6. Software Validation Report: traceability and validated edge-device failure handling."]
+
+  nora_gaps["<b>Why NORA Is Unlikely To Pass As A Medical Device Now</b><br/>1. Probabilistic LLM behaviour: non-deterministic outputs cannot guarantee consistent, repeatable decisions.<br/>2. No clinical ground-truth dataset: no labelled real patient data, so false-positive and false-negative rates cannot be measured properly.<br/>3. No clinical validation or investigation: no controlled studies or trials that meet regulatory evidence standards.<br/>4. Undefined decision criteria: no clear and defensible definition of emergency or fall risk based on incomplete signals."]
+
+  low_tga["<b>Low Chance Of Passing TGA As A Clinical Device</b><br/>Emergency flagging and fall detection would require clinical-grade evidence that NORA does not currently have."]
+
+  legal["<b>Legal And Liability Hurdle</b><br/>Clinical claims create reliance. If NORA misses danger or over-alerts, liability risk increases."]
+
+  false_negative["<b>False Negative</b><br/>NORA fails to flag a dangerous situation, or a patient falls and NORA does not detect it."]
+
+  false_negative_liability["<b>False Negative Liability</b><br/>Negligence-style claim: NORA created reliance, failed to detect danger, and delayed care.<br/>Australian Consumer Law risk: ACL section 18 prohibits misleading or deceptive conduct."]
+
+  false_positive["<b>False Positive</b><br/>NORA flags routine events as emergencies too often, or flags fall risk when there is no fall risk."]
+
+  false_positive_impact["<b>False Positive Impact</b><br/>Loss of user trust, alarm fatigue, workflow interruption, and operational disruption."]
+
+  contract_liability["<b>Contract Liability</b><br/>Facilities may claim the product is unreliable, disruptive, or not fit for the promised purpose."]
+
+  market["<b>Market Competition Hurdle</b><br/>Clinical emergency flagging and fall detection put NORA into a crowded field of AI-assisted clinical prediction and monitoring."]
+
+  incumbents["<b>Established Competitors</b><br/>Established healthcare companies often have more funding, more user data, more advertising reach, stronger sales channels, more procurement trust, and larger legal resources."]
+
+  startup_gap["<b>Startup Disadvantage</b><br/>As a startup, NORA is hard to defend if the claim is only emergency flagging or fall detection without a stronger innovative edge."]
+
+  ergonomics["<b>Nurse-Workflow Concerns</b><br/>Emergency flagging may not automatically improve nurse workflow. It can also interrupt existing routines."]
+
+  workflow_risks["<b>Workflow Risks</b><br/>1. Too many false-positive alarms cause alarm fatigue.<br/>2. Too many false negatives make the system feel unsafe and reduce trust.<br/>3. Clinical judgement pressure: if NORA says high risk, nurses may feel pushed by the system even when their judgement differs.<br/>4. Information overload: emergency and risk labels can dominate the user interface and make simple requests harder to scan.<br/>5. Existing nurse workflow may be disrupted."]
+
+  proposed_direction["<b>Proposed Direction</b><br/>1. State facts only: capture, transcribe, translate, summarise, route, and audit. Do not make clinical recommendations.<br/>2. Sell healthcare administrative value: clearer records, response-time visibility, audit evidence, and fewer vague calls.<br/>3. Make NORA a bed-centred operational management unit that manages both requests and lack of requests through configurable check-in reminders.<br/>4. Keep a real innovation edge: unified web-to-edge architecture, multilingual request capture, absence-of-request signals, staff feedback, and auditable bed-level data."]
+
+  hurdles --> tga_trigger
+  tga_trigger --> tga_requirements --> nora_gaps --> low_tga
+
+  hurdles --> legal
+  legal --> false_negative --> false_negative_liability
+  legal --> false_positive --> false_positive_impact --> contract_liability
+
+  hurdles --> market --> incumbents --> startup_gap
+
+  hurdles --> ergonomics --> workflow_risks
+
+  low_tga --> proposed_direction
+  contract_liability --> proposed_direction
+  startup_gap --> proposed_direction
+  workflow_risks --> proposed_direction
+end
+
+classDef claimStyle fill:#FEF2F2,stroke:#DC2626,stroke-width:1px,color:#111827
+classDef summaryStyle fill:#F8FAFC,stroke:#475569,stroke-width:1px,color:#111827
+classDef tgaStyle fill:#F5F3FF,stroke:#7C3AED,stroke-width:1px,color:#111827
+classDef legalStyle fill:#FFF7ED,stroke:#EA580C,stroke-width:1px,color:#111827
+classDef marketStyle fill:#ECFDF5,stroke:#059669,stroke-width:1px,color:#111827
+classDef workflowStyle fill:#EAF3FF,stroke:#2563EB,stroke-width:1px,color:#111827
+classDef directionStyle fill:#F0FDFA,stroke:#0F766E,stroke-width:1px,color:#111827
+
+class claims claimStyle
+class hurdles summaryStyle
+class tga_trigger,tga_requirements,nora_gaps,low_tga tgaStyle
+class legal,false_negative,false_negative_liability,false_positive,false_positive_impact,contract_liability legalStyle
+class market,incumbents,startup_gap marketStyle
+class ergonomics,workflow_risks workflowStyle
+class proposed_direction directionStyle

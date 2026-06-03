@@ -89,6 +89,9 @@ function createDatabaseStub(overrides: Partial<DatabaseGateway> = {}): DatabaseG
     priority: "p3_routine",
     status: "new",
     requestState: "received",
+    emergencyFlag: false,
+    emergencyFlagReason: null,
+    flagSource: "none",
     taskTitle: "Food or water request",
     originalPatientWording: "I need water",
     aiAssistedSummary:
@@ -860,6 +863,9 @@ describe("NORA API workflow foundation", () => {
             priority: "p1_critical",
             status: "escalated",
             requestState: "escalated",
+            emergencyFlag: true,
+            emergencyFlagReason: "Emergency intent bypasses any freeform bedside path.",
+            flagSource: "workflow_priority",
             taskTitle: "Emergency escalation preserved",
             originalPatientWording: "Help now",
             aiAssistedSummary: "Emergency intent detected and routed to staff.",
@@ -937,6 +943,9 @@ describe("NORA API workflow foundation", () => {
               id
               zone
               status
+              emergencyFlag
+              emergencyFlagReason
+              flagSource
               taskTitle
               bridgeDeliveries {
                 id
@@ -961,6 +970,9 @@ describe("NORA API workflow foundation", () => {
             id: "task-1",
             zone: "red",
             status: "escalated",
+            emergencyFlag: true,
+            emergencyFlagReason: "Emergency intent bypasses any freeform bedside path.",
+            flagSource: "workflow_priority",
             taskTitle: "Emergency escalation preserved",
             bridgeDeliveries: [
               {
@@ -1011,6 +1023,9 @@ describe("NORA API workflow foundation", () => {
           priority: "p2_urgent",
           status: "acknowledged",
           requestState: "confirmed",
+          emergencyFlag: false,
+          emergencyFlagReason: null,
+          flagSource: "none",
           taskTitle: "Symptom review required",
           originalPatientWording: "I feel dizzy",
           aiAssistedSummary: "Possible symptom report requiring nurse review.",

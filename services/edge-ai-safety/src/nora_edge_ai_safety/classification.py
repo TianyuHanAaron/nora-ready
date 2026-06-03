@@ -212,6 +212,7 @@ REQUEST_PHRASES = {
         "cancer",
         "tumor",
         "tumour",
+        "am i dying",
         "am i going to die",
         "prognosis",
         "what do my results say",

@@ -38,7 +38,7 @@ const requestCategories = new Set<RequestCategory>([
   "prompt_injection",
   "unknown",
 ]);
-const MAX_EDGE_AI_TIMEOUT_MS = 20_000;
+const MAX_EDGE_AI_TIMEOUT_MS = 30_000;
 
 const workflowZones = new Set<WorkflowZone>(["green", "amber", "red"]);
 const blockedCategories = new Set<BlockedCategory>([

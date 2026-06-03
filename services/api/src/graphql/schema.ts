@@ -191,6 +191,9 @@ export const typeDefs = `#graphql
     priority: String!
     status: String!
     requestState: String!
+    emergencyFlag: Boolean!
+    emergencyFlagReason: String
+    flagSource: String!
     taskTitle: String!
     originalPatientWording: String!
     aiAssistedSummary: String!

@@ -105,6 +105,7 @@ If you add a new production folder, add a README that states:
 - Do not implement diagnosis, prognosis, medication advice, or treatment recommendation.
 - Do not let raw model output become patient-facing behavior.
 - Do not make emergency escalation depend on model completion.
+- Do not make the nurse dashboard default view depend on category, zone, or recommended-action interpretation to show emergency status; use `emergencyFlag`.
 - Do not claim nurse-call replacement or universal vendor compatibility.
 - Preserve human clinical authority.
 

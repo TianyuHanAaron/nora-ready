@@ -6,7 +6,7 @@ import type {
 
 export function getVisibleTasks(
   tasks: DashboardTask[],
-  activeZone: ZoneKey | "all",
+  activeZone: ZoneKey | "all" = "all",
 ): DashboardTask[] {
   return tasks.filter(
     (task) =>

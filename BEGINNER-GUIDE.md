@@ -221,6 +221,8 @@ set +a
 pnpm dev:nurse
 ```
 
+The nurse dashboard default view is intentionally lean: location, patient, request, translation when needed, received time, status, assignment, and emergency flag. Category, internal zone, recommended action, and safety/model detail are hidden behind clinical detail mode.
+
 ### Optional: Admin console
 
 ```bash

@@ -814,6 +814,10 @@ export function createDatabaseGateway(connectionString: string): DatabaseGateway
 
       return taskRows.map((task) => ({
         ...task,
+        emergencyFlag: task.priority === "p1_critical",
+        emergencyFlagReason:
+          task.priority === "p1_critical" ? task.safetyReason : null,
+        flagSource: task.priority === "p1_critical" ? "workflow_priority" : "none",
         bridgeDeliveries: deliveriesByTaskId.get(task.id) ?? [],
         auditEvents: auditsByCorrelationId.get(task.correlationId) ?? [],
         approvedAnnouncements:
